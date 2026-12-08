@@ -1,3 +1,4 @@
+import { installWebMCP } from '@w3c/webmcp-polyfill'
 import { useEffect, useRef } from 'react'
 import { deleteWardrobeItem, fetchWardrobeItem, fetchWardrobeItems, updateWardrobeItem } from '../wardrobe/api'
 import {
@@ -83,8 +84,7 @@ type ImageFormat = (typeof imageFormats)[number]
 // mismatched pairs (e.g. Tops + Jacket); both derive from SUBCATEGORIES_BY_CATEGORY.
 const allSubcategories: readonly string[] = Array.from(new Set(Object.values(SUBCATEGORIES_BY_CATEGORY).flat()))
 
-// Registers Sardrobe directly against the WebMCP API implemented by compatible
-// browsers. Unsupported browsers simply do not expose document.modelContext.
+// Register against native WebMCP, installing the W3C polyfill first when needed.
 //
 // Rules of Hooks: each tool is its own useWebMcpTool call in a fixed order. Handlers
 // read live app state through optionsRef so the closures never go stale, while
@@ -485,7 +485,16 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
           return { kind: 'packing.deleted', planId }
         }
         case 'update': {
-          const form = buildPackingForm(args, false)
+          const current = await fetchPackingPlan(planId)
+          if ('error' in current) throw new ToolCallError(current.error, 'request_failed')
+          const form = buildPackingForm({
+            name: current.plan,
+            startDate: current.startDate,
+            endDate: current.endDate,
+            status: current.status,
+            notes: current.notes,
+            ...args,
+          }, true)
           const updated = await updatePackingPlan(planId, form)
           if ('error' in updated) throw new ToolCallError(updated.error, 'request_failed')
           get().revealPackingPlanUpdate(updated, 'updated')
@@ -520,6 +529,7 @@ function useWebMcpTool({ handler, ...definition }: SardrobeWebMcpTool) {
   const definitionRef = useRef(definition)
 
   useEffect(() => {
+    installWebMCP()
     const modelContext = document.modelContext
     if (!modelContext) return undefined
 
@@ -595,6 +605,7 @@ function useImageTools(get: () => UseSardrobeWebMcpToolsOptions) {
   useEffect(() => {
     if (typeof document === 'undefined') return undefined
 
+    installWebMCP()
     const modelContext = document.modelContext
     if (!modelContext?.registerTool) return undefined
 

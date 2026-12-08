@@ -1,6 +1,6 @@
 # Help with Sardrobe
 
-Sardrobe is a private digital wardrobe. Use its WebMCP tools in ChatGPT's in-app browser or in Google Chrome 149 or a later version. In Chrome, enable `chrome://flags/#enable-webmcp-testing`, restart Chrome, and use a WebMCP-compatible agent. On the signed-in app page, the agent automatically discovers the tools. There is no relay, connector, extension, or app secret to configure.
+Sardrobe is a private digital wardrobe. Use its WebMCP tools in ChatGPT's in-app browser or a current Chrome build with WebMCP enabled and a compatible agent. Sardrobe uses the current imperative `document.modelContext` API and the W3C polyfill when native support is absent. A browser/agent connection is still required for tool calling. On the signed-in app page, the agent automatically discovers the tools. There is no relay, connector, extension, or app secret to configure.
 
 ## Ground rules
 

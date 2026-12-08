@@ -39,12 +39,25 @@ describe('Sentry privacy scrubbing', () => {
     ])
   })
 
-  it('applies the same scrubber to errors, transactions, and spans', () => {
+  it('scrubs errors and streamed spans and keeps personal data collection disabled', () => {
     const options = sentryOptions({ APP_ENV: 'test' })
 
     expect(options.beforeSend).toBe(scrubEvent)
-    expect(options.beforeSendTransaction).toBe(scrubEvent)
-    expect(options.beforeSendSpan).toBeTypeOf('function')
-    expect(options.sendDefaultPii).toBe(false)
+    expect(options.beforeSendSpan({
+      name: 'https://sardrobe.com/api/wardrobe?private=1',
+      attributes: { 'http.request.body': 'private' },
+    })).toEqual({ name: 'https://sardrobe.com/api/wardrobe', attributes: {} })
+    expect(options.dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: { request: false, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      graphQL: { document: false, variables: false },
+    })
   })
 })

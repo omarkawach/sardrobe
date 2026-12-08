@@ -52,16 +52,11 @@ Optional AI functions run in supported desktop browsers. They do not use a hoste
 
 ## WebMCP
 
-Sardrobe registers site tools through the native `document.modelContext` API.
+Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.1 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
 
-Use one of these environments:
+Use ChatGPT's in-app browser or a current Chrome build with WebMCP enabled and a compatible agent. Tool calling from an agent still requires browser support; installing the polyfill alone does not provide an agent connection.
 
-- ChatGPT's in-app browser, which supports WebMCP without additional browser configuration;
-- Google Chrome 149 or a later version with `chrome://flags/#enable-webmcp-testing` enabled and a WebMCP-compatible agent.
-
-Restart Chrome after you enable the flag. Chrome without a compatible agent cannot call the tools.
-
-The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay, an extension, or a separate agent credential.
+The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay or a separate agent credential.
 
 Read the [WebMCP agent guide](apps/frontend/public/.well-known/sardrobe-agent-guide.md) for the tool list and safe workflows.
 
@@ -86,8 +81,8 @@ Planning results are drafts. Review each outfit or packing plan before you save 
 
 ### Requirements
 
-- Node.js 22.12 or a later version
-- pnpm 10
+- Node.js 22.23.4 or a later supported version (see `.node-version`)
+- pnpm 12
 - A Google OAuth web client
 
 ### Procedure
@@ -195,6 +190,18 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+Run the complete WebMCP workflow with your own demo images:
+
+```sh
+pnpm --filter @sardrobe/frontend test:e2e:webmcp /path/to/demo-images
+```
+
+This uses the production frontend build, the real backend Worker, fresh local D1/R2 storage, and a seeded local session. Chromium runs without native WebMCP to exercise the W3C polyfill. The test processes every supplied image, saves cutouts, and exercises all 12 tools, validation, confirmation, registration cleanup, image decoding, outfits, and packing plans. Only public model assets are downloaded; original images stay unchanged. Google OAuth is outside this local test. Reports and screenshots are written to `apps/frontend/test-results/webmcp`.
+
+After that build, `pnpm --filter @sardrobe/frontend exec node e2e/browser.mjs` starts the same isolated app and prints a temporary local session URL for in-app browser verification. Stop it with Ctrl+C to dispose of the test storage. The test session route is only in the local harness.
+
+TypeScript stays on 6.0.3 because Astro's checker does not yet support 7. Transformers.js stays pinned to 4.2.0 and ONNX Runtime Web to 1.29.0 because the newer WASM files exceed Cloudflare's 25 MiB asset limit. Run `pnpm check:cloudflare` when changing either runtime.
 
 Run all checks:
 
