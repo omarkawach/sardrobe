@@ -35,7 +35,7 @@
 .share-boundary { margin: -.25rem 0 0; color: var(--landing-muted); font-size: .75rem; line-height: 1.5; }
 .share-dialog__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; flex-shrink: 0; gap: .75rem; padding: .85rem 1.25rem; border-block-start: var(--sardrobe-border-width) solid var(--landing-line); }
 .share-dialog__footer-actions { display: flex; align-items: center; gap: .4rem; margin-inline-start: auto; }
-.share-dialog__footer-actions .menu__trigger { inline-size: 2.5rem; block-size: 2.5rem; padding: 0; }
+.share-dialog__footer-actions .menu__trigger { inline-size: 2.5rem; block-size: 2.5rem; padding: 0; border: 0; box-shadow: none; }
 .share-dialog__footer-actions .menu__trigger > svg { flex-shrink: 0; }
 .share-dialog__footer-actions .menu__trigger:focus-visible { box-shadow: none; outline: var(--sardrobe-focus-width) solid var(--landing-ink); outline-offset: var(--sardrobe-focus-offset); }
 .share-comments-link { display: inline-flex; align-items: center; gap: .4rem; color: var(--landing-muted); font: 400 .75rem/1.4 var(--sardrobe-font-family-data); text-decoration: none; }
