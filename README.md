@@ -191,6 +191,8 @@ pnpm test
 pnpm build
 ```
 
+For WebMCP integration and optional demo-image runs, see the [E2E test instructions](apps/frontend/e2e/README.md).
+
 Run all checks:
 
 ```sh
