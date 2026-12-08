@@ -109,7 +109,7 @@ try {
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
   }
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
-  const feedbackDialog = guestPage.getByRole('dialog', { name: 'Feedback', exact: true })
+  const feedbackDialog = guestPage.getByRole('dialog', { name: 'Leave a comment', exact: true })
   await feedbackDialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Sam')
   const critique = 'The red and blue pieces work well together. <img src=x onerror=alert(1)>'
   await feedbackDialog.getByRole('textbox', { name: 'Comment', exact: true }).fill(critique)

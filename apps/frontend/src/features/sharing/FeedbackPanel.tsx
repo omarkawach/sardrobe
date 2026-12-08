@@ -86,7 +86,7 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
     finally { setBusy(false) }
   }
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}><DialogPortal><DialogBackdrop /><DialogPopup className="shared-feedback-dialog">
-    <div className="share-dialog__heading"><DialogTitle>{target.name ? 'Comments on ' + target.name : 'Feedback'}</DialogTitle><button className="shared-icon-button" type="button" aria-label="Close feedback" onClick={onClose}><X size={20} /></button></div>
+    <div className="share-dialog__heading"><DialogTitle>{target.name ? 'Comments on ' + target.name : 'Leave a comment'}</DialogTitle><button className="shared-icon-button" type="button" aria-label="Close feedback" onClick={onClose}><X size={20} /></button></div>
     <DialogDescription className="shared-feedback-disclosure">Visible to anyone with this link. Visitor names are not verified.</DialogDescription>
     {enabled ? <>
       <div className="shared-tabs" role="group" aria-label="Feedback type"><button type="button" aria-pressed={mode === 'comment'} onClick={() => { setMode('comment'); requestId.current = null }}>Comment</button>{pieces.length ? <button type="button" aria-pressed={mode === 'suggestion'} onClick={() => { setMode('suggestion'); requestId.current = null }}>Suggest outfit</button> : null}</div>
