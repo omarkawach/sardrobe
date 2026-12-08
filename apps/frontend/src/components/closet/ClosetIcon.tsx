@@ -2,6 +2,7 @@ import {
   Check,
   ListFilter,
   Luggage,
+  MessageSquare,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
@@ -21,6 +22,7 @@ export type ClosetIconName =
   | 'wardrobe'
   | 'outfits'
   | 'packing'
+  | 'comments'
   | 'upload'
   | 'collapseSidebar'
   | 'expandSidebar'
@@ -34,6 +36,7 @@ const icons: Record<ClosetIconName, LucideIcon> = {
   wardrobe: Shirt,
   outfits: Layers,
   packing: Luggage,
+  comments: MessageSquare,
   upload: Upload,
   collapseSidebar: PanelLeftClose,
   expandSidebar: PanelLeftOpen,
@@ -54,6 +57,7 @@ export function navIconName(label: string): ClosetIconName {
     Outfits: 'outfits',
     'Packing list': 'packing',
     Packing: 'packing',
+    Comments: 'comments',
   }
 
   return names[label] ?? 'wardrobe'

@@ -1,5 +1,5 @@
 import { OUTFIT_ROLES, SINGLE_SLOT_OUTFIT_ROLES, outfitItems, outfits, shareFeedback, shareLinks, wardrobeItemMedia, wardrobeItems } from '@sardrobe/data-ops'
-import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
+import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -105,11 +105,13 @@ type Feedback = typeof shareFeedback.$inferSelect
 function collectionPieces(content: Collection) {
   return new Map([...content.items, ...content.outfits.flatMap((look) => look.items)].map((item) => [item.id, item]))
 }
-function feedbackView(row: Feedback, content: Collection) {
+function feedbackView(row: Feedback, content: Collection, owner = false) {
   const pieces = collectionPieces(content)
   const target = row.targetType === 'item' ? pieces.get(row.targetId!) : content.outfits.find((look) => look.id === row.targetId)
   return {
     id: row.id, authorName: row.authorName, body: row.body, createdAt: row.createdAt,
+    reviewStatus: row.reviewStatus, ownerReply: row.ownerReply, repliedAt: row.repliedAt, reviewedAt: row.reviewedAt,
+    ...(owner ? { approvedOutfitId: row.approvedOutfitId } : {}),
     targetType: row.targetType, targetId: row.targetId, targetName: row.targetType === 'gallery' ? null : target?.name ?? 'Removed ' + (row.targetType === 'item' ? 'item' : 'outfit'),
     suggestion: row.suggestionItems ? {
       name: row.suggestionName!, unavailableItems: row.suggestionItems.filter((item) => !pieces.has(item.itemId)).length,
@@ -120,9 +122,9 @@ function feedbackView(row: Feedback, content: Collection) {
     } : null,
   }
 }
-async function feedbackPage(db: Database, ownerId: string, linkId: string | null, before: string | undefined, target?: { type: 'gallery' | 'item' | 'outfit'; id?: string }) {
+async function feedbackPage(db: Database, ownerId: string, linkId: string | null, before: string | undefined, target?: { type: 'gallery' | 'item' | 'outfit'; id?: string }, status?: Feedback['reviewStatus']) {
   const boundary = and(linkId ? eq(shareFeedback.shareLinkId, linkId) : eq(shareFeedback.userId, ownerId),
-    target ? eq(shareFeedback.targetType, target.type) : undefined, target?.id ? eq(shareFeedback.targetId, target.id) : undefined)
+    target ? eq(shareFeedback.targetType, target.type) : undefined, target?.id ? eq(shareFeedback.targetId, target.id) : undefined, status ? eq(shareFeedback.reviewStatus, status) : undefined)
   const cursor = before?.match(/^(\d{1,13}):([a-f0-9-]{36})$/)
   const cursorDate = cursor ? new Date(Number(cursor[1])) : null
   const rows = await db.select().from(shareFeedback).where(and(boundary,
@@ -130,6 +132,35 @@ async function feedbackPage(db: Database, ownerId: string, linkId: string | null
   )).orderBy(desc(shareFeedback.createdAt), desc(shareFeedback.id)).limit(31)
   return { rows: rows.slice(0, 30), nextCursor: rows.length > 30 ? rows[29].createdAt.getTime() + ':' + rows[29].id : null }
 }
+
+// One transaction and a stable outfit ID make approval safe to retry, including concurrent requests.
+async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback) {
+  const now = Date.now()
+  await binding.batch([
+    binding.prepare(`INSERT INTO outfits (id,user_id,name,description,status,created_at,updated_at)
+      SELECT id,user_id,suggestion_name,body,'draft',?,? FROM share_feedback
+      WHERE id=? AND user_id=? AND review_status='pending' AND suggestion_items IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM json_each(suggestion_items) piece
+        LEFT JOIN wardrobe_items item ON item.id=json_extract(piece.value,'$.itemId') AND item.user_id=share_feedback.user_id WHERE item.id IS NULL)
+      ON CONFLICT(id) DO NOTHING`).bind(now, now, row.id, row.userId),
+    binding.prepare(`INSERT INTO outfit_items (id,outfit_id,item_id,user_id,role,x,y,scale,rotation,z_index,created_at)
+      SELECT feedback.id||':'||json_extract(piece.value,'$.itemId'),feedback.id,json_extract(piece.value,'$.itemId'),feedback.user_id,
+        json_extract(piece.value,'$.role'),json_extract(piece.value,'$.x'),json_extract(piece.value,'$.y'),
+        json_extract(piece.value,'$.scale'),json_extract(piece.value,'$.rotation'),json_extract(piece.value,'$.zIndex'),?
+      FROM share_feedback feedback JOIN json_each(feedback.suggestion_items) piece
+      JOIN outfits outfit ON outfit.id=feedback.id AND outfit.user_id=feedback.user_id
+      WHERE feedback.id=? AND feedback.user_id=? AND feedback.review_status='pending'
+      ON CONFLICT(outfit_id,item_id) DO NOTHING`).bind(now, row.id, row.userId),
+    binding.prepare(`UPDATE share_feedback SET review_status='approved',approved_outfit_id=id,reviewed_at=?
+      WHERE id=? AND user_id=? AND review_status='pending'
+      AND EXISTS (SELECT 1 FROM outfits WHERE outfits.id=share_feedback.id AND outfits.user_id=share_feedback.user_id)`).bind(now, row.id, row.userId),
+  ])
+}
+
+const reviewSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.enum(['approve', 'decline', 'resolve', 'reopen']) }).strict(),
+  z.object({ action: z.literal('reply'), reply: z.string().trim().max(2000) }).strict(),
+])
 
 export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['resolveUser']>) {
   const router = new Hono<{ Bindings: BackendBindings }>()
@@ -150,8 +181,51 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     if (!user) return c.json({ error: 'Authentication required' }, 401)
     const db = drizzle(c.env.DB)
     const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
-    const page = await feedbackPage(db, user.id, null, c.req.query('before'))
-    return c.json({ feedback: page.rows.map((row) => feedbackView(row, content)), nextCursor: page.nextCursor })
+    const status = z.enum(['pending', 'approved', 'declined', 'resolved']).optional().safeParse(c.req.query('status'))
+    if (!status.success) return c.json({ error: 'Choose a valid comment status.' }, 400)
+    const page = await feedbackPage(db, user.id, null, c.req.query('before'), undefined, status.data)
+    return c.json({ feedback: page.rows.map((row) => feedbackView(row, content, true)), nextCursor: page.nextCursor })
+  })
+  router.get('/share-feedback/summary', async (c) => {
+    const user = await resolveUser(c)
+    if (!user) return c.json({ error: 'Authentication required' }, 401)
+    const row = await drizzle(c.env.DB).select({ pending: sql<number>`count(*)` }).from(shareFeedback)
+      .where(and(eq(shareFeedback.userId, user.id), eq(shareFeedback.reviewStatus, 'pending'))).get()
+    return c.json({ pending: row?.pending ?? 0 })
+  })
+  router.patch('/share-feedback/:id', bodyLimit({ maxSize: 8192 }), async (c) => {
+    const user = await resolveUser(c)
+    if (!user) return c.json({ error: 'Authentication required' }, 401)
+    const parsed = reviewSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: 'Choose a review action or a reply of up to 2000 characters.' }, 400)
+    const db = drizzle(c.env.DB)
+    const condition = and(eq(shareFeedback.id, c.req.param('id')), eq(shareFeedback.userId, user.id))
+    const row = await db.select().from(shareFeedback).where(condition).get()
+    if (!row) return c.json({ error: 'Comment not found' }, 404)
+    const action = parsed.data.action
+    if (action === 'reply') {
+      await db.update(shareFeedback).set({ ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null }).where(condition)
+    } else {
+      if ((action === 'approve' || action === 'decline') && !row.suggestionItems || action === 'resolve' && row.suggestionItems) return c.json({ error: 'Choose the appropriate action for this comment or suggestion.' }, 400)
+      const desired = action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : action === 'resolve' ? 'resolved' : 'pending'
+      if (row.reviewStatus !== desired) {
+        if (action === 'reopen' ? row.reviewStatus === 'approved' : row.reviewStatus !== 'pending') return c.json({ error: 'This has already been reviewed. Reopen it before reviewing again.' }, 409)
+        if (action === 'approve') {
+          const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
+          if (feedbackView(row, content).suggestion?.unavailableItems) return c.json({ error: 'Some suggested pieces have been removed. This outfit cannot be approved.' }, 409)
+          await approveSuggestion(c.env.DB, row)
+        } else {
+          await db.update(shareFeedback).set({ reviewStatus: desired, reviewedAt: action === 'reopen' ? null : new Date() })
+            .where(and(condition, eq(shareFeedback.reviewStatus, row.reviewStatus)))
+        }
+      }
+      const current = await db.select().from(shareFeedback).where(condition).get()
+      if (!current || current.reviewStatus !== desired) return c.json({ error: 'The comment or its pieces changed. Refresh and try again.' }, 409)
+    }
+    const updated = await db.select().from(shareFeedback).where(condition).get()
+    if (!updated) return c.json({ error: 'Comment not found' }, 404)
+    const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
+    return c.json({ feedback: feedbackView(updated, content, true) })
   })
   router.delete('/share-feedback/:id', async (c) => {
     const user = await resolveUser(c)

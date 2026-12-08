@@ -49,3 +49,28 @@
   .shared-feedback-suggestion { grid-template-columns: 7rem minmax(0,1fr); gap: .75rem; }
   .shared-feedback-confirm > span { inline-size: 100%; }
 }
+
+.shared-feedback-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-block-start: .8rem; }
+.shared-feedback-status { margin: .65rem 0 0; font: 500 .78rem/1.5 var(--sardrobe-font-family-data); color: var(--landing-muted); }
+.shared-feedback-status a { color: inherit; text-underline-offset: .2rem; }
+.shared-feedback-reply { border-inline-start: 2px solid var(--landing-line); padding-inline-start: .8rem; margin-block-start: 1rem; }
+.shared-feedback-reply strong { font: 500 .8rem/1.5 var(--sardrobe-font-family-data); }
+.shared-feedback-reply p { margin: .3rem 0 0; font-size: .85rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.shared-feedback-reply-form { margin-block-start: 1rem; }
+.shared-feedback-reply-form .shared-feedback-disclosure, .shared-feedback-reply-form .shared-feedback-actions { margin: 0; }
+.owner-comments { display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; padding: 0; gap: 0; overflow: hidden; color: var(--landing-ink); background: var(--landing-surface); }
+.owner-comments__header { padding: 1.25rem; border-block-end: .5px solid var(--landing-line); }
+.owner-comments__header h1 { margin: 0; font: 400 1.7rem/1.2 var(--sardrobe-font-family-heading); }
+.owner-comments__header p { margin: .5rem 0 0; color: var(--landing-muted); font-size: .85rem; line-height: 1.5; }
+.owner-comments__body { flex: 1; padding: 0 1.25rem 1.25rem; overflow-y: auto; min-block-size: 0; }
+.owner-comments__body > .shared-tabs { padding-block-start: .5rem; }
+.owner-comments__body .shared-feedback-list { max-inline-size: 54rem; }
+.owner-comments-count { display: inline-grid; place-items: center; min-inline-size: 1.25rem; padding-inline: .25rem; block-size: 1.25rem; border-radius: 5px; background: var(--landing-surface-strong); color: var(--landing-ink); font: 500 .7rem/1 var(--sardrobe-font-family-data); }
+.closet-sidebar--collapsed .owner-comments-count { display: none; }
+.closet-mobile-nav__item > span:first-child { position: relative; }
+.closet-mobile-nav .owner-comments-count { position: absolute; inset-block-start: -.35rem; inset-inline-end: -.5rem; min-inline-size: 1rem; block-size: 1rem; font-size: .6rem; }
+@media (max-width:42rem) { .owner-comments__header { padding: 1rem; } .owner-comments__body { padding-inline: 1rem; } .closet-mobile-nav__item { font-size: .74rem; padding-inline: .1rem; } }
+
+.owner-comments .button--outline, .shared-feedback-dialog .button--outline { color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
+.owner-comments .button--ghost, .shared-feedback-dialog .button--ghost { color: var(--landing-ink); background: transparent; }
+.owner-comments .button--outline:hover:not([data-disabled]), .shared-feedback-dialog .button--outline:hover:not([data-disabled]), .owner-comments .button--ghost:hover:not([data-disabled]), .shared-feedback-dialog .button--ghost:hover:not([data-disabled]) { color: var(--landing-ink); background: var(--landing-surface-strong); }

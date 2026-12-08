@@ -36,6 +36,11 @@ export const shareFeedback = sqliteTable('share_feedback', {
   body: text('body').notNull(),
   targetType: text('target_type', { enum: ['gallery', 'item', 'outfit'] }).notNull(),
   targetId: text('target_id'),
+  reviewStatus: text('review_status', { enum: ['pending', 'approved', 'declined', 'resolved'] }).notNull().default('pending'),
+  ownerReply: text('owner_reply'),
+  repliedAt: integer('replied_at', { mode: 'timestamp_ms' }),
+  reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+  approvedOutfitId: text('approved_outfit_id').references(() => outfits.id, { onDelete: 'set null' }),
   suggestionName: text('suggestion_name'),
   suggestionItems: text('suggestion_items', { mode: 'json' }).$type<Array<{ itemId: string; role: 'top' | 'bottom' | 'outerwear' | 'shoes' | 'bag' | 'belt' | 'accessories'; x: number; y: number; scale: number; rotation: number; zIndex: number }>>(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
@@ -43,4 +48,5 @@ export const shareFeedback = sqliteTable('share_feedback', {
   uniqueIndex('share_feedback_link_request_uidx').on(table.shareLinkId, table.requestId),
   index('share_feedback_link_created_idx').on(table.shareLinkId, table.createdAt, table.id),
   index('share_feedback_user_created_idx').on(table.userId, table.createdAt, table.id),
+  index('share_feedback_user_status_idx').on(table.userId, table.reviewStatus, table.createdAt, table.id),
 ])

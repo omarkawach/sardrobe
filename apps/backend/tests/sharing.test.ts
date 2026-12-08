@@ -296,3 +296,104 @@ describe('visitor feedback', () => {
     expect(new Set([...first.feedback, ...second.feedback].map((row) => row.id)).size).toBe(32)
   })
 })
+
+async function submitForReview(fields: Record<string, unknown> = {}) {
+  const link = await create()
+  await request(publicPath(link.path) + '/feedback', 'POST', comment(fields))
+  const page = await (await request('/api/share-feedback')).json() as { feedback: Array<{ id: string }> }
+  return { id: page.feedback[0].id, link, path: publicPath(link.path) + '/feedback' }
+}
+const review = (id: string, action: string, fields: Record<string, unknown> = {}) => request('/api/share-feedback/' + id, 'PATCH', { action, ...fields })
+
+describe('owner comment review', () => {
+  it('restricts replies and review actions to the owner and validates the action for each entry', async () => {
+    const entry = await submitForReview()
+    currentUser = null
+    expect((await review(entry.id, 'resolve')).status).toBe(401)
+    expect((await request('/api/share-feedback/summary')).status).toBe(401)
+    currentUser = other
+    expect((await review(entry.id, 'reply', { reply: 'Hijacked' })).status).toBe(404)
+    expect(await (await request('/api/share-feedback/summary')).json()).toEqual({ pending: 0 })
+    currentUser = owner
+    expect((await review(entry.id, 'approve')).status).toBe(400)
+    expect((await review(entry.id, 'decline')).status).toBe(400)
+    expect((await review(entry.id, 'reply', { reply: 'x'.repeat(2001) })).status).toBe(400)
+    expect((await review(entry.id, 'resolve', { userId: other.id })).status).toBe(400)
+    expect((await request('/api/share-feedback?status=unknown')).status).toBe(400)
+    expect((await request(entry.path, 'POST', comment({ reviewStatus: 'approved' }))).status).toBe(400)
+  })
+
+  it('persists owner replies, resolves and reopens general comments, and updates the review count', async () => {
+    const entry = await submitForReview()
+    expect(await (await request('/api/share-feedback/summary')).json()).toEqual({ pending: 1 })
+    expect((await review(entry.id, 'reply', { reply: 'Thanks. I will try the jacket.' })).status).toBe(200)
+    expect((await review(entry.id, 'resolve')).status).toBe(200)
+    expect((await review(entry.id, 'resolve')).status).toBe(200)
+    expect(await (await request('/api/share-feedback/summary')).json()).toEqual({ pending: 0 })
+    expect((await (await request('/api/share-feedback?status=pending')).json() as { feedback: unknown[] }).feedback).toEqual([])
+    currentUser = null
+    const page = await (await request(entry.path)).json() as { feedback: Array<{ ownerReply: string; reviewStatus: string; repliedAt: string; reviewedAt: string; approvedOutfitId?: string }> }
+    expect(page.feedback[0].ownerReply).toBe('Thanks. I will try the jacket.')
+    expect(page.feedback[0].reviewStatus).toBe('resolved')
+    expect(page.feedback[0].repliedAt).toBeTruthy()
+    expect(page.feedback[0].reviewedAt).toBeTruthy()
+    expect(page.feedback[0]).not.toHaveProperty('approvedOutfitId')
+    currentUser = owner
+    await request('/api/share-links/' + entry.link.id, 'DELETE')
+    expect((await review(entry.id, 'reopen')).status).toBe(200)
+    expect((await review(entry.id, 'reply', { reply: '' })).status).toBe(200)
+    const ownerPage = await (await request('/api/share-feedback?status=pending')).json() as { feedback: Array<{ ownerReply: null; reviewStatus: string }> }
+    expect(ownerPage.feedback[0].ownerReply).toBeNull()
+    expect(ownerPage.feedback[0].reviewStatus).toBe('pending')
+  })
+
+  it('atomically approves a suggestion once even when approval requests race or are retried', async () => {
+    const entry = await submitForReview({ suggestion: suggestion() })
+    const responses = await Promise.all([review(entry.id, 'approve'), review(entry.id, 'approve')])
+    expect(responses.map((response) => response.status)).toEqual([200, 200])
+    const approved = await responses[0].json() as { feedback: { reviewStatus: string; approvedOutfitId: string } }
+    expect(approved.feedback.reviewStatus).toBe('approved')
+    expect(approved.feedback.approvedOutfitId).toBe(entry.id)
+    expect((await review(entry.id, 'approve')).status).toBe(200)
+    expect((await review(entry.id, 'decline')).status).toBe(409)
+    expect((await review(entry.id, 'reopen')).status).toBe(409)
+    const saved = await (await request('/api/outfits/' + entry.id)).json() as { outfit: { name: string; description: string; items: Array<{ id: string; x: number; scale: number }> } }
+    expect(saved.outfit.name).toBe('Work outfit')
+    expect(saved.outfit.description).toBe('Try this with the jacket.')
+    expect(saved.outfit.items).toHaveLength(1)
+    expect(saved.outfit.items[0]).toMatchObject({ id: 'top', x: .5, scale: 1 })
+    expect(await bindings.DB.prepare('SELECT count(*) AS total FROM outfits WHERE user_id=?').bind(owner.id).first()).toEqual({ total: 2 })
+    expect(await (await request('/api/share-feedback/summary')).json()).toEqual({ pending: 0 })
+    expect((await request('/api/outfits/' + entry.id, 'DELETE')).status).toBe(200)
+    const afterDelete = await (await review(entry.id, 'approve')).json() as { feedback: { reviewStatus: string; approvedOutfitId: null } }
+    expect(afterDelete.feedback).toMatchObject({ reviewStatus: 'approved', approvedOutfitId: null })
+    expect((await request('/api/outfits/' + entry.id)).status).toBe(404)
+  })
+
+  it('declines without saving, supports reconsideration, and prevents approval of removed pieces', async () => {
+    const entry = await submitForReview({ suggestion: suggestion() })
+    expect((await review(entry.id, 'resolve')).status).toBe(400)
+    expect((await review(entry.id, 'decline')).status).toBe(200)
+    expect((await review(entry.id, 'decline')).status).toBe(200)
+    expect((await request('/api/outfits/' + entry.id)).status).toBe(404)
+    expect((await review(entry.id, 'approve')).status).toBe(409)
+    expect((await review(entry.id, 'reopen')).status).toBe(200)
+    await request('/api/wardrobe/items/top', 'DELETE')
+    expect((await review(entry.id, 'approve')).status).toBe(409)
+    expect((await request('/api/outfits/' + entry.id)).status).toBe(404)
+    expect(await (await request('/api/share-feedback/summary')).json()).toEqual({ pending: 1 })
+  })
+
+  it('rolls back the outfit and approval state if any part of saving the suggestion fails', async () => {
+    const entry = await submitForReview({ suggestion: suggestion() })
+    await bindings.DB.exec("CREATE TRIGGER reject_suggested_piece BEFORE INSERT ON outfit_items BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+    try {
+      expect((await review(entry.id, 'approve')).status).toBe(500)
+      expect((await request('/api/outfits/' + entry.id)).status).toBe(404)
+      expect(await bindings.DB.prepare('SELECT review_status FROM share_feedback WHERE id=?').bind(entry.id).first()).toEqual({ review_status: 'pending' })
+    } finally { await bindings.DB.exec('DROP TRIGGER reject_suggested_piece') }
+    expect((await review(entry.id, 'approve')).status).toBe(200)
+    await request('/api/share-feedback/' + entry.id, 'DELETE')
+    expect((await request('/api/outfits/' + entry.id)).status).toBe(200)
+  })
+})

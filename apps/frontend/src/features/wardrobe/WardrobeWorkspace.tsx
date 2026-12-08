@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { OwnerCommentsView, usePendingCommentCount } from '../sharing/OwnerComments'
 import { OutfitsView, type OutfitsAgentEvent } from '../outfits/OutfitsView'
 import type { Outfit } from '../outfits/domain'
 import { PackingView, type PackingAgentEvent } from '../packing/PackingView'
@@ -31,6 +32,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     typeof window !== 'undefined' && isMobileOrTabletDevice(window.navigator)
   ))
   const { items, isLoading, refreshItems, applyItemUpdate, removeItem } = useWardrobeItems()
+  const pendingComments = usePendingCommentCount()
   const agentEventSequenceRef = useRef(0)
   const [activeSection, setActiveSection] = useState<ClosetSection>(() => sectionFromLocationHash() ?? 'wardrobe')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -261,6 +263,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   return (
     <main id="main-content" className={workspaceClassName}>
       <WorkspaceSidebar
+        pendingComments={pendingComments}
         activeSection={activeSection}
         isSidebarCollapsed={isSidebarCollapsed}
         localAiStatus={localAiStatus}
@@ -305,6 +308,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
             onNavigateToUpload={() => setActiveSection('import')}
             privateAiEnabled={privateAiEnabled}
           />
+        ) : activeSection === 'comments' ? (
+          <OwnerCommentsView />
         ) : activeSection === 'packing' ? (
           <PackingView
             agentEvent={packingAgentEvent}
@@ -347,6 +352,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       />
 
       <WorkspaceMobileNav
+        pendingComments={pendingComments}
         activeSection={activeSection}
         onSectionChange={navigateToSection}
       />

@@ -2,7 +2,7 @@ import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopu
 import { ArrowUpRight, Check, ChevronDown, Copy, Link2, Share2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Outfit } from '../outfits/domain'
-import { OwnerFeedbackButton } from './FeedbackPanel'
+import { OwnerFeedbackButton } from './OwnerComments'
 import { sharingRequest, type ShareLink, type ShareScope } from './domain'
 
 type Props = { scope: ShareScope; outfitId?: string; collectionName?: string; description?: string | null; ownerName?: string | null; iconOnly?: boolean; onOutfitSaved?: (outfit: Outfit) => void }

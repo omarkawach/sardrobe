@@ -10,6 +10,7 @@ export type WorkspaceUser = {
 }
 
 type WorkspaceNavigationProps = {
+  pendingComments: number
   activeFilterCount: number
   activeSection: ClosetSection
   isSidebarCollapsed: boolean
@@ -26,6 +27,7 @@ type WorkspaceNavigationProps = {
 }
 
 export function WorkspaceSidebar({
+  pendingComments,
   activeSection,
   isSidebarCollapsed,
   onSectionChange,
@@ -37,7 +39,7 @@ export function WorkspaceSidebar({
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
+  'pendingComments' | 'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -68,7 +70,7 @@ export function WorkspaceSidebar({
             type="button"
             disabled={item.disabled}
             aria-current={activeSection === item.section && !item.disabled ? 'page' : undefined}
-            aria-label={isSidebarCollapsed ? item.label : undefined}
+            aria-label={item.section === 'comments' && pendingComments ? 'Comments, ' + pendingComments + ' to review' : isSidebarCollapsed ? item.label : undefined}
             title={isSidebarCollapsed ? item.label : undefined}
             onClick={() => onSectionChange(item.section)}
           >
@@ -76,6 +78,7 @@ export function WorkspaceSidebar({
               <ClosetIcon name={navIconName(item.label)} />
             </span>
             <span className="closet-nav-item__label">{item.label}</span>
+            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count" aria-hidden="true">{pendingComments}</span> : null}
           </button>
         ))}
       </nav>
@@ -167,15 +170,17 @@ function privateAiStatusLabel(enabled: boolean, status: LocalAiStatus) {
 }
 
 export function WorkspaceMobileNav({
+  pendingComments,
   activeSection,
   onSectionChange,
-}: Pick<WorkspaceNavigationProps, 'activeSection' | 'onSectionChange'>) {
+}: Pick<WorkspaceNavigationProps, 'pendingComments' | 'activeSection' | 'onSectionChange'>) {
   return (
     <nav className="closet-mobile-nav" aria-label="Mobile primary">
       {mobileNavItems.map((item) => (
         <button
           className={activeSection === item.section && !item.disabled ? 'closet-mobile-nav__item closet-mobile-nav__item--active' : 'closet-mobile-nav__item'}
           key={item.label}
+          aria-label={item.section === 'comments' && pendingComments ? 'Comments, ' + pendingComments + ' to review' : undefined}
           type="button"
           disabled={item.disabled}
           aria-current={activeSection === item.section && !item.disabled ? 'page' : undefined}
@@ -183,6 +188,7 @@ export function WorkspaceMobileNav({
         >
           <span aria-hidden="true">
             <ClosetIcon name={navIconName(item.label)} />
+            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count">{pendingComments}</span> : null}
           </span>
           <span>{item.label}</span>
         </button>

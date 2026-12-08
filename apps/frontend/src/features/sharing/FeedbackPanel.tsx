@@ -1,22 +1,36 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input } from '@sardrobe/react-components'
 import { Check, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
-import { createOutfit } from '../outfits/api'
-import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole, type Outfit } from '../outfits/domain'
-import { sharingRequest, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
+import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
+import { sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
 
-function FeedbackEntries({ entries, owner = false, onDelete, onSave, busyId, savedIds, confirming, onConfirm }: {
-  entries: VisitorFeedback[]; owner?: boolean; onDelete?: (id: string) => void; onSave?: (entry: VisitorFeedback) => void
-  busyId?: string; savedIds?: Set<string>; confirming?: string | null; onConfirm?: (id: string | null) => void
+export function FeedbackEntries({ entries, owner = false, onDelete, onReview, busyId, confirming, onConfirm }: {
+  entries: VisitorFeedback[]; owner?: boolean; onDelete?: (id: string) => void
+  onReview?: (entry: VisitorFeedback, action: ReviewAction, reply?: string) => Promise<boolean>
+  busyId?: string; confirming?: string | null; onConfirm?: (id: string | null) => void
 }) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [reply, setReply] = useState('')
   return <div className="shared-feedback-list">{entries.map((entry) => <article className="shared-feedback-entry" key={entry.id}>
     <header><strong>{entry.authorName}</strong><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time></header>
-    {owner && entry.targetName ? <p className="shared-feedback-target">{entry.targetName}</p> : null}
-    {entry.suggestion ? <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><h3>{entry.suggestion.name}</h3><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}
-      {owner && !entry.suggestion.unavailableItems ? <Button type="button" variant="outline" color="neutral" disabled={Boolean(busyId) || savedIds?.has(entry.id)} onClick={() => onSave?.(entry)}>{savedIds?.has(entry.id) ? <><Check size={14} />Saved as outfit</> : 'Save as outfit'}</Button> : null}
-    </div></div> : <p className="shared-feedback-body">{entry.body}</p>}
-    {owner ? confirming === entry.id ? <div className="shared-feedback-confirm" role="group" aria-label="Remove feedback"><span>Remove this feedback?</span><Button type="button" variant="ghost" color="neutral" onClick={() => onConfirm?.(null)}>Cancel</Button><Button type="button" variant="outline" color="destructive" disabled={Boolean(busyId)} onClick={() => onDelete?.(entry.id)}>Remove</Button></div> : <button className="share-text-button" type="button" disabled={Boolean(busyId)} onClick={() => onConfirm?.(entry.id)}>Remove feedback</button> : null}
+    {owner ? <p className="shared-feedback-target">{entry.targetName ?? (entry.suggestion ? 'Outfit suggestion' : 'General comment')}</p> : null}
+    {entry.suggestion ? <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><h3>{entry.suggestion.name}</h3><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div></div> : <p className="shared-feedback-body">{entry.body}</p>}
+    {entry.reviewStatus !== 'pending' || entry.suggestion ? <p className="shared-feedback-status"><span>{entry.reviewStatus === 'approved' ? 'Approved' : entry.reviewStatus === 'declined' ? 'Declined' : entry.reviewStatus === 'resolved' ? 'Resolved' : owner ? 'To review' : 'Awaiting review'}</span>{owner && entry.reviewStatus === 'approved' ? entry.approvedOutfitId ? <> · <a href="/app/#outfits" data-astro-reload>View outfits</a></> : ' · Saved outfit removed' : null}</p> : null}
+    {entry.ownerReply ? <div className="shared-feedback-reply"><strong>Owner reply</strong><p>{entry.ownerReply}</p></div> : null}
+    {owner ? <>
+      <div className="shared-feedback-actions">
+        {entry.reviewStatus === 'pending' ? entry.suggestion ? <><Button type="button" color="primary" disabled={Boolean(busyId) || Boolean(entry.suggestion.unavailableItems)} onClick={() => void onReview?.(entry, 'approve')}>Approve outfit</Button><Button type="button" variant="outline" color="neutral" disabled={Boolean(busyId)} onClick={() => void onReview?.(entry, 'decline')}>Decline</Button></> : <Button type="button" variant="outline" color="neutral" disabled={Boolean(busyId)} onClick={() => void onReview?.(entry, 'resolve')}>Mark resolved</Button> : entry.reviewStatus !== 'approved' ? <Button type="button" variant="outline" color="neutral" disabled={Boolean(busyId)} onClick={() => void onReview?.(entry, 'reopen')}>Reopen</Button> : null}
+        <Button type="button" variant="ghost" color="neutral" disabled={Boolean(busyId)} onClick={() => { setEditingId(entry.id); setReply(entry.ownerReply ?? '') }}>{entry.ownerReply ? 'Edit reply' : 'Reply'}</Button>
+        <button className="share-text-button" type="button" disabled={Boolean(busyId)} onClick={() => onConfirm?.(entry.id)}>Remove feedback</button>
+      </div>
+      {editingId === entry.id ? <form className="shared-feedback-form shared-feedback-reply-form" onSubmit={(event) => { event.preventDefault(); void onReview?.(entry, 'reply', reply).then((saved) => { if (saved) setEditingId(null) }) }}>
+        <label>Reply<textarea maxLength={2000} rows={3} value={reply} disabled={Boolean(busyId)} onChange={(event) => setReply(event.target.value)} /></label>
+        <p className="shared-feedback-disclosure">Your reply is visible to anyone with the shared link.</p>
+        <div className="shared-feedback-actions"><Button type="submit" color="primary" disabled={Boolean(busyId) || (!reply.trim() && !entry.ownerReply)}>{entry.ownerReply && !reply.trim() ? 'Remove reply' : 'Save reply'}</Button><Button type="button" variant="ghost" color="neutral" disabled={Boolean(busyId)} onClick={() => setEditingId(null)}>Cancel</Button></div>
+      </form> : null}
+      {confirming === entry.id ? <div className="shared-feedback-confirm" role="group" aria-label="Remove feedback"><span>Remove this feedback?</span><Button type="button" variant="ghost" color="neutral" onClick={() => onConfirm?.(null)}>Cancel</Button><Button type="button" variant="outline" color="destructive" disabled={Boolean(busyId)} onClick={() => onDelete?.(entry.id)}>Remove</Button></div> : null}
+    </> : null}
   </article>)}</div>
 }
 
@@ -109,55 +123,4 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
     {loading ? <p role="status">Loading comments…</p> : !entries.length ? <p className="shared-feedback-disclosure">No comments yet.</p> : null}
     {cursor ? <Button type="button" variant="ghost" color="neutral" disabled={loading} onClick={() => void loadOlder()}>Load older comments</Button> : null}
   </DialogPopup></DialogPortal></Dialog>
-}
-
-export function OwnerFeedbackButton({ onOutfitSaved }: { onOutfitSaved?: (outfit: Outfit) => void }) {
-  const [open, setOpen] = useState(false)
-  const [entries, setEntries] = useState<VisitorFeedback[]>([])
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [busyId, setBusyId] = useState('')
-  const [confirming, setConfirming] = useState<string | null>(null)
-  const [savedIds, setSavedIds] = useState(new Set<string>())
-  const [reload, setReload] = useState(0)
-  useEffect(() => {
-    if (!open) return
-    const controller = new AbortController()
-    setLoading(true); setError('')
-    void sharingRequest<FeedbackPage>('/api/share-feedback', 'GET', undefined, controller.signal).then((page) => { setEntries(page.feedback); setCursor(page.nextCursor) })
-      .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : 'Could not load feedback.') })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [open, reload])
-  async function loadOlder() {
-    setLoading(true); setError('')
-    try { const page = await sharingRequest<FeedbackPage>('/api/share-feedback?before=' + cursor); setEntries((current) => [...current, ...page.feedback]); setCursor(page.nextCursor) }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not load feedback.') }
-    finally { setLoading(false) }
-  }
-  async function remove(id: string) {
-    setBusyId(id); setError('')
-    try { await sharingRequest('/api/share-feedback/' + id, 'DELETE'); setEntries((current) => current.filter((entry) => entry.id !== id)); setConfirming(null) }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not remove feedback.') }
-    finally { setBusyId('') }
-  }
-  async function save(entry: VisitorFeedback) {
-    if (!entry.suggestion || entry.suggestion.unavailableItems) return
-    setBusyId(entry.id); setError('')
-    const outfit = await createOutfit({ name: entry.suggestion.name, description: entry.body, items: entry.suggestion.items.map((item) => ({ itemId: item.id, role: item.role, x: item.x!, y: item.y!, scale: item.scale, rotation: item.rotation, zIndex: item.zIndex })) })
-    if ('error' in outfit) setError(outfit.error)
-    else { setSavedIds((current) => new Set([...current, entry.id])); onOutfitSaved?.(outfit) }
-    setBusyId('')
-  }
-  return <><Button type="button" variant="ghost" color="neutral" onClick={() => setOpen(true)}>Visitor feedback</Button>
-    <Dialog open={open} onOpenChange={setOpen}><DialogPortal><DialogBackdrop /><DialogPopup className="shared-feedback-dialog">
-      <div className="share-dialog__heading"><DialogTitle>Visitor feedback</DialogTitle><button className="shared-icon-button" type="button" aria-label="Close visitor feedback" onClick={() => setOpen(false)}><X size={20} /></button></div>
-      <DialogDescription className="shared-feedback-disclosure">Comments and outfit suggestions from your shared links. Visitor names are not verified.</DialogDescription>
-      {error ? <p className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></p> : null}
-      <FeedbackEntries entries={entries} owner onDelete={(id) => void remove(id)} onSave={(entry) => void save(entry)} busyId={busyId} savedIds={savedIds} confirming={confirming} onConfirm={setConfirming} />
-      {loading ? <p role="status">Loading feedback…</p> : !entries.length ? <p className="shared-feedback-disclosure">No visitor feedback yet.</p> : null}
-      {cursor ? <Button type="button" variant="ghost" color="neutral" disabled={loading} onClick={() => void loadOlder()}>Load older feedback</Button> : null}
-    </DialogPopup></DialogPortal></Dialog>
-  </>
 }
