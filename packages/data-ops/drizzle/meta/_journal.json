@@ -57,6 +57,13 @@
       "when": 1788193938077,
       "tag": "0007_remove_empty_outfits",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796710812672,
+      "tag": "0008_right_korath",
+      "breakpoints": true
     }
   ]
 }

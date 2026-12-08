@@ -20,6 +20,7 @@ type BuilderBodyProps = {
   step: BuilderStep
   titleSlot: ReactNode
   aiComposer?: ReactNode
+  shareAction?: ReactNode
   form: OutfitFormState
   placement: PlacedItem[]
   selectedItemId: string | null
@@ -95,9 +96,9 @@ export function BuilderBody(props: BuilderBodyProps) {
           {props.titleSlot}
           <p className="closet-builder__stepper">{stepIndicator}</p>
         </div>
-        <button type="button" className="closet-builder__close" aria-label="Close builder" onClick={onClose}>
+        <div className="closet-builder__topbar-actions">{props.shareAction}<button type="button" className="closet-builder__close" aria-label="Close builder" onClick={onClose}>
           <X size={18} strokeWidth={1.4} aria-hidden="true" />
-        </button>
+        </button></div>
       </div>
 
       {step === 'compose' && mode === 'create' && props.aiComposer ? props.aiComposer : null}

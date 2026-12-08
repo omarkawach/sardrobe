@@ -295,6 +295,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           />
         ) : activeSection === 'outfits' ? (
           <OutfitsView
+            ownerName={user.name}
             agentEvent={outfitAgentEvent}
             items={items}
             isMobileViewport={isMobileViewport}
@@ -316,6 +317,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           />
         ) : (
           <WardrobeLibraryView
+            ownerName={user.name}
             activeFilterCount={filters.activeFilterCount}
             closetGroups={filters.closetGroups}
             closetSummaryLabel={filters.closetSummaryLabel}

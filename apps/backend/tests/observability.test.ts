@@ -39,6 +39,16 @@ describe('Sentry privacy scrubbing', () => {
     ])
   })
 
+  it('removes share tokens from absolute request URLs and relative span names', () => {
+    const token = 'a'.repeat(64)
+    const event = { request: { url: 'https://sardrobe.com/api/shared/' + token + '?anything=private' } }
+    scrubEvent(event)
+    expect(event.request.url).toBe('https://sardrobe.com/api/shared/:token')
+    const span = sentryOptions({}).beforeSendSpan({ name: 'GET /s/' + token, attributes: { url: '/s/' + token } })
+    expect(span).toEqual({ name: 'GET /s/:token', attributes: {} })
+    expect(JSON.stringify([event, span])).not.toContain(token)
+  })
+
   it('scrubs errors and streamed spans and keeps personal data collection disabled', () => {
     const options = sentryOptions({ APP_ENV: 'test' })
 

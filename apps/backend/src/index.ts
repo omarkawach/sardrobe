@@ -21,6 +21,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { auditEvent, sentryOptions } from './observability'
+import { createSharingRoutes } from './sharing'
 
 type BackendEnv = { Bindings: Env }
 
@@ -1188,7 +1189,7 @@ export function createBackendApp(options: BackendAppOptions = {}) {
       crossOriginResourcePolicy: false,
       xContentTypeOptions: 'nosniff',
       xFrameOptions: 'DENY',
-      referrerPolicy: 'strict-origin-when-cross-origin',
+      referrerPolicy: 'no-referrer',
       strictTransportSecurity: 'max-age=31536000; includeSubDomains; preload',
     }),
   )
@@ -1216,6 +1217,8 @@ export function createBackendApp(options: BackendAppOptions = {}) {
 
     return next()
   })
+
+  app.route('/api', createSharingRoutes(resolveUser))
 
 app.get('/api/health', (c) =>
   c.json({
@@ -2616,8 +2619,9 @@ app.all('/api/auth/*', async (c) => {
       return err.getResponse()
     }
 
-    Sentry.captureException(err, {
-      tags: { method: c.req.method, path: c.req.path },
+    const sharingRequest = c.req.path.startsWith('/api/shared/') || c.req.path.startsWith('/api/share-links')
+    Sentry.captureException(sharingRequest ? new Error('Sharing request failed') : err, {
+      tags: { method: c.req.method, path: c.req.path.replace(/(\/api\/shared\/)[^/]+/, '$1:token') },
     })
 
     return c.json({ error: 'Internal error' }, 500)

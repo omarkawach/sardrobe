@@ -12,9 +12,9 @@ function scrubUrl(url: string | undefined) {
   if (!url) return url
   try {
     const parsed = new URL(url)
-    return `${parsed.origin}${parsed.pathname}`
+    return parsed.origin + parsed.pathname.replace(/(\/api\/shared\/|\/s\/)[^/]+/, '$1:token')
   } catch {
-    return url.split('?')[0]
+    return url.split('?')[0].replace(/(\/api\/shared\/|\/s\/)[^/]+/, '$1:token')
   }
 }
 
@@ -209,6 +209,21 @@ const handler = {
 
     if (isApiPath(url.pathname)) {
       return proxyToBackend(request, env)
+    }
+
+    if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname.startsWith('/s/')) {
+      const shell = new URL('/shared/', request.url)
+      const response = await env.ASSETS.fetch(new Request(shell, { method: request.method }))
+      const shared = withSecurityResponse(response, { isolate: false, preventIndexing: true })
+      shared.headers.set('Content-Security-Policy', [
+        "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self' data: blob:",
+        "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'",
+      ].join('; '))
+      shared.headers.set('Cache-Control', 'private, no-store')
+      shared.headers.set('Referrer-Policy', 'no-referrer')
+      shared.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
+      return shared
     }
 
     if (request.method === 'GET' && url.pathname.startsWith('/models/')) {

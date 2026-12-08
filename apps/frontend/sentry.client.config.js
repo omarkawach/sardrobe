@@ -4,9 +4,9 @@ function scrubUrl(url) {
   if (!url) return url
   try {
     const parsed = new URL(url)
-    return `${parsed.origin}${parsed.pathname}`
+    return parsed.origin + parsed.pathname.replace(/(\/api\/shared\/|\/s\/)[^/]+/, '$1:token')
   } catch {
-    return url.split('?')[0]
+    return url.split('?')[0].replace(/(\/api\/shared\/|\/s\/)[^/]+/, '$1:token')
   }
 }
 
@@ -35,7 +35,9 @@ function scrubEvent(event) {
   return event
 }
 
-Sentry.init({
+// Shared links carry a bearer token. Do not initialize browser telemetry on these pages.
+const sharedPage = typeof window !== 'undefined' && (window.location.pathname.startsWith('/s/') || window.location.pathname.startsWith('/shared'))
+if (!sharedPage) Sentry.init({
   dsn: import.meta.env.PUBLIC_SENTRY_DSN,
   environment: import.meta.env.APP_ENV ?? import.meta.env.MODE,
   dataCollection: {

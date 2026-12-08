@@ -11,9 +11,9 @@ function scrubUrl(url: string | undefined) {
   }
   try {
     const parsed = new URL(url)
-    return `${parsed.origin}${parsed.pathname}`
+    return parsed.origin + parsed.pathname.replace(/(\/api\/shared\/|\/s\/)[^/]+/, '$1:token')
   } catch {
-    return url.split('?')[0]
+    return url.split('?')[0].replace(/(\/api\/shared\/|\/s\/)[^/]+/, '$1:token')
   }
 }
 

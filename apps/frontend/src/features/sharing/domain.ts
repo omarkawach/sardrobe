@@ -1,0 +1,51 @@
+import type { OutfitRole } from '../outfits/domain'
+
+export type ShareScope = 'closet' | 'wardrobe' | 'outfits' | 'outfit'
+export type ShareLink = {
+  id: string
+  scope: ShareScope
+  outfitId: string | null
+  title: string
+  displayName: string
+  caption: string
+  path: string
+  createdAt: string
+  updatedAt: string
+}
+export type SharedPiece = {
+  id: string
+  name: string
+  category: string
+  description: string | null
+  subcategory: string | null
+  color: string | null
+  media: { url: string; width: number | null; height: number | null } | null
+}
+export type SharedLook = {
+  id: string
+  name: string
+  description: string | null
+  season: string | null
+  occasion: string | null
+  items: (SharedPiece & { role: OutfitRole; x: number | null; y: number | null; scale: number; rotation: number; zIndex: number })[]
+}
+export type SharedCollection = {
+  scope: ShareScope
+  title: string
+  displayName: string
+  caption: string
+  items: SharedPiece[]
+  outfits: SharedLook[]
+}
+export async function sharingRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, {
+    method, signal, credentials: 'same-origin', cache: 'no-store',
+    ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || !result) {
+    const message = result && typeof result === 'object' && 'error' in result && typeof result.error === 'string' ? result.error : 'Could not update sharing. Please try again.'
+    throw new Error(message)
+  }
+  return result as T
+}

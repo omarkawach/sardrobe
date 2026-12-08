@@ -78,7 +78,11 @@ export function DescribeForm({
       </div>
 
       <label className="closet-field">
-        <span>Notes</span>
+        <span>Description</span>
+        <textarea name="outfit-description" value={form.description} onChange={(event) => onFormChange('description', event.target.value)} rows={3} maxLength={2000} />
+      </label>
+      <label className="closet-field">
+        <span>Private notes</span>
         <textarea
           name="outfit-notes"
           value={form.notes}

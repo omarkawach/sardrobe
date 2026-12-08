@@ -1,0 +1,20 @@
+# Sardrobe development
+
+## UI and styling
+
+- Follow the existing Sardrobe design system. A new feature must look like part of this application, including public sharing pages.
+- Before styling, inspect `apps/frontend/src/styles/app.css`, the token cascade in `apps/frontend/src/styles/base/tokens.css` and `apps/frontend/src/styles/closet/shared-refinement.css`, and the existing component for the same interaction. Later refinement rules override earlier legacy styles.
+- Use the existing `--sardrobe-font-family`, `--sardrobe-font-family-heading`, and `--sardrobe-font-family-data` tokens in the same roles as the surrounding application. Do not introduce font families, font imports, decorative type treatments, or oversized landing-page typography for application galleries.
+- Reuse `@sardrobe/react-components` for buttons, fields, dialogs, and other existing primitives. Match Sardrobe's current card surfaces, spacing, hairlines, corner radii, icons, and responsive behavior.
+- Use existing semantic color and surface tokens. Do not establish a separate cream, sepia, luxury, editorial, or showroom theme. Support the site's light and dark themes rather than forcing a theme on a feature.
+- Do not add eyebrows, all-caps kicker labels, invented taglines, marketing filler, or fashion buzzwords. Use plain functional labels and the user's actual saved names and descriptions. If a description is empty, omit it instead of inventing one.
+- Shared wardrobes and outfits should behave like a client's photo gallery shared with their stylist: the user's images are prominent, descriptions are accessible, filtering and full-screen browsing are straightforward, and the experience works on mobile and desktop without recipient sign-in.
+- Do not add decorative hangers, simulated cabinets, runway scenery, staging gradients, or unrelated hero sections. Make the user's clothes and saved outfit compositions look good through proportion, framing, image quality, and the established gallery design.
+- Keep the shared gallery compact and content-first. Do not consume the first screen with promotional heroes, repeated labels, status badges such as "A private viewing", or ornamental empty space.
+- Inspect the rendered result against the existing app at desktop and mobile sizes. Verify keyboard navigation, focus, contrast, and overflow. Passing a build or a screenshot capture alone does not establish design quality.
+
+## Scope and verification
+
+- Keep private notes, packing plans, account details, and unrelated images outside shared responses. Share only the explicitly selected wardrobe/outfit scope. Descriptions are shared content; private notes are not.
+- Keep changes on the requested feature branch. Do not create a PR until the user asks for one.
+- Follow `CONTRIBUTING.md`, including schema-first migrations and meaningful regression checks.

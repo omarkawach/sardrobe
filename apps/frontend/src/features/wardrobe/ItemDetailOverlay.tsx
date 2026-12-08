@@ -250,7 +250,11 @@ function ItemDetailBody({
         </div>
 
         <label className="closet-field">
-          <span>Notes</span>
+          <span>Description</span>
+          <textarea name="edit-description" value={editForm.description} onChange={(event) => updateEditForm('description', event.target.value)} rows={3} maxLength={2000} />
+        </label>
+        <label className="closet-field">
+          <span>Private notes</span>
           <textarea name="edit-notes" value={editForm.notes} onChange={(event) => updateEditForm('notes', event.target.value)} rows={3} />
         </label>
 
