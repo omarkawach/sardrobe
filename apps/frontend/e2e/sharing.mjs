@@ -122,6 +122,37 @@ try {
     const result = await (selector ? builder.include(selector) : builder).analyze()
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
   }
+
+  async function checkCommentControls(page, minimumSize = 24) {
+    await expect(page.locator('.owner-comments .shared-feedback-actions > button').first()).toBeEnabled()
+    const controls = await page.locator('.owner-comments .shared-feedback-actions > button').evaluateAll((buttons) => {
+      // Resolve browser-supported colors (including OKLab) and composite alpha before measuring.
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d')
+      function rgba(color) { context.clearRect(0, 0, 1, 1); context.fillStyle = color; context.fillRect(0, 0, 1, 1); return [...context.getImageData(0, 0, 1, 1).data] }
+      function blend(color, background) { const alpha = color[3] / 255; return color.slice(0, 3).map((value, index) => value * alpha + background[index] * (1 - alpha)) }
+      function luminance(color) { const channels = color.map((value) => { const channel = value / 255; return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4 }); return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722 }
+      function contrast(first, second) { const a = luminance(first), b = luminance(second); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) }
+      const surface = rgba(getComputedStyle(buttons[0].closest('.owner-comments')).backgroundColor).slice(0, 3)
+      return buttons.filter((button) => !button.disabled).map((button) => {
+        const style = getComputedStyle(button), rect = button.getBoundingClientRect(), background = blend(rgba(style.backgroundColor), surface)
+        const border = rgba(style.borderTopColor), focus = rgba(style.outlineColor), clip = button.closest('.owner-comments__body').getBoundingClientRect(), outset = Math.max(0, parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth))
+        return { name: button.textContent, width: rect.width, height: rect.height, opacity: Number(style.opacity), borderWidth: parseFloat(style.borderTopWidth), borderStyle: style.borderTopStyle,
+          boundaryContrast: Math.min(contrast(blend(border, surface), surface), contrast(blend(border, background), background)),
+          fillContrast: contrast(background, surface), textContrast: contrast(blend(rgba(style.color), background), background),
+          focusUnclipped: rect.left - outset >= clip.left && rect.right + outset <= clip.right && rect.top - outset >= clip.top && rect.bottom + outset <= clip.bottom, focused: button.matches(':focus-visible'), focusStyle: style.outlineStyle, focusWidth: parseFloat(style.outlineWidth), focusContrast: contrast(blend(focus, surface), surface) }
+      })
+    })
+    assert.ok(controls.length > 0)
+    for (const control of controls) {
+      assert.ok(control.width >= minimumSize && control.height >= minimumSize, 'Usable target size for ' + control.name)
+      assert.equal(control.opacity, 1, 'Active controls should remain fully visible: ' + control.name)
+      assert.ok(control.fillContrast >= 3 || (control.borderWidth >= 1 && control.borderStyle === 'solid' && control.boundaryContrast >= 3), 'Persistent control boundary for ' + control.name)
+      assert.ok(control.textContrast >= 4.5, 'Control text contrast for ' + control.name + ': ' + control.textContrast)
+      if (control.focused) assert.ok(control.focusStyle === 'solid' && control.focusWidth >= 2 && control.focusContrast >= 3 && control.focusUnclipped, 'Visible keyboard focus for ' + control.name)
+    }
+  }
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   const feedbackDialog = guestPage.getByRole('dialog', { name: 'Leave a comment', exact: true })
   await feedbackDialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Sam')
@@ -158,9 +189,17 @@ try {
   const suggestionPreview = await ownerComments.locator('.owner-comment-media').boundingBox()
   assert.ok(suggestionPreview.height <= 120, 'Suggestion preview should fit a compact review row')
   const critiqueEntry = ownerComments.locator('article').filter({ hasText: critique })
+  await checkCommentControls(ownerPage)
   const commentActions = await Promise.all(['Mark resolved', 'Reply', 'Remove comment'].map((name) => critiqueEntry.getByRole('button', { name, exact: true }).boundingBox()))
   assert.ok(commentActions.every((box) => Math.abs(box.y - commentActions[0].y) <= 1 && Math.abs(box.height - commentActions[0].height) <= 1), 'Comment actions should share one size and baseline')
-  await critiqueEntry.getByRole('button', { name: 'Reply', exact: true }).click()
+  await critiqueEntry.getByRole('button', { name: 'Mark resolved', exact: true }).press('Tab')
+  await expect(critiqueEntry.getByRole('button', { name: 'Reply', exact: true })).toBeFocused()
+  await checkCommentControls(ownerPage)
+  await critiqueEntry.getByRole('button', { name: 'Reply', exact: true }).press('Shift+Tab')
+  await expect(critiqueEntry.getByRole('button', { name: 'Mark resolved', exact: true })).toBeFocused()
+  await checkCommentControls(ownerPage)
+  await critiqueEntry.getByRole('button', { name: 'Mark resolved', exact: true }).press('Tab')
+  await critiqueEntry.getByRole('button', { name: 'Reply', exact: true }).press('Enter')
   await critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true }).fill('Thanks. I will try these pieces together.')
   await critiqueEntry.getByRole('button', { name: 'Save reply', exact: true }).click()
   await expect(critiqueEntry.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
@@ -168,6 +207,8 @@ try {
   await expect(ownerComments.getByText(critique, { exact: true })).toHaveCount(0)
   await expect(ownerPage.getByRole('button', { name: 'Comments, 1 to review', exact: true })).toBeVisible()
   await ownerPage.setViewportSize({ width: 390, height: 844 })
+  await checkCommentControls(ownerPage, 44)
+  await audit(ownerPage, '.owner-comments')
   const mobileCommentsLabel = ownerPage.getByRole('navigation', { name: 'Mobile primary' }).getByText('Comments', { exact: true })
   await expect(mobileCommentsLabel).toBeVisible()
   assert.ok(await mobileCommentsLabel.evaluate((element) => element.scrollWidth <= element.clientWidth))
@@ -223,6 +264,7 @@ try {
   await darkComments.goto(app.origin + '/app/#comments')
   await darkComments.getByRole('region', { name: 'Comments', exact: true }).getByRole('button', { name: 'All', exact: true }).click()
   await expect(darkComments.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
+  await checkCommentControls(darkComments)
   await audit(darkComments, '.owner-comments')
   await darkComments.getByRole('button', { name: /^Open account menu for / }).click()
   await darkComments.getByRole('menuitem', { name: 'Share your Sardrobe', exact: true }).click()

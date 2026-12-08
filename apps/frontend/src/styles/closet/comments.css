@@ -7,7 +7,7 @@
 .owner-comments__header h1 { display: block; }
 .owner-comments__header .shared-tabs { flex-shrink: 0; }
 .owner-comments__header .shared-tabs button { min-block-size: 2.25rem; padding: .4rem .65rem; font-size: .8rem; }
-.owner-comments__body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.owner-comments__body { margin: -.35rem; padding: .35rem; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .owner-comments .shared-feedback-entry { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .85rem; padding-block: .85rem; }
 .owner-comments .shared-feedback-entry--suggestion { grid-template-columns: 4.75rem minmax(0, 1fr); }
 .owner-comment-media { inline-size: 100%; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 7px; overflow: hidden; background: var(--landing-background); }
@@ -29,4 +29,18 @@
   .owner-comments .shared-feedback-entry--suggestion { grid-template-columns: 4rem minmax(0, 1fr); gap: .65rem; }
   .owner-comments .shared-feedback-author { gap: .2rem .4rem; }
   .owner-comments .shared-feedback-content > header { align-items: start; }
+}
+
+.owner-comments .shared-feedback-actions .button,
+.owner-comments .shared-feedback-confirm .button { min-block-size: 2rem; gap: .35rem; }
+.owner-comments .shared-feedback-actions .button--outline,
+.owner-comments .shared-feedback-confirm .button--outline { border: 1px solid var(--landing-muted); background: var(--landing-background); color: var(--landing-ink); }
+.owner-comments .shared-feedback-actions .button--outline:hover:not([data-disabled]),
+.owner-comments .shared-feedback-confirm .button--outline:hover:not([data-disabled]) { border-color: var(--landing-ink); background: var(--landing-surface-strong); }
+.owner-comments .shared-feedback-actions .button > svg { flex-shrink: 0; }
+.owner-comments .shared-feedback-actions .button:focus-visible,
+.owner-comments .shared-feedback-confirm .button:focus-visible { outline: max(2px,var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: var(--sardrobe-focus-offset); }
+@media (max-width:42rem) {
+  .owner-comments .shared-feedback-actions .button,
+  .owner-comments .shared-feedback-confirm .button { min-block-size: 2.75rem; }
 }
