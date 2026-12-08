@@ -82,9 +82,9 @@ export function SharedCollectionView() {
 
   const searchControl = <label className={'shared-search' + (searchOpen || query ? ' shared-search--open' : '')}>
     <Button className="shared-search-toggle" variant="ghost" color="neutral" type="button" aria-label={tab === 'wardrobe' ? 'Search wardrobe' : 'Search outfits'} onClick={() => setSearchOpen(true)}><Search size={17} strokeWidth={1.3} /></Button>
-    <Search className="shared-search__desktop-icon" size={16} strokeWidth={1.3} aria-hidden="true" />
-    <Input ref={searchRef} aria-label={tab === 'wardrobe' ? 'Search wardrobe' : 'Search outfits'} placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
-    {query || searchOpen ? <button type="button" aria-label={query ? 'Clear search' : 'Close search'} onClick={() => { setQuery(''); setSearchOpen(false) }}><X size={15} /></button> : null}
+    <Search className="shared-search__icon" size={16} strokeWidth={1.3} aria-hidden="true" />
+    <Input ref={searchRef} aria-label={tab === 'wardrobe' ? 'Search wardrobe' : 'Search outfits'} placeholder={tab === 'wardrobe' ? 'Search wardrobe' : 'Search outfits'} value={query} onChange={(event) => setQuery(event.target.value)} />
+    {query || searchOpen ? <button className="shared-search__clear" type="button" aria-label={query ? 'Clear search' : 'Close search'} onClick={() => { setQuery(''); setSearchOpen(false) }}><X size={15} /></button> : null}
   </label>
 
   return <main className="shared-gallery" id="main-content">
