@@ -163,6 +163,19 @@ try {
     await page.keyboard.press('Escape')
   }
   async function checkCommentControls(page, minimumSize = 24) {
+    const rows = await page.locator('.owner-comments .shared-feedback-entry').evaluateAll(entries => entries.map(entry => {
+      const content = entry.querySelector('.shared-feedback-content').getBoundingClientRect()
+      const author = entry.querySelector('.shared-feedback-author strong').getBoundingClientRect()
+      const media = entry.querySelector('.owner-comment-media')?.getBoundingClientRect()
+      const reply = entry.querySelector('.shared-feedback-reply')?.getBoundingClientRect()
+      return { textLeft: content.left, authorTop: author.top, mediaTop: media?.top, replyLeft: reply?.left }
+    }))
+    for (const row of rows) {
+      assert.ok(Math.abs(row.textLeft - rows[0].textLeft) < 1, 'Comments should share a text column, including general comments')
+      if (row.mediaTop !== undefined) assert.ok(Math.abs(row.mediaTop - row.authorTop) < 1, 'Photo and author should start on the same line')
+      if (row.replyLeft !== undefined) assert.ok(Math.abs(row.replyLeft - row.textLeft) < 1, 'Replies should align with their comment text')
+    }
+
     await expect(page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').first()).toBeEnabled()
     const controls = await page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').evaluateAll((buttons) => {
       // Resolve browser-supported colors (including OKLab) and composite alpha before measuring.

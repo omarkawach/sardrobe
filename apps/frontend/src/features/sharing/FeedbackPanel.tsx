@@ -23,7 +23,7 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [reply, setReply] = useState('')
-  return <div className="shared-feedback-list">{entries.map((entry) => <article className={'shared-feedback-entry' + (owner && (entry.suggestion || entry.context) ? ' shared-feedback-entry--with-media' : '')} key={entry.id}>
+  return <div className="shared-feedback-list">{entries.map((entry) => <article className="shared-feedback-entry" key={entry.id}>
     {owner && (entry.suggestion || entry.context) ? <FeedbackMedia entry={entry} /> : null}
     <div className="shared-feedback-content">
     <header><div className="shared-feedback-author"><strong>{entry.authorName}</strong>{owner ? <span className="shared-feedback-target">{entry.targetName ?? (entry.suggestion ? 'Outfit suggestion' : 'General comment')}</span> : null}</div><div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
