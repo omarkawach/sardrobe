@@ -13,6 +13,7 @@
 - Shared wardrobes and outfits should behave like a client's photo gallery shared with their stylist: the user's images are prominent, descriptions are accessible, filtering and full-screen browsing are straightforward, and the experience works on mobile and desktop without recipient sign-in.
 - Do not add decorative hangers, simulated cabinets, runway scenery, staging gradients, or unrelated hero sections. Make the user's clothes and saved outfit compositions look good through proportion, framing, image quality, and the established gallery design.
 - Keep the shared gallery compact and content-first. Do not consume the first screen with promotional heroes, repeated labels, status badges such as "A private viewing", or ornamental empty space.
+- Use Sardrobe’s soft outlines and compact small controls. Keep infrequent comment actions in a row menu; do not turn message actions into large form buttons. Respect target spacing and clear icon/text contrast without forcing dark outlines or oversized visible controls.
 - Keep action buttons visibly identifiable at rest. Check control boundaries, keyboard focus, and touch targets in addition to automated text-contrast checks; a passing Axe scan does not establish visual affordance.
 - Inspect the rendered result against the existing app at desktop and mobile sizes. Verify keyboard navigation, focus, contrast, and overflow. Passing a build or a screenshot capture alone does not establish design quality.
 

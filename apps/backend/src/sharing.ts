@@ -1,5 +1,5 @@
 import { OUTFIT_ROLES, SINGLE_SLOT_OUTFIT_ROLES, outfitItems, outfits, shareFeedback, shareLinks, wardrobeItemMedia, wardrobeItems } from '@sardrobe/data-ops'
-import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, lt, ne, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -122,9 +122,9 @@ function feedbackView(row: Feedback, content: Collection, owner = false) {
     } : null,
   }
 }
-async function feedbackPage(db: Database, ownerId: string, linkId: string | null, before: string | undefined, target?: { type: 'gallery' | 'item' | 'outfit'; id?: string }, status?: Feedback['reviewStatus']) {
+async function feedbackPage(db: Database, ownerId: string, linkId: string | null, before: string | undefined, target?: { type: 'gallery' | 'item' | 'outfit'; id?: string }, status?: Feedback['reviewStatus'] | 'completed') {
   const boundary = and(linkId ? eq(shareFeedback.shareLinkId, linkId) : eq(shareFeedback.userId, ownerId),
-    target ? eq(shareFeedback.targetType, target.type) : undefined, target?.id ? eq(shareFeedback.targetId, target.id) : undefined, status ? eq(shareFeedback.reviewStatus, status) : undefined)
+    target ? eq(shareFeedback.targetType, target.type) : undefined, target?.id ? eq(shareFeedback.targetId, target.id) : undefined, status === 'completed' ? ne(shareFeedback.reviewStatus, 'pending') : status ? eq(shareFeedback.reviewStatus, status) : undefined)
   const cursor = before?.match(/^(\d{1,13}):([a-f0-9-]{36})$/)
   const cursorDate = cursor ? new Date(Number(cursor[1])) : null
   const rows = await db.select().from(shareFeedback).where(and(boundary,
@@ -181,7 +181,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     if (!user) return c.json({ error: 'Authentication required' }, 401)
     const db = drizzle(c.env.DB)
     const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
-    const status = z.enum(['pending', 'approved', 'declined', 'resolved']).optional().safeParse(c.req.query('status'))
+    const status = z.enum(['pending', 'approved', 'declined', 'resolved', 'completed']).optional().safeParse(c.req.query('status'))
     if (!status.success) return c.json({ error: 'Choose a valid comment status.' }, 400)
     const page = await feedbackPage(db, user.id, null, c.req.query('before'), undefined, status.data)
     return c.json({ feedback: page.rows.map((row) => feedbackView(row, content, true)), nextCursor: page.nextCursor })

@@ -397,3 +397,29 @@ describe('owner comment review', () => {
     expect((await request('/api/outfits/' + entry.id)).status).toBe(200)
   })
 })
+
+it('keeps pending review separate from all completed comments and suggestions', async () => {
+  currentUser = owner
+  const link = await create()
+  async function add(body: string, extra: Record<string, unknown> = {}) {
+    expect((await request(publicPath(link.path) + '/feedback', 'POST', comment({ body, ...extra }))).status).toBe(201)
+    const page = await (await request('/api/share-feedback')).json() as { feedback: Array<{ id: string; body: string }> }
+    return page.feedback.find((entry) => entry.body === body)!.id
+  }
+  const pending = await add('Pending comment')
+  const resolved = await add('Resolved comment')
+  const approved = await add('Approved suggestion', { suggestion: suggestion() })
+  const declined = await add('Declined suggestion', { suggestion: suggestion('coat') })
+  await review(resolved, 'resolve')
+  await review(approved, 'approve')
+  await review(declined, 'decline')
+  const completedPage = await (await request('/api/share-feedback?status=completed')).json() as { feedback: Array<{ id: string; reviewStatus: string }> }
+  expect(completedPage.feedback.map((entry) => entry.id).sort()).toEqual([resolved, approved, declined].sort())
+  expect(completedPage.feedback.map((entry) => entry.reviewStatus).sort()).toEqual(['approved', 'declined', 'resolved'])
+  const pendingPage = await (await request('/api/share-feedback?status=pending')).json() as { feedback: Array<{ id: string }> }
+  expect(pendingPage.feedback.map((entry) => entry.id)).toEqual([pending])
+  await review(resolved, 'reopen')
+  expect((await (await request('/api/share-feedback?status=completed')).json() as { feedback: Array<{ id: string }> }).feedback.map((entry) => entry.id).sort()).toEqual([approved, declined].sort())
+  currentUser = other
+  expect((await (await request('/api/share-feedback?status=completed')).json() as { feedback: unknown[] }).feedback).toEqual([])
+})
