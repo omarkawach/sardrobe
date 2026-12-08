@@ -1,5 +1,3 @@
-.share-trigger { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
-.share-trigger--icon { inline-size: 2rem; min-inline-size: 2rem; block-size: 2rem; padding: 0; border-radius: 7px; background: var(--landing-surface); }
 .share-dialog { display: flex; flex-direction: column; inline-size: min(32rem,calc(100vw - 2rem)); max-inline-size: 32rem; max-block-size: calc(100dvh - 2rem); padding: 0; overflow: hidden; border: var(--sardrobe-border-width) solid var(--landing-line); border-radius: var(--sardrobe-border-radius-xl); color: var(--landing-ink); background: var(--landing-surface); }
 .share-dialog__header { padding: 1rem 1.25rem .85rem; border-block-end: var(--sardrobe-border-width) solid var(--landing-line); }
 .share-dialog__heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -46,6 +44,5 @@
 .share-options-positioner { z-index: 90; }
 .share-options-menu { color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
 .share-options-menu .menu__item[data-highlighted] { color: var(--landing-ink); background: var(--landing-surface-strong); }
-.closet-builder__topbar-actions { display: flex; align-items: center; gap: .5rem; }
 .closet-library__actions, .closet-outfits__actions { flex-wrap: wrap; align-items: center; }
 @media (max-width:36rem) { .share-dialog__header { padding-inline: 1rem; } .share-dialog__body { padding-inline: 1rem; } .share-dialog__footer { padding-inline: 1rem; } .share-fields { grid-template-columns: 1fr; } }

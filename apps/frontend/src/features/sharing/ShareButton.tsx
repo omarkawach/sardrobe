@@ -1,22 +1,10 @@
 import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Menu, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
-import { ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, Link2, MessageSquare, Share2, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, Link2, MessageSquare, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { SHARING_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 import { sharingRequest, type ShareLink, type ShareScope } from './domain'
 
-type ShareDetails = { scope: ShareScope; outfitId?: string; collectionName?: string }
-type Props = ShareDetails & { iconOnly?: boolean }
-export function ShareButton({ iconOnly = false, ...details }: Props) {
-  const [open, setOpen] = useState(false)
-  return <>
-    <Button type="button" variant={iconOnly ? 'ghost' : 'outline'} color="neutral" className={'share-trigger' + (iconOnly ? ' share-trigger--icon' : '')}
-      aria-label={iconOnly ? 'Share ' + (details.collectionName || 'outfit') : undefined} onClick={() => setOpen(true)}>
-      <Share2 size={15} strokeWidth={1.3} aria-hidden="true" />{iconOnly ? null : details.scope === 'outfit' ? 'Share outfit' : 'Share'}
-    </Button>
-    <ShareDialog {...details} open={open} onOpenChange={setOpen} />
-  </>
-}
-
+type ShareDetails = { scope: ShareScope; outfitId?: string }
 export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetails & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [selectedScope, setSelectedScope] = useState<ShareScope>(scope)
   const [link, setLink] = useState<ShareLink | null>(null)

@@ -495,13 +495,24 @@ try {
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
   await expect(ownerPage.locator('.closet-outfit-card .share-trigger')).toHaveCount(0)
   await ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true }).click()
-  await ownerPage.getByRole('button', { name: 'Share Red outfit', exact: true }).click()
-  await sharing.getByRole('checkbox', { name: 'Share anonymously', exact: true }).check()
-  await sharing.getByRole('button', { name: 'Create link', exact: true }).click()
-  await expect(linkInput).toBeVisible()
-  const singleUrl = await linkInput.inputValue()
-  const singleLink = { path: new URL(singleUrl).pathname }
-  await sharing.getByRole('button', { name: 'Close sharing', exact: true }).click()
+  const builder = ownerPage.getByRole('dialog')
+  await expect(builder.getByRole('button', { name: /^Share / })).toHaveCount(0)
+  async function checkCloseAlignment() {
+    // The breakpoint replaces the dialog with a drawer; wait for its entrance layout.
+    await expect.poll(() => builder.locator('.closet-builder__topbar').evaluate(header => {
+      const close = header.querySelector('.closet-builder__close').getBoundingClientRect()
+      return Math.abs(header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight) - close.right)
+    }), { message: 'Close should sit at the header’s right edge, inside its existing padding' }).toBeLessThan(1)
+  }
+  await checkCloseAlignment()
+  await ownerPage.setViewportSize({ width: 390, height: 844 })
+  await checkCloseAlignment()
+  await ownerPage.setViewportSize({ width: 1280, height: 900 })
+  await builder.getByRole('button', { name: 'Close builder', exact: true }).click()
+  // Individual outfit links remain supported by the API and WebMCP, without editor controls.
+  const singleResponse = await owner.request.post(app.origin + '/api/share-links', { data: { scope: 'outfit', outfitId: looks[0].id, anonymous: true } })
+  assert.equal(singleResponse.status(), 201)
+  const singleLink = (await singleResponse.json()).link
 
   /* Single-outfit content must always use the saved name and description. */
   await guestPage.goto(app.origin + singleLink.path)

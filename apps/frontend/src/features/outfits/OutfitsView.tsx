@@ -45,7 +45,6 @@ import {
   type SingleSlotRole,
 } from './domain'
 import { OutfitCard } from './OutfitCard'
-import { ShareButton } from '../sharing/ShareButton'
 import { LocalAiPlanningComposer } from '../local-ai/LocalAiPlanningComposer'
 import type { LocalAiOutfitSuggestion, LocalAiStatus } from '../local-ai/types'
 
@@ -364,7 +363,6 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
 
   const builderTitleFallback = builderMode === 'edit' ? 'Untitled outfit' : 'New outfit'
   const stepIndicator = builderStep === 'compose' ? 'Step 1 of 2' : 'Step 2 of 2'
-  const sharingOutfit = outfits.find((outfit) => outfit.id === builderOutfitId)
 
   const builderBodyWithTitle = (titleSlot: ReactNode) =>
     builderOpen ? (
@@ -372,7 +370,6 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         mode={builderMode}
         step={builderStep}
         titleSlot={titleSlot}
-        shareAction={sharingOutfit ? <ShareButton scope="outfit" outfitId={sharingOutfit.id} collectionName={sharingOutfit.name} iconOnly /> : null}
         aiComposer={privateAiEnabled ? (
           <LocalAiPlanningComposer
             mode="outfits"
