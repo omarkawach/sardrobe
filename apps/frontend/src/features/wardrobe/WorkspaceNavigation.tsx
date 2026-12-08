@@ -21,12 +21,14 @@ type WorkspaceNavigationProps = {
   onPrivateAiEnabledChange: (enabled: boolean) => void
   onMobileFiltersOpen: () => void
   onMobileSearchToggle: () => void
+  onShareWardrobe: () => void
   onSectionChange: (section: ClosetSection) => void
   onSidebarCollapsedChange: (collapsed: boolean) => void
   user: WorkspaceUser
 }
 
 export function WorkspaceSidebar({
+  onShareWardrobe,
   pendingComments,
   activeSection,
   isSidebarCollapsed,
@@ -39,7 +41,7 @@ export function WorkspaceSidebar({
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'pendingComments' | 'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
+  'onShareWardrobe' | 'pendingComments' | 'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -90,6 +92,8 @@ export function WorkspaceSidebar({
           image={user.image}
           compact={isSidebarCollapsed}
           variant={isSidebarCollapsed ? 'pill' : 'inline'}
+          onShareWardrobe={onShareWardrobe}
+          onOpenComments={() => onSectionChange('comments')}
           privateAiEnabled={privateAiEnabled}
           privateAiStatus={privateAiStatusLabel(privateAiEnabled, localAiStatus)}
           onPrivateAiEnabledChange={localAiAvailableOnDevice ? onPrivateAiEnabledChange : undefined}
@@ -100,6 +104,8 @@ export function WorkspaceSidebar({
 }
 
 export function WorkspaceMobileHeader({
+  onShareWardrobe,
+  onSectionChange,
   activeFilterCount,
   activeSection,
   mobileSearchOpen,
@@ -112,7 +118,7 @@ export function WorkspaceMobileHeader({
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'activeFilterCount' | 'activeSection' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'mobileSearchOpen' | 'onMobileFiltersOpen' | 'onMobileSearchToggle' | 'onPrivateAiEnabledChange' | 'privateAiEnabled' | 'user'
+  'onShareWardrobe' | 'onSectionChange' | 'activeFilterCount' | 'activeSection' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'mobileSearchOpen' | 'onMobileFiltersOpen' | 'onMobileSearchToggle' | 'onPrivateAiEnabledChange' | 'privateAiEnabled' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -148,6 +154,8 @@ export function WorkspaceMobileHeader({
           email={accountEmail}
           image={user.image}
           variant="pill"
+          onShareWardrobe={onShareWardrobe}
+          onOpenComments={() => onSectionChange('comments')}
           compact
           privateAiEnabled={privateAiEnabled}
           privateAiStatus={privateAiStatusLabel(privateAiEnabled, localAiStatus)}

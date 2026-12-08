@@ -29,7 +29,7 @@
 .share-dialog__footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-block-start: .5px solid var(--landing-line); }
 .share-text-button, .share-replace { border: 0; background: transparent; color: var(--landing-muted); padding: .4rem 0; font: 400 .75rem/1.5 var(--sardrobe-font-family-data); cursor: pointer; }
 .share-text-button:hover, .share-replace:hover { color: var(--landing-ink); text-decoration: underline; }
-.share-replace { display: block; margin-top: .4rem; }
+.share-replace { display: inline-block; margin-top: .4rem; }
 .share-confirm { margin-top: .75rem; padding: 1rem; border: .5px solid var(--landing-line); border-radius: 7px; background: var(--landing-background); }
 .share-confirm strong { font-size: .85rem; font-weight: 500; }
 .share-confirm p { font-size: .8rem; line-height: 1.5; color: var(--landing-muted); margin: .4rem 0 .8rem; }
@@ -42,3 +42,9 @@
 .closet-builder__topbar-actions { display: flex; align-items: center; gap: .5rem; }
 .closet-library__actions, .closet-outfits__actions { flex-wrap: wrap; align-items: center; }
 @media (max-width:36rem) { .share-dialog { padding: 1.2rem; } .share-fields { grid-template-columns: 1fr; gap: .8rem; } }
+
+.share-gallery-details { margin-block-start: 1rem; border-block: .5px solid var(--landing-line); }
+.share-gallery-details > summary { padding-block: .75rem; color: var(--landing-muted); cursor: pointer; font: 400 .8rem/1.5 var(--sardrobe-font-family-data); }
+.share-gallery-details > .share-fields { padding-block: .25rem 1rem; }
+.share-comments-link { display: inline-flex; align-items: center; gap: .35rem; color: var(--landing-ink); font: 400 .8rem/1.5 var(--sardrobe-font-family-data); text-decoration: none; margin-block-start: 1rem; }
+.share-comments-link:hover { text-decoration: underline; text-underline-offset: .2rem; }

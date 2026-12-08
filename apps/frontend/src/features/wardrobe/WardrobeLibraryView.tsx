@@ -3,10 +3,8 @@ import { ClosetIcon } from '../../components/closet/ClosetIcon'
 import { ClosetEmptyState, ClosetPanel } from '../../components/closet/ClosetPrimitives'
 import { CachedImage } from '../shared/CachedImage'
 import type { WardrobeItem } from './domain'
-import { ShareButton } from '../sharing/ShareButton'
 
 type WardrobeLibraryViewProps = {
-  ownerName?: string | null
   activeFilterCount: number
   closetGroups: { label: string; items: WardrobeItem[] }[]
   closetSummaryLabel: string
@@ -21,7 +19,6 @@ type WardrobeLibraryViewProps = {
 }
 
 export function WardrobeLibraryView({
-  ownerName,
   activeFilterCount,
   closetGroups,
   closetSummaryLabel,
@@ -43,7 +40,6 @@ export function WardrobeLibraryView({
             <span className="closet-library__count">{closetSummaryLabel}</span>
           </div>
           <div className="closet-library__actions">
-            <ShareButton scope="closet" ownerName={ownerName} />
             <label
               className={mobileSearchOpen ? 'closet-search closet-search--mobile-open' : 'closet-search'}
             >

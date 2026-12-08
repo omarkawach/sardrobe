@@ -1,7 +1,5 @@
-import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle } from '@sardrobe/react-components'
-import { X } from 'lucide-react'
+import { Button } from '@sardrobe/react-components'
 import { useEffect, useState } from 'react'
-import type { Outfit } from '../outfits/domain'
 import { FeedbackEntries } from './FeedbackPanel'
 import { sharingRequest, type FeedbackPage, type ReviewAction, type VisitorFeedback } from './domain'
 
@@ -27,7 +25,7 @@ export function usePendingCommentCount() {
   return pending
 }
 
-function OwnerCommentsContent({ onOutfitSaved }: { onOutfitSaved?: (outfit: Outfit) => void }) {
+function OwnerCommentsContent() {
   const [entries, setEntries] = useState<VisitorFeedback[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [filter, setFilter] = useState<'pending' | 'all'>('pending')
@@ -70,10 +68,6 @@ function OwnerCommentsContent({ onOutfitSaved }: { onOutfitSaved?: (outfit: Outf
       setEntries((current) => current.flatMap((value) => value.id !== entry.id ? [value] : filter === 'pending' && result.feedback.reviewStatus !== 'pending' ? [] : [result.feedback]))
       window.dispatchEvent(new Event(COMMENTS_CHANGED_EVENT))
       setMessage(action === 'approve' ? 'Outfit approved and saved to Outfits.' : action === 'decline' ? 'Suggestion declined.' : action === 'resolve' ? 'Comment marked resolved.' : action === 'reopen' ? 'Reopened for review.' : 'Reply saved.')
-      if (action === 'approve' && result.feedback.approvedOutfitId && onOutfitSaved) {
-        try { const saved = await sharingRequest<{ outfit: Outfit }>('/api/outfits/' + result.feedback.approvedOutfitId); onOutfitSaved(saved.outfit) }
-        catch { setError('The outfit was approved. Refresh Outfits to see it.') }
-      }
       return true
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not review this comment.'); return false }
     finally { setBusyId('') }
@@ -102,15 +96,4 @@ export function OwnerCommentsView() {
     <header className="owner-comments__header"><h1 id="comments-title">Comments</h1><p>Comments and outfit suggestions from your shared links. Approving a suggestion adds it to your outfits.</p></header>
     <div className="owner-comments__body"><OwnerCommentsContent /></div>
   </section>
-}
-
-export function OwnerFeedbackButton({ onOutfitSaved }: { onOutfitSaved?: (outfit: Outfit) => void }) {
-  const [open, setOpen] = useState(false)
-  return <><Button type="button" variant="ghost" color="neutral" onClick={() => setOpen(true)}>Visitor comments</Button>
-    <Dialog open={open} onOpenChange={setOpen}><DialogPortal><DialogBackdrop /><DialogPopup className="shared-feedback-dialog">
-      <div className="share-dialog__heading"><DialogTitle>Visitor comments</DialogTitle><button className="shared-icon-button" type="button" aria-label="Close visitor comments" onClick={() => setOpen(false)}><X size={20} /></button></div>
-      <DialogDescription className="shared-feedback-disclosure">Comments and outfit suggestions from your shared links. Approving a suggestion adds it to your outfits.</DialogDescription>
-      {open ? <OwnerCommentsContent onOutfitSaved={onOutfitSaved} /> : null}
-    </DialogPopup></DialogPortal></Dialog>
-  </>
 }

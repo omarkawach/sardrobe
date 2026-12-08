@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ShareDialog } from '../sharing/ShareButton'
 import { OwnerCommentsView, usePendingCommentCount } from '../sharing/OwnerComments'
 import { OutfitsView, type OutfitsAgentEvent } from '../outfits/OutfitsView'
 import type { Outfit } from '../outfits/domain'
@@ -33,6 +34,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   ))
   const { items, isLoading, refreshItems, applyItemUpdate, removeItem } = useWardrobeItems()
   const pendingComments = usePendingCommentCount()
+  const [sharingOpen, setSharingOpen] = useState(false)
   const agentEventSequenceRef = useRef(0)
   const [activeSection, setActiveSection] = useState<ClosetSection>(() => sectionFromLocationHash() ?? 'wardrobe')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -263,6 +265,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   return (
     <main id="main-content" className={workspaceClassName}>
       <WorkspaceSidebar
+        onShareWardrobe={() => setSharingOpen(true)}
         pendingComments={pendingComments}
         activeSection={activeSection}
         isSidebarCollapsed={isSidebarCollapsed}
@@ -277,6 +280,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
 
       <section className="closet-app" aria-label="Sardrobe workspace">
         <WorkspaceMobileHeader
+          onShareWardrobe={() => setSharingOpen(true)}
+          onSectionChange={navigateToSection}
           activeFilterCount={filters.activeFilterCount}
           activeSection={activeSection}
           mobileSearchOpen={mobileSearchOpen}
@@ -322,7 +327,6 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           />
         ) : (
           <WardrobeLibraryView
-            ownerName={user.name}
             activeFilterCount={filters.activeFilterCount}
             closetGroups={filters.closetGroups}
             closetSummaryLabel={filters.closetSummaryLabel}
@@ -337,6 +341,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           />
         )}
       </section>
+
+      <ShareDialog scope="closet" ownerName={user.name} open={sharingOpen} onOpenChange={setSharingOpen} />
 
       <FiltersDrawer
         activeFilterCount={filters.activeFilterCount}
