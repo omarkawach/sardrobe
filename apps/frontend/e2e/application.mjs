@@ -10,13 +10,12 @@ import { fileURLToPath } from 'node:url'
 
 // The production frontend build and real backend Worker, with fresh local storage.
 // Seed a valid local session instead of adding an authentication bypass to the app.
-export async function startApplication({ browserLogin = false, port = 4344 } = {}) {
+export async function startApplication({ allowRemoteModels = false } = {}) {
   const root = fileURLToPath(new URL('../../../', import.meta.url))
   const temporary = await mkdtemp(join(tmpdir(), 'sardrobe-webmcp-'))
-  const origin = `http://localhost:${port}`
+  const origin = 'http://localhost:4344'
   const secret = randomBytes(32).toString('hex')
   const token = randomBytes(32).toString('hex')
-  const loginPath = browserLogin ? `/__test/session/${randomBytes(24).toString('hex')}` : null
   const signature = createHmac('sha256', secret).update(token).digest('base64')
   const cookie = { name: 'better-auth.session_token', value: encodeURIComponent(`${token}.${signature}`), url: origin, httpOnly: true, sameSite: 'Lax' }
   let mf
@@ -66,10 +65,10 @@ export async function startApplication({ browserLogin = false, port = 4344 } = {
         const url = new URL(incoming.url, origin)
         // Only public model files are read remotely. Application data stays local.
         let response
-        if (loginPath && url.pathname === loginPath && incoming.method === 'GET') {
-          response = new Response(null, { status: 302, headers: { location: '/app/#upload', 'set-cookie': `${cookie.name}=${cookie.value}; Path=/; HttpOnly; SameSite=Lax`, 'cache-control': 'no-store' } })
-        } else if (url.pathname.startsWith('/models/')) {
-          response = await fetch(new URL(url.pathname + url.search, 'https://sardrobe.com'))
+        if (url.pathname.startsWith('/models/')) {
+          response = allowRemoteModels
+            ? await fetch(new URL(url.pathname + url.search, 'https://sardrobe.com'))
+            : new Response('Model downloads are disabled in the integration test', { status: 503 })
         } else if (url.pathname.startsWith('/api/')) {
           response = await mf.dispatchFetch(url, {
             method: incoming.method, headers: incoming.headers,
@@ -101,9 +100,9 @@ export async function startApplication({ browserLogin = false, port = 4344 } = {
         outgoing.end(String(error))
       }
     })
-    await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done) })
+    await new Promise((done, reject) => { server.once('error', reject); server.listen(4344, '127.0.0.1', done) })
     console.log(`Local application ready at ${origin}`)
-    return { origin, cookie, loginUrl: loginPath ? origin + loginPath : null, close, db, media: await mf.getR2Bucket('WARDROBE_MEDIA', 'backend') }
+    return { origin, cookie, close, db, media: await mf.getR2Bucket('WARDROBE_MEDIA', 'backend') }
   } catch (error) {
     await close()
     throw error

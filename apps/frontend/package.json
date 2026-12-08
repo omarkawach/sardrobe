@@ -47,7 +47,6 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "esbuild": "catalog:",
     "miniflare": "5.20261203.0-beta",
     "typescript": "catalog:",
     "vite-plugin-static-copy": "^4.1.1",

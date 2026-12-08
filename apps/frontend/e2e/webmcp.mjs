@@ -4,188 +4,227 @@ import { resolve, join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import { startApplication } from './application.mjs'
 
+// Default: two deterministic precut fixtures, no model downloads.
+// Optional diagnostic: pass a directory of real images to exercise processing too.
+// This covers the built client + backend Worker, not the frontend Worker or OAuth.
 const imageDirectory = process.argv[2] ?? process.env.SARDROBE_DEMO_IMAGES
-if (!imageDirectory) throw new Error('Pass a directory of demo images: pnpm test:e2e:webmcp /path/to/images')
-const images = (await readdir(imageDirectory)).filter((name) => /\.(png|jpe?g|webp)$/i.test(name)).sort()
-assert.ok(images.length > 0, 'The demo directory must contain images')
 const output = resolve(process.env.SARDROBE_E2E_OUTPUT_DIR ?? 'test-results/webmcp')
 await mkdir(output, { recursive: true })
-const app = await startApplication()
+const app = await startApplication({ allowRemoteModels: Boolean(imageDirectory) })
 let browser
 let page
-const calls = new Map()
-const pageErrors = []
-const registrationErrors = []
-const checks = []
-const report = { passed: false, images, checks, authentication: 'Valid session seeded in fresh local D1; Google OAuth is outside this test.' }
+const errors = []
+const writes = []
+const report = { passed: false, mode: imageDirectory ? 'demo diagnostic' : 'integration' }
+
 try {
   browser = await chromium.launch({ headless: true, args: ['--disable-features=WebMCP'] })
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-  await context.addInitScript(() => { globalThis.__sardrobeNativeWebMcpAvailable = document.modelContext !== undefined })
+  const context = await browser.newContext()
+  await context.addInitScript(() => { globalThis.__nativeWebMcp = document.modelContext !== undefined })
   page = await context.newPage()
-  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
-    if (/Could not register/.test(message.text())) registrationErrors.push(message.text())
-    if (message.type() === 'error') console.error('Browser:', message.text())
+    if (/Could not register/.test(message.text())) errors.push(message.text())
   })
-  async function tools() { return page.evaluate(async () => (await document.modelContext?.getTools() ?? []).map(({ name, inputSchema }) => ({ name, inputSchema }))) }
-  async function waitTool(name) { await expect.poll(async () => (await tools()).some((tool) => tool.name === name), { timeout: 15000 }).toBe(true) }
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/') && !['GET', 'HEAD'].includes(request.method())) {
+      writes.push(request.method() + ' ' + request.url())
+    }
+  })
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname.startsWith('/api/') && response.status() >= 400) {
+      errors.push(response.status() + ' ' + response.url())
+    }
+  })
+
+  async function waitTool(name) {
+    await expect.poll(() => page.evaluate(async (name) =>
+      (await document.modelContext?.getTools() ?? []).some((tool) => tool.name === name), name),
+    { timeout: 15000 }).toBe(true)
+  }
   async function call(name, input = {}) {
     await waitTool(name)
-    calls.set(name, (calls.get(name) ?? 0) + 1)
-    return page.evaluate(async ({ name, input }) => {
+    const result = await page.evaluate(async ({ name, input }) => {
       const context = document.modelContext
       const tool = (await context.getTools()).find((tool) => tool.name === name)
-      return JSON.parse(await context.executeTool(tool, input))
+      try { return { value: JSON.parse(await context.executeTool(tool, input)) } }
+      catch (error) { return { error: { name: error.name, message: error.message } } }
     }, { name, input })
+    if (result.error) throw Object.assign(new Error(result.error.message), { name: result.error.name })
+    return result.value
   }
-  async function image(name, input) {
+  // The spec intentionally hides callback errors behind OperationError. Verify
+  // that name, that no write was attempted, and unchanged state at each call site.
+  async function rejectedWithoutWrite(name, input) {
+    const before = writes.length
+    await assert.rejects(call(name, input), { name: 'OperationError' })
+    assert.equal(writes.length, before, 'Rejected input must not reach a mutation endpoint')
+  }
+  async function inspectImage(name, input, expectedColors = []) {
     const result = await call(name, { ...input, maxWidth: 384 })
-    const content = result.content.find((block) => block.type === 'image')
-    assert.ok(content?.data.length > 100, `${name} returned image bytes`)
-    const size = await page.evaluate(async ({ data, mimeType }) => {
-      const blob = await (await fetch(`data:${mimeType};base64,${data}`)).blob()
-      const bitmap = await createImageBitmap(blob)
-      const size = { width: bitmap.width, height: bitmap.height }
+    const image = result.content.find((block) => block.type === 'image')
+    assert.ok(image, name + ' must return image content')
+    const pixels = await page.evaluate(async ({ data, mimeType }) => {
+      const bitmap = await createImageBitmap(await (await fetch('data:' + mimeType + ';base64,' + data)).blob())
+      const canvas = document.createElement('canvas')
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(bitmap, 0, 0)
       bitmap.close()
-      return size
-    }, content)
-    assert.ok(size.width > 0 && size.height > 0, `${name} returned a decodable image`)
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let visible = 0, red = 0, blue = 0
+      for (let i = 0; i < rgba.length; i += 4) {
+        if (rgba[i + 3] < 32) continue
+        visible++
+        if (rgba[i] > rgba[i + 2] + 80 && rgba[i] > rgba[i + 1] + 80) red++
+        if (rgba[i + 2] > rgba[i] + 80 && rgba[i + 2] > rgba[i + 1] + 80) blue++
+      }
+      return { total: rgba.length / 4, visible, red, blue }
+    }, image)
+    assert.ok(pixels.visible / pixels.total > 0.02, name + ' returned an empty or nearly transparent image')
+    for (const color of expectedColors) {
+      assert.ok(pixels[color] > 32, name + ' lost the ' + color + ' fixture')
+    }
   }
-  function checked(message) { checks.push(message); console.log(message) }
+  const readPlan = (id) => call('packing_plans', { action: 'get', planId: id }).then((result) => result.plan)
+  const readItem = (id) => call('wardrobe_items', { action: 'get', itemId: id }).then((result) => result.item)
 
   await page.goto(app.origin)
+  assert.equal(await page.evaluate(() => globalThis.__nativeWebMcp), false)
   assert.equal((await call('sardrobe_overview')).site.name, 'Sardrobe')
-  report.runtime = { node: process.versions.node, browser: browser.version(), nativeWebMcpBeforeLoad: await page.evaluate(() => globalThis.__sardrobeNativeWebMcpAvailable) }
-  assert.equal(report.runtime.nativeWebMcpBeforeLoad, false, 'This run must exercise the official polyfill')
-  assert.equal((await context.request.get(`${app.origin}/api/wardrobe/items`)).status(), 401)
-  const cleanup = await page.evaluate(async () => {
-    const context = document.modelContext
-    const registration = new AbortController()
-    await context.registerTool({ name: 'cleanup_probe', description: 'Test registration lifetime', execute: () => ({ ok: true }) }, { signal: registration.signal })
-    const tool = (await context.getTools()).find((tool) => tool.name === 'cleanup_probe')
-    registration.abort()
-    const count = (await context.getTools()).filter((tool) => tool.name === 'cleanup_probe').length
-    try { await context.executeTool(tool); return { count, error: null } }
-    catch (error) { return { count, error: error.name } }
-  })
-  assert.deepEqual(cleanup, { count: 0, error: 'NotFoundError' })
-  checked('Public discovery, registration cleanup, stale-tool rejection and unauthenticated access checks pass')
+  assert.equal((await context.request.get(app.origin + '/api/wardrobe/items')).status(), 401)
   await context.addCookies([app.cookie])
-  await page.goto(`${app.origin}/app/#upload`)
+  await page.goto(app.origin + '/app/#upload')
   await waitTool('import_drafts')
-  await page.locator('input[type=file]').setInputFiles(images.map((name) => resolve(imageDirectory, name)))
+
+  let files
+  let fixtureColors = []
+  if (imageDirectory) {
+    files = (await readdir(imageDirectory)).filter((name) => /\.(png|jpe?g|webp)$/i.test(name)).sort()
+      .map((name) => resolve(imageDirectory, name))
+    assert.ok(files.length >= 2, 'The demo diagnostic needs at least two images')
+  } else {
+    fixtureColors = ['red', 'blue']
+    const pngs = await page.evaluate(() => ['#e02020', '#2020e0'].map((color) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 96
+      canvas.height = 128
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = color
+      ctx.fillRect(24, 16, 48, 96)
+      return canvas.toDataURL('image/png').split(',')[1]
+    }))
+    files = pngs.map((png, i) => ({ name: fixtureColors[i] + '.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }))
+  }
+  await page.locator('input[type=file]').setInputFiles(files)
   await expect.poll(async () => {
     const result = await call('import_drafts', { action: 'list' })
-    const failed = result.drafts.filter((draft) => draft.status === 'failed')
-    assert.deepEqual(failed.map(({ fileName, error }) => ({ fileName, error })), [])
-    console.log(`Imports: ${result.drafts.filter((draft) => draft.status === 'ready').length}/${images.length} ready`)
+    assert.deepEqual(result.drafts.filter((draft) => draft.status === 'failed'), [])
     return result.drafts.filter((draft) => draft.status === 'ready').length
-  }, { timeout: 600000, intervals: [1000, 3000, 5000] }).toBe(images.length)
-  checked(`All ${images.length} demo images processed in the real browser`)
+  }, { timeout: imageDirectory ? 600000 : 30000 }).toBe(files.length)
+
   const drafts = (await call('import_drafts', { action: 'list' })).drafts
   const saved = []
-  for (const draft of drafts) {
-    await call('import_drafts', { action: 'get', draftId: draft.id })
-    await image('import_draft_image', { draftId: draft.id })
-    // Filename labels are deliberate test fixtures, not automatic visual guesses.
-    const category = /jacket/.test(draft.fileName) ? 'Outerwear' : /pants/.test(draft.fileName) ? 'Bottoms'
-      : /boots/.test(draft.fileName) ? 'Shoes' : /bag/.test(draft.fileName) ? 'Bags'
-      : /skirt/.test(draft.fileName) ? 'Skirts' : 'Tops'
-    await call('import_draft_mutate', { action: 'update', draftId: draft.id, fields: { name: draft.fileName, category, notes: 'Local WebMCP test fixture; review metadata before real use.' } })
-    if (!saved.length) await assert.rejects(call('import_draft_mutate', { action: 'submit', draftId: draft.id }))
+  for (const [index, draft] of drafts.entries()) {
+    const colors = imageDirectory ? [] : [draft.fileName.replace('.png', '')]
+    await inspectImage('import_draft_image', { draftId: draft.id }, colors)
+    await call('import_draft_mutate', { action: 'update', draftId: draft.id, fields: {
+      name: draft.fileName, category: index === 0 ? 'Tops' : 'Bottoms', notes: 'Integration fixture',
+    } })
+    if (index === 0) {
+      await rejectedWithoutWrite('import_draft_mutate', { action: 'submit', draftId: draft.id })
+      assert.equal((await call('wardrobe_items', { action: 'list' })).count, 0)
+      assert.equal((await app.media.list()).objects.length, 0)
+      assert.equal((await call('import_drafts', { action: 'get', draftId: draft.id })).draft.status, 'ready')
+    }
     const result = await call('import_draft_mutate', { action: 'submit', draftId: draft.id, confirm: true })
-    assert.equal(result.kind, 'imports.draft_submitted')
-    saved.push({ ...result.item, fileName: draft.fileName })
+    saved.push({ id: result.itemId, colors })
   }
   assert.equal((await call('import_drafts', { action: 'list' })).count, 0)
-  assert.equal((await call('wardrobe_items', { action: 'list' })).count, images.length)
-  assert.equal((await app.media.list()).objects.length, images.length)
-  checked(`Reviewed and saved ${images.length} cutouts through imperative tools into local D1/R2`)
+  assert.equal((await app.media.list()).objects.length, files.length)
+  await page.reload()
+  assert.equal((await call('wardrobe_items', { action: 'list' })).count, files.length)
+  for (const [index, item] of saved.entries()) {
+    const stored = await readItem(item.id)
+    assert.equal(stored.metadata.name.value, drafts[index].fileName)
+    assert.equal(stored.metadata.notes.value, 'Integration fixture')
+    await inspectImage('wardrobe_item_image', { itemId: item.id }, item.colors)
+  }
+  await call('wardrobe_item_mutate', { action: 'update', itemId: saved[0].id, fields: { notes: 'Persist this edit', season: ['Winter'] } })
+  await rejectedWithoutWrite('wardrobe_item_mutate', { action: 'update', itemId: saved[0].id, fields: { category: 'Invented' } })
+  const stored = await readItem(saved[0].id)
+  assert.equal(stored.metadata.category.value, 'Tops')
+  assert.equal(stored.metadata.notes.value, 'Persist this edit')
+  assert.deepEqual(stored.metadata.season.values, ['Winter'])
+  console.log('Import, image pixels, persistence and rejected writes verified')
 
-  await page.goto(`${app.origin}/app/#wardrobe`)
-  await waitTool('wardrobe_items')
-  assert.equal((await call('wardrobe_items', { action: 'list', query: saved[0].fileName })).count, 1)
-  for (const item of saved) await image('wardrobe_item_image', { itemId: item.id })
-  await page.screenshot({ path: join(output, 'wardrobe.png'), fullPage: true })
-  await call('wardrobe_items', { action: 'get', itemId: saved[0].id })
-  const update = await call('wardrobe_item_mutate', { action: 'update', itemId: saved[0].id, fields: { notes: 'Updated through the imperative tool', season: ['Winter'], occasion: [] } })
-  assert.equal(update.item.metadata.notes.value, 'Updated through the imperative tool')
-  await assert.rejects(call('wardrobe_item_mutate', { action: 'update', itemId: saved[0].id, fields: { category: 'Invented' } }))
-  await assert.rejects(call('wardrobe_item_mutate', { itemId: saved[0].id, action: 'delete' }))
-  checked('Wardrobe persistence, search, all image tools, metadata edits, validation and delete confirmation work')
+  const items = [{ itemId: saved[0].id, role: 'top' }, { itemId: saved[1].id, role: 'bottom' }]
+  const outfit = (await call('outfit_mutate', { action: 'create', name: 'Integration outfit', items })).outfit
+  const getOutfit = () => call('outfits', { action: 'get', outfitId: outfit.id }).then((result) => result.outfit)
+  assert.deepEqual((await getOutfit()).items.map((item) => [item.id, item.role.value]).sort(), items.map((item) => [item.itemId, item.role]).sort())
+  await inspectImage('outfit_image', { outfitId: outfit.id }, fixtureColors)
+  await rejectedWithoutWrite('outfit_mutate', { action: 'update', outfitId: outfit.id, name: 'Replacement', items: [items[0]] })
+  assert.equal((await getOutfit()).items.length, 2)
+  await call('outfit_mutate', { action: 'update', outfitId: outfit.id, name: 'Updated outfit', items, confirm: true })
+  await page.reload()
+  assert.equal((await getOutfit()).name, 'Updated outfit')
+  await inspectImage('outfit_image', { outfitId: outfit.id }, fixtureColors)
 
-  const byFile = (fragment) => saved.find((item) => item.fileName.includes(fragment))
-  const outfitItems = [['asymmetric_top', 'top'], ['wide_leg_pants', 'bottom'], ['ankle_boots', 'shoes'], ['crossbody_bag', 'bag']]
-    .flatMap(([fragment, role]) => byFile(fragment) ? [{ itemId: byFile(fragment).id, role }] : [])
-  if (!outfitItems.length) outfitItems.push({ itemId: saved[0].id, role: 'top' })
-  const outfit = (await call('outfit_mutate', { action: 'create', name: 'WebMCP demo outfit', items: outfitItems })).outfit
-  assert.equal((await call('outfits', { action: 'get', outfitId: outfit.id })).outfit.items.length, outfitItems.length)
-  await image('outfit_image', { outfitId: outfit.id })
-  await assert.rejects(call('outfit_mutate', { action: 'update', outfitId: outfit.id, name: 'Updated demo outfit', items: outfitItems }))
-  await call('outfit_mutate', { action: 'update', outfitId: outfit.id, name: 'Updated demo outfit', items: outfitItems, confirm: true })
-  await page.screenshot({ path: join(output, 'outfit.png'), fullPage: true })
-  checked('Outfit create/read/update and composed image work; composition replacement requires confirmation')
+  const plan = (await call('packing_plan_mutate', { action: 'create', name: 'Integration trip', startDate: '2027-01-03', endDate: '2027-01-06', itemIds: [saved[0].id], outfitIds: [outfit.id] })).plan
+  const changePlan = (input) => call('packing_plan_mutate', { planId: plan.id, ...input })
+  await changePlan({ action: 'update', notes: 'Notes-only update' })
+  let detail = await readPlan(plan.id)
+  assert.deepEqual([detail.plan, detail.startDate, detail.endDate, detail.status, detail.notes],
+    [plan.plan, plan.startDate, plan.endDate, plan.status, 'Notes-only update'])
+  assert.deepEqual(detail.items.map((row) => row.item.id), [saved[0].id])
+  assert.deepEqual(detail.outfits.map((row) => row.outfit.id), [outfit.id])
+  await changePlan({ action: 'set_item_packed', rowId: detail.items[0].id, packed: true })
+  await changePlan({ action: 'set_outfit_packed', rowId: detail.outfits[0].id, packed: true })
+  await page.reload()
+  detail = await readPlan(plan.id)
+  assert.deepEqual([detail.status, detail.packedCount, detail.totalCount], ['packed', 2, 2])
+  assert.ok(detail.items[0].packedAt && detail.outfits[0].packedAt)
+  await changePlan({ action: 'set_item_packed', rowId: detail.items[0].id, packed: false })
+  detail = await readPlan(plan.id)
+  assert.deepEqual([detail.status, detail.packedCount, detail.items[0].packedAt], ['planning', 1, null])
+  await changePlan({ action: 'add_items', itemIds: [saved[1].id] })
+  detail = await readPlan(plan.id)
+  assert.deepEqual(detail.items.map((row) => row.item.id).sort(), saved.slice(0, 2).map((item) => item.id).sort())
+  await changePlan({ action: 'remove_item', rowId: detail.items.find((row) => row.item.id === saved[1].id).id })
+  await changePlan({ action: 'remove_outfit', rowId: detail.outfits[0].id })
+  detail = await readPlan(plan.id)
+  assert.deepEqual(detail.items.map((row) => row.item.id), [saved[0].id])
+  assert.deepEqual(detail.outfits, [])
+  await changePlan({ action: 'add_outfits', outfitIds: [outfit.id] })
+  assert.deepEqual((await readPlan(plan.id)).outfits.map((row) => row.outfit.id), [outfit.id])
+  console.log('Outfit composition, partial updates and checklist state verified')
 
-  const plan = (await call('packing_plan_mutate', { action: 'create', name: 'WebMCP demo trip', startDate: '2027-01-03', endDate: '2027-01-06', itemIds: [saved[0].id], outfitIds: [outfit.id] })).plan
-  await call('packing_plans', { action: 'get', planId: plan.id })
-  const editedPlan = (await call('packing_plan_mutate', { planId: plan.id, action: 'update', notes: 'Updated through WebMCP' })).plan
-  assert.equal(editedPlan.plan, plan.plan)
-  assert.equal(editedPlan.startDate, plan.startDate)
-  assert.equal(editedPlan.endDate, plan.endDate)
-  assert.equal(editedPlan.status, plan.status)
-  assert.equal(editedPlan.notes, 'Updated through WebMCP')
-  await call('packing_plan_mutate', { planId: plan.id, action: 'add_items', itemIds: [saved[1]?.id ?? saved[0].id] })
-  let detail = (await call('packing_plans', { action: 'get', planId: plan.id })).plan
-  for (const row of detail.items) await call('packing_plan_mutate', { planId: plan.id, action: 'set_item_packed', rowId: row.id, packed: true })
-  await call('packing_plan_mutate', { planId: plan.id, action: 'set_outfit_packed', rowId: detail.outfits[0].id, packed: true })
-  detail = (await call('packing_plans', { action: 'get', planId: plan.id })).plan
-  assert.equal(detail.status, 'packed')
-  assert.equal(detail.packedCount, detail.totalCount)
-  await page.screenshot({ path: join(output, 'packing.png'), fullPage: true })
-  await call('packing_plan_mutate', { planId: plan.id, action: 'set_item_packed', rowId: detail.items[0].id, packed: false })
-  await call('packing_plan_mutate', { planId: plan.id, action: 'remove_item', rowId: detail.items[0].id })
-  await call('packing_plan_mutate', { planId: plan.id, action: 'remove_outfit', rowId: detail.outfits[0].id })
-  await call('packing_plan_mutate', { planId: plan.id, action: 'add_outfits', outfitIds: [outfit.id] })
-  await assert.rejects(call('packing_plan_mutate', { planId: plan.id, action: 'delete' }))
-  await call('packing_plan_mutate', { planId: plan.id, action: 'delete', confirm: true })
+  await rejectedWithoutWrite('packing_plan_mutate', { planId: plan.id, action: 'delete' })
+  assert.equal((await readPlan(plan.id)).id, plan.id)
+  await changePlan({ action: 'delete', confirm: true })
   assert.equal((await call('packing_plans', { action: 'list' })).count, 0)
-  checked('Packing create/read/update, checklist membership, packed/unpacked state and confirmed deletion work')
-
-  await assert.rejects(call('outfit_mutate', { action: 'delete', outfitId: outfit.id }))
   await call('outfit_mutate', { action: 'delete', outfitId: outfit.id, confirm: true })
   assert.equal((await call('outfits', { action: 'list' })).count, 0)
-  await call('wardrobe_items', { action: 'get', itemId: saved[0].id })
+  const mediaKey = (await app.db.prepare('SELECT object_key FROM wardrobe_item_media WHERE item_id = ?').bind(saved[0].id).first()).object_key
+  await rejectedWithoutWrite('wardrobe_item_mutate', { itemId: saved[0].id, action: 'delete' })
+  assert.ok(await app.media.head(mediaKey))
   await call('wardrobe_item_mutate', { itemId: saved[0].id, action: 'delete', confirm: true })
-  assert.equal((await call('wardrobe_items', { action: 'list' })).count, images.length - 1)
-  assert.equal((await app.media.list()).objects.length, images.length - 1)
-  await page.goto(`${app.origin}/app/#upload`)
-  await waitTool('import_drafts')
-  await page.locator('input[type=file]').setInputFiles(resolve(imageDirectory, images[0]))
-  await expect.poll(async () => (await call('import_drafts', { action: 'list' })).count).toBe(1)
-  const discard = (await call('import_drafts', { action: 'list' })).drafts[0]
-  await call('import_drafts', { action: 'get', draftId: discard.id })
-  await assert.rejects(call('import_draft_mutate', { draftId: discard.id, action: 'discard' }))
-  await call('import_draft_mutate', { draftId: discard.id, action: 'discard', confirm: true })
-  assert.equal((await call('import_drafts', { action: 'list' })).count, 0)
-  assert.equal(await page.locator('[toolname], [tooldescription], [toolautosubmit]').count(), 0)
-  assert.deepEqual(pageErrors, [])
-  assert.deepEqual(registrationErrors, [])
-  assert.deepEqual([...calls.keys()].sort(), ['sardrobe_overview', 'import_drafts', 'import_draft_image', 'import_draft_mutate', 'wardrobe_items', 'wardrobe_item_image', 'wardrobe_item_mutate', 'outfits', 'outfit_image', 'outfit_mutate', 'packing_plans', 'packing_plan_mutate'].sort())
-  checked('Confirmed item deletion removes media; draft discard works; no declarative attributes or browser errors')
+  assert.equal(await app.media.head(mediaKey), null)
+  assert.equal((await app.db.prepare('SELECT id FROM wardrobe_items WHERE id = ?').bind(saved[0].id).first()), null)
+  assert.deepEqual((await call('wardrobe_items', { action: 'list' })).items.map((item) => item.id).sort(), saved.slice(1).map((item) => item.id).sort())
+  assert.deepEqual(errors, [])
   report.passed = true
+  console.log('Confirmed deletion removes the exact item and its stored media')
 } catch (error) {
   report.error = error.stack
   await page?.screenshot({ path: join(output, 'failure.png'), fullPage: true }).catch(() => {})
   console.error(error)
   process.exitCode = 1
 } finally {
-  report.tools = Object.fromEntries(calls)
-  report.pageErrors = pageErrors
-  report.registrationErrors = registrationErrors
   if (report.passed) await rm(join(output, 'failure.png'), { force: true })
+  report.errors = errors
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2))
   await browser?.close()
   await app.close()
-  console.log(`WebMCP report: ${join(output, 'report.json')}`)
 }

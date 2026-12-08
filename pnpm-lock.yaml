@@ -413,9 +413,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.3)
-      esbuild:
-        specifier: 'catalog:'
-        version: 0.28.2
       miniflare:
         specifier: 5.20261203.0-beta
         version: 5.20261203.0-beta(@types/node@26.6.11)

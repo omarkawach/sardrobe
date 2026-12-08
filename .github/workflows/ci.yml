@@ -43,6 +43,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: WebMCP integration
+        timeout-minutes: 5
+        run: pnpm --filter @sardrobe/frontend exec node e2e/webmcp.mjs
+
       - name: Build Storybook
         run: pnpm build-storybook
 
