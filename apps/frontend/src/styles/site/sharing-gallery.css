@@ -95,7 +95,8 @@
 @media (max-width: 42rem) {
   .shared-header { min-block-size: 3.6rem; flex-wrap: wrap; gap: .5rem; padding-block: .5rem; }
   .shared-header .site-logo { font-size: 1.6rem; }
-  .shared-header .button { padding-inline: .6rem; min-inline-size: 0; font-size: .8rem; gap: .35rem; }
+  .shared-header .button { inline-size: 2.75rem; block-size: 2.75rem; min-inline-size: 2.75rem; padding: 0; gap: 0; }
+  .shared-header__action-label { display: none; }
   .shared-album { padding-block: 1rem .75rem; }
   .shared-title { font-size: 1.6rem; }
   .shared-header__identity { padding-block: .25rem; }
