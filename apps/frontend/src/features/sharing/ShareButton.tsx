@@ -1,13 +1,15 @@
-import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
+import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
 import { ArrowUpRight, Check, ChevronDown, Copy, Link2, Share2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { Outfit } from '../outfits/domain'
+import { OwnerFeedbackButton } from './FeedbackPanel'
 import { sharingRequest, type ShareLink, type ShareScope } from './domain'
 
-type Props = { scope: ShareScope; outfitId?: string; collectionName?: string; description?: string | null; ownerName?: string | null; iconOnly?: boolean }
+type Props = { scope: ShareScope; outfitId?: string; collectionName?: string; description?: string | null; ownerName?: string | null; iconOnly?: boolean; onOutfitSaved?: (outfit: Outfit) => void }
 function defaultTitle(scope: ShareScope, name: string, collectionName?: string) {
   return scope === 'outfit' ? collectionName || 'Outfit' : (name === 'My' ? 'My ' : name + "'s ") + (scope === 'closet' ? 'Sardrobe' : scope === 'wardrobe' ? 'wardrobe' : 'outfits')
 }
-export function ShareButton({ scope, outfitId, collectionName, description, ownerName, iconOnly = false }: Props) {
+export function ShareButton({ scope, outfitId, collectionName, description, ownerName, iconOnly = false, onOutfitSaved }: Props) {
   const name = ownerName?.trim().split(/\s+/)[0] || 'My'
   const [selectedScope, setSelectedScope] = useState<ShareScope>(scope)
   const [open, setOpen] = useState(false)
@@ -15,6 +17,7 @@ export function ShareButton({ scope, outfitId, collectionName, description, owne
   const [title, setTitle] = useState(defaultTitle(scope, name, collectionName).slice(0, 80))
   const [displayName, setDisplayName] = useState((name === 'My' ? '' : name).slice(0, 60))
   const [caption, setCaption] = useState('')
+  const [feedbackEnabled, setFeedbackEnabled] = useState(true)
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -32,7 +35,7 @@ export function ShareButton({ scope, outfitId, collectionName, description, owne
       .then(({ links }) => {
         const existing = links.find((candidate) => scope === 'outfit' ? candidate.scope === 'outfit' && candidate.outfitId === outfitId : candidate.scope !== 'outfit') ?? null
         setLink(existing); setReady(true)
-        setSelectedScope(existing?.scope ?? scope)
+        setSelectedScope(existing?.scope ?? scope); setFeedbackEnabled(existing?.feedbackEnabled ?? true)
         setTitle(existing?.title ?? defaultTitle(scope, name, collectionName).slice(0, 80)); setDisplayName(existing?.displayName ?? (name === 'My' ? '' : name).slice(0, 60)); setCaption(existing?.caption ?? '')
       })
       .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : 'Could not load sharing.') })
@@ -49,7 +52,7 @@ export function ShareButton({ scope, outfitId, collectionName, description, owne
   async function save() {
     setBusy(true); setError(''); setCopied(false)
     try {
-      const fields = { title: selectedScope === 'outfit' ? (collectionName || title).slice(0, 80) : title, displayName, caption: selectedScope === 'outfit' ? (description || '').slice(0, 280) : caption }
+      const fields = { feedbackEnabled, title: selectedScope === 'outfit' ? (collectionName || title).slice(0, 80) : title, displayName, caption: selectedScope === 'outfit' ? (description || '').slice(0, 280) : caption }
       const result = await sharingRequest<{ link: ShareLink }>(
         link ? '/api/share-links/' + link.id : '/api/share-links', link ? 'PATCH' : 'POST',
         link ? { ...fields, ...(selectedScope !== 'outfit' ? { scope: selectedScope } : {}) } : { ...fields, scope: selectedScope, ...(outfitId ? { outfitId } : {}) },
@@ -93,6 +96,7 @@ export function ShareButton({ scope, outfitId, collectionName, description, owne
           <label className={scope === 'outfit' ? 'share-fields__wide' : ''}>Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label>
           {scope !== 'outfit' ? <label className="share-fields__wide">Description <span>Optional</span><textarea disabled={busy} value={caption} onChange={(event) => setCaption(event.target.value)} rows={2} maxLength={280} /></label> : null}
         </div>
+        <label className="share-feedback-setting"><Checkbox checked={feedbackEnabled} disabled={busy} onCheckedChange={(checked) => setFeedbackEnabled(checked === true)} />Allow visitor comments and outfit suggestions</label>
         <p className="share-boundary">{scope === 'outfit' ? 'The saved outfit, its description and its pieces are shared.' : 'Names, descriptions and photos are shared. Changes appear automatically.'}<span>Your notes, packing lists and account details stay private.</span></p>
         {link ? <div className="share-link"><div className="share-link__label"><span>Sharing is on</span><a href={link.path} target="_blank" rel="noopener noreferrer">Preview <ArrowUpRight size={14} /></a></div><div className="share-link__copy"><Link2 size={16} aria-hidden="true" /><input aria-label="Shareable link" readOnly value={url} onFocus={(event) => event.currentTarget.select()} /><button type="button" disabled={busy} onClick={() => void copyLink()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy link'}</button></div></div> : null}
         {error ? <div className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></div> : null}
@@ -101,6 +105,7 @@ export function ShareButton({ scope, outfitId, collectionName, description, owne
         {link ? <button className="share-replace" type="button" disabled={busy} onClick={() => setConfirmation('replace')}>Replace link</button> : null}
         {confirmation ? <div className="share-confirm" role="group" aria-label="Confirm link change"><strong>{confirmation === 'stop' ? 'Stop sharing?' : 'Replace this link?'}</strong><p>{confirmation === 'stop' ? 'The current link will stop working.' : 'You will need to send the new link to anyone you want to share with.'}</p><div><button type="button" onClick={() => setConfirmation(null)} disabled={busy}>Cancel</button><button type="button" onClick={() => void changeAccess()} disabled={busy}>{busy ? 'Updating…' : confirmation === 'stop' ? 'Stop sharing' : 'Replace link'}</button></div></div> : null}
       </form>}
+      <OwnerFeedbackButton onOutfitSaved={onOutfitSaved} />
     </DialogPopup></DialogPortal></Dialog>
   </>
 }

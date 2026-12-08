@@ -365,6 +365,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
 
   const builderTitleFallback = builderMode === 'edit' ? 'Untitled outfit' : 'New outfit'
   const stepIndicator = builderStep === 'compose' ? 'Step 1 of 2' : 'Step 2 of 2'
+  const addSuggestedOutfit = (outfit: Outfit) => setOutfits((current) => [outfit, ...current])
   const sharingOutfit = outfits.find((outfit) => outfit.id === builderOutfitId)
 
   const builderBodyWithTitle = (titleSlot: ReactNode) =>
@@ -373,7 +374,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         mode={builderMode}
         step={builderStep}
         titleSlot={titleSlot}
-        shareAction={sharingOutfit ? <ShareButton scope="outfit" outfitId={sharingOutfit.id} collectionName={sharingOutfit.name} description={sharingOutfit.description} ownerName={ownerName} iconOnly /> : null}
+        shareAction={sharingOutfit ? <ShareButton scope="outfit" outfitId={sharingOutfit.id} collectionName={sharingOutfit.name} description={sharingOutfit.description} ownerName={ownerName} onOutfitSaved={addSuggestedOutfit} iconOnly /> : null}
         aiComposer={privateAiEnabled ? (
           <LocalAiPlanningComposer
             mode="outfits"
@@ -446,7 +447,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
             </span>
           </div>
           <div className="closet-outfits__actions">
-            <ShareButton scope="outfits" ownerName={ownerName} />
+            <ShareButton scope="outfits" ownerName={ownerName} onOutfitSaved={addSuggestedOutfit} />
             <Button color="primary" type="button" onClick={openCreateBuilder} className="closet-outfits__new-button">
               <Plus size={16} strokeWidth={1.4} aria-hidden="true" />
               New outfit
@@ -489,7 +490,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         ) : (
           <div className="closet-outfit-grid" aria-live="polite">
             {outfits.map((outfit) => (
-              <OutfitCard key={outfit.id} outfit={outfit} wardrobe={items} ownerName={ownerName} onOpen={() => openEditBuilder(outfit)} />
+              <OutfitCard key={outfit.id} outfit={outfit} wardrobe={items} ownerName={ownerName} onOutfitSaved={addSuggestedOutfit} onOpen={() => openEditBuilder(outfit)} />
             ))}
           </div>
         )}

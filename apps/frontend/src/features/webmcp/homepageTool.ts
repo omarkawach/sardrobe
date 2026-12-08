@@ -10,7 +10,7 @@ export const sardrobeOverview = {
   privacy: {
     backgroundRemoval: 'Runs on the user\'s device in the browser.',
     importDrafts: 'Stay in the current browser tab until the user saves them.',
-    savedData: 'Is private to the signed-in account unless its owner creates a read-only link for their wardrobe or outfits.',
+    savedData: 'Is private to the signed-in account unless its owner shares a link to their wardrobe or outfits. Visitors can view shared content and leave feedback when enabled.',
   },
   webmcp: {
     availability: 'Operational tools register on the signed-in app page.',

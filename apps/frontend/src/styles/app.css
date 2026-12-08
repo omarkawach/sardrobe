@@ -16,3 +16,5 @@
 @import "./closet/local-ai.css" layer(app);
 @import "./closet/sharing.css" layer(app);
 @import "./site/sharing-gallery.css" layer(app);
+
+@import "./site/sharing-feedback.css" layer(app);

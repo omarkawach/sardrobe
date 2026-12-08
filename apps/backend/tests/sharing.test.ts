@@ -184,3 +184,115 @@ describe('private share links', () => {
     expect((await request(publicPath(closet.path))).status).toBe(404)
   })
 })
+
+
+const comment = (fields: Record<string, unknown> = {}) => ({ requestId: crypto.randomUUID(), authorName: 'Sam', body: 'Try this with the jacket.', targetType: 'gallery', ...fields })
+const suggestion = (itemId = 'top') => ({ name: 'Work outfit', items: [{ itemId, role: 'top', x: .5, y: .4, scale: 1, rotation: 0, zIndex: 300 }] })
+
+describe('visitor feedback', () => {
+  it('accepts anonymous comments and outfit suggestions, keeps retries idempotent, and gives the owner an inbox', async () => {
+    const link = await create()
+    const path = publicPath(link.path) + '/feedback'
+    currentUser = null
+    const data = comment()
+    expect((await request(path, 'POST', data)).status).toBe(201)
+    expect((await request(path, 'POST', data)).status).toBe(201)
+    expect((await request(path, 'POST', comment({ targetType: 'item', targetId: 'top' }))).status).toBe(201)
+    expect((await request(path, 'POST', comment({ targetType: 'outfit', targetId: 'look' }))).status).toBe(201)
+    expect((await request(path, 'POST', comment({ suggestion: suggestion() }))).status).toBe(201)
+    const publicPage = await (await request(path)).json() as { feedback: Array<{ authorName: string; suggestion: { items: Array<{ id: string }> } | null }> }
+    expect(publicPage.feedback).toHaveLength(2)
+    expect(publicPage.feedback.every((entry) => entry.authorName === 'Sam')).toBe(true)
+    expect(publicPage.feedback.find((entry) => entry.suggestion)?.suggestion?.items[0].id).toBe('top')
+    expect(JSON.stringify(publicPage)).not.toMatch(/private|email|userId|objectKey|notes|requestId|shareLinkId/)
+    expect((await (await request(path + '?targetType=item&targetId=top')).json() as { feedback: unknown[] }).feedback).toHaveLength(1)
+    expect((await request('/api/share-feedback')).status).toBe(401)
+    currentUser = owner
+    expect((await (await request('/api/share-feedback')).json() as { feedback: unknown[] }).feedback).toHaveLength(4)
+    currentUser = other
+    expect((await (await request('/api/share-feedback')).json() as { feedback: unknown[] }).feedback).toEqual([])
+  })
+
+  it('rejects foreign, hidden, duplicate and malformed pieces and targets', async () => {
+    const link = await create('outfit', 'look')
+    const path = publicPath(link.path) + '/feedback'
+    currentUser = null
+    for (const fields of [
+      { targetType: 'item', targetId: 'coat' }, { targetType: 'outfit', targetId: 'foreign-look' },
+      { suggestion: suggestion('foreign') }, { suggestion: suggestion('coat') },
+      { suggestion: { name: 'Duplicate', items: [...suggestion().items, ...suggestion().items] } },
+      { targetType: 'gallery', targetId: 'top' }, { targetType: 'item' }, { body: '   ' },
+      { authorName: 'x'.repeat(61) }, { body: 'x'.repeat(2001) }, { userId: other.id },
+      { suggestion: { ...suggestion(), items: [{ ...suggestion().items[0], x: 99 }] } },
+    ]) expect((await request(path, 'POST', comment(fields))).status).toBe(400)
+    expect((await request(path, 'POST', comment({ body: 'x'.repeat(9000) }))).status).toBe(413)
+    const crossOrigin = await app.fetch(new Request('http://sardrobe.test' + path, { method: 'POST', headers: { origin: 'https://another-site.test', 'content-type': 'application/json' }, body: JSON.stringify(comment()) }), bindings)
+    expect(crossOrigin.status).toBe(403)
+    expect((await app.fetch(new Request('http://sardrobe.test' + path, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(comment()) }), bindings)).status).toBe(415)
+    expect((await app.fetch(new Request('https://sardrobe-backend.internal' + path, { method: 'POST', headers: { origin: 'https://sardrobe.test', 'x-forwarded-host': 'sardrobe.test', 'x-forwarded-proto': 'https', 'content-type': 'application/json' }, body: JSON.stringify(comment()) }), bindings)).status).toBe(201)
+    expect((await request('/api/shared/' + '0'.repeat(64) + '/feedback', 'POST', comment())).status).toBe(404)
+    const limited = createBackendApp({ resolveUser: async () => null, writeRateLimiter: { limit: async () => ({ success: false }) } })
+    expect((await limited.fetch(new Request('http://sardrobe.test' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(comment()) }), bindings)).status).toBe(429)
+  })
+
+  it('hides feedback outside a narrowed scope while keeping it available to its owner', async () => {
+    const link = await create()
+    const path = publicPath(link.path) + '/feedback'
+    await request(path, 'POST', comment({ targetType: 'item', targetId: 'coat' }))
+    await request(path, 'POST', comment({ suggestion: suggestion('coat') }))
+    await request('/api/share-links/' + link.id, 'PATCH', { scope: 'outfits' })
+    currentUser = null
+    expect((await (await request(path)).json() as { feedback: unknown[] }).feedback).toEqual([])
+    expect((await (await request(path + '?targetType=item&targetId=coat')).json() as { feedback: unknown[] }).feedback).toEqual([])
+    currentUser = owner
+    expect((await (await request('/api/share-feedback')).json() as { feedback: unknown[] }).feedback).toHaveLength(2)
+  })
+
+  it('lets only the owner close submissions and moderate feedback', async () => {
+    const link = await create()
+    const path = publicPath(link.path) + '/feedback'
+    await request(path, 'POST', comment())
+    const row = (await (await request('/api/share-feedback')).json() as { feedback: Array<{ id: string }> }).feedback[0]
+    await request('/api/share-links/' + link.id, 'PATCH', { feedbackEnabled: false })
+    currentUser = null
+    expect((await request(path, 'POST', comment())).status).toBe(403)
+    expect((await (await request(path)).json() as { feedback: unknown[] }).feedback).toHaveLength(1)
+    expect((await request('/api/share-feedback/' + row.id, 'DELETE')).status).toBe(401)
+    currentUser = other
+    expect((await request('/api/share-feedback/' + row.id, 'DELETE')).status).toBe(404)
+    currentUser = owner
+    expect((await request('/api/share-feedback/' + row.id, 'DELETE')).status).toBe(200)
+    expect((await (await request(path)).json() as { feedback: unknown[] }).feedback).toHaveLength(0)
+  })
+
+  it('preserves owner feedback through rotation and revocation and removes it with the account', async () => {
+    const link = await create()
+    const path = publicPath(link.path) + '/feedback'
+    await request(path, 'POST', comment())
+    const rotated = await (await request('/api/share-links/' + link.id, 'PATCH', { rotate: true })).json() as { link: { path: string } }
+    expect((await request(path)).status).toBe(404)
+    expect((await request(path, 'POST', comment())).status).toBe(404)
+    expect((await (await request(publicPath(rotated.link.path) + '/feedback')).json() as { feedback: unknown[] }).feedback).toHaveLength(1)
+    await request('/api/share-links/' + link.id, 'DELETE')
+    const fresh = await create()
+    expect((await (await request(publicPath(fresh.path) + '/feedback')).json() as { feedback: unknown[] }).feedback).toEqual([])
+    expect((await (await request('/api/share-feedback')).json() as { feedback: unknown[] }).feedback).toHaveLength(1)
+    await bindings.DB.prepare('DELETE FROM user WHERE id = ?').bind(owner.id).run()
+    expect((await bindings.DB.prepare('SELECT count(*) AS total FROM share_feedback').first<{ total: number }>())?.total).toBe(0)
+  })
+
+  it('paginates feedback without losing entries that share a timestamp', async () => {
+    const link = await create()
+    const path = publicPath(link.path) + '/feedback'
+    for (let index = 0; index < 32; index++) await request(path, 'POST', comment({ body: 'Comment ' + index }))
+    await bindings.DB.prepare('UPDATE share_feedback SET created_at = ?').bind(Date.now()).run()
+    const first = await (await request(path)).json() as { feedback: Array<{ id: string }>; nextCursor: string }
+    expect(first.feedback).toHaveLength(30)
+    // Moderating the page's final entry must not make the next page repeat.
+    await request('/api/share-feedback/' + first.feedback[29].id, 'DELETE')
+    const second = await (await request(path + '?before=' + first.nextCursor)).json() as { feedback: Array<{ id: string }>; nextCursor: null }
+    expect(second.feedback).toHaveLength(2)
+    expect(second.nextCursor).toBeNull()
+    expect(new Set([...first.feedback, ...second.feedback].map((row) => row.id)).size).toBe(32)
+  })
+})

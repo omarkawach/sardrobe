@@ -211,7 +211,7 @@ export type CreateOutfitPayload = {
   items: CreateOutfitItemPayload[]
 }
 
-export function wardrobeCategoryToRole(item: WardrobeItem): OutfitRole {
+export function wardrobeCategoryToRole(item: Pick<WardrobeItem, 'category' | 'subcategory'>): OutfitRole {
   const category = (item.category ?? '').trim()
   const subcategory = (item.subcategory ?? '').trim().toLowerCase()
 

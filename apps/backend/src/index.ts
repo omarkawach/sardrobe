@@ -2619,7 +2619,7 @@ app.all('/api/auth/*', async (c) => {
       return err.getResponse()
     }
 
-    const sharingRequest = c.req.path.startsWith('/api/shared/') || c.req.path.startsWith('/api/share-links')
+    const sharingRequest = c.req.path.startsWith('/api/shared/') || c.req.path.startsWith('/api/share-links') || c.req.path.startsWith('/api/share-feedback')
     Sentry.captureException(sharingRequest ? new Error('Sharing request failed') : err, {
       tags: { method: c.req.method, path: c.req.path.replace(/(\/api\/shared\/)[^/]+/, '$1:token') },
     })

@@ -46,7 +46,7 @@ Optional AI functions run in supported desktop browsers. They do not use a hoste
 - Search, filter, group, edit, and delete wardrobe items.
 - Arrange wardrobe items on an outfit canvas.
 - Save and edit outfits.
-- Share your wardrobe and outfits through a read-only link, with controls to replace or stop the link.
+- Share your wardrobe and outfits through a link, receive visitor comments and outfit suggestions, and replace or stop the link.
 - Create packing plans with dates, outfits, items, notes, and packed states.
 - Sign in with Google.
 - Use native WebMCP tools in a compatible browser and agent.

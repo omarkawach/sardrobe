@@ -3,6 +3,7 @@ import type { OutfitRole } from '../outfits/domain'
 export type ShareScope = 'closet' | 'wardrobe' | 'outfits' | 'outfit'
 export type ShareLink = {
   id: string
+  feedbackEnabled: boolean
   scope: ShareScope
   outfitId: string | null
   title: string
@@ -30,6 +31,7 @@ export type SharedLook = {
   items: (SharedPiece & { role: OutfitRole; x: number | null; y: number | null; scale: number; rotation: number; zIndex: number })[]
 }
 export type SharedCollection = {
+  feedbackEnabled: boolean
   scope: ShareScope
   title: string
   displayName: string
@@ -49,3 +51,11 @@ export async function sharingRequest<T>(path: string, method = 'GET', body?: unk
   }
   return result as T
 }
+
+export type FeedbackTarget = { type: 'gallery' | 'item' | 'outfit'; id?: string; name?: string }
+export type VisitorFeedback = {
+  id: string; authorName: string; body: string; createdAt: string
+  targetType: FeedbackTarget['type']; targetId: string | null; targetName: string | null
+  suggestion: { name: string; unavailableItems: number; items: SharedLook['items'] } | null
+}
+export type FeedbackPage = { feedback: VisitorFeedback[]; nextCursor: string | null; feedbackEnabled?: boolean }

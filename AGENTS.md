@@ -15,6 +15,7 @@
 
 ## Scope and verification
 
+- Visitor feedback must use only pieces visible through the current share link. Visitors cannot edit the owner’s wardrobe or saved outfits. Keep feedback available to its owner after link revocation; account deletion removes it.
 - Keep private notes, packing plans, account details, and unrelated images outside shared responses. Share only the explicitly selected wardrobe/outfit scope. Descriptions are shared content; private notes are not.
 - Keep changes on the requested feature branch. Do not create a PR until the user asks for one.
 - Follow `CONTRIBUTING.md`, including schema-first migrations and meaningful regression checks.
