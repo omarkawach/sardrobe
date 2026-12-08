@@ -95,7 +95,10 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
         <div className="share-dialog__header">
           <div className="share-dialog__heading">
             <DialogTitle>{scope === 'outfit' ? 'Share outfit' : 'Share your Sardrobe'}</DialogTitle>
+            <div className="share-dialog__header-actions">
+              {link && !loading && !confirmation ? <Menu.Root><Menu.Trigger render={<Button type="button" variant="ghost" color="neutral" size="icon" aria-label="Link options" title="Link options" disabled={busy} />}><Ellipsis size={18} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="share-options-positioner" side="bottom" align="end" sideOffset={6}><Menu.Popup className="share-options-menu"><Menu.Item onClick={() => setConfirmation('replace')}>Replace link</Menu.Item><Menu.Item onClick={() => setConfirmation('stop')}>Stop sharing</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
             <Button type="button" variant="ghost" color="neutral" size="icon" aria-label="Close sharing" onClick={() => onOpenChange(false)}><X size={18} strokeWidth={1.3} aria-hidden="true" /></Button>
+            </div>
           </div>
           <DialogDescription className="share-dialog__description">Anyone with the link can view it. No sign-in needed.</DialogDescription>
         </div>
@@ -136,7 +139,6 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
             </div> : <>
               <a className="share-comments-link" href="/app/#comments" data-astro-reload onClick={() => onOpenChange(false)}><MessageSquare size={15} strokeWidth={1.3} aria-hidden="true" />View comments</a>
               <div className="share-dialog__footer-actions">
-                {link ? <Menu.Root><Menu.Trigger render={<Button type="button" variant="ghost" color="neutral" size="icon" aria-label="Link options" title="Link options" disabled={busy} />}><Ellipsis size={18} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="share-options-positioner" side="top" align="end" sideOffset={6}><Menu.Popup className="share-options-menu"><Menu.Item onClick={() => setConfirmation('replace')}>Replace link</Menu.Item><Menu.Item onClick={() => setConfirmation('stop')}>Stop sharing</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
                 <Button color="primary" type="submit" disabled={busy || !ready || !title.trim() || !displayName.trim()}>{busy ? 'Saving…' : !link ? 'Create link' : hasChanges ? 'Save changes' : 'Done'}</Button>
               </div>
             </>}
