@@ -140,6 +140,28 @@ try {
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
   }
 
+  async function checkStatusMark(page, name) {
+    const mark = page.getByRole('img', { name, exact: true }).first()
+    await expect(mark).toBeVisible()
+    const contrast = await mark.evaluate(el => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1
+      const ctx = canvas.getContext('2d')
+      const lum = color => {
+        ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1)
+        const rgb = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+        return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722
+      }
+      const foreground = lum(getComputedStyle(el).color)
+      const background = lum(getComputedStyle(el.closest('.owner-comments, .shared-feedback-dialog')).backgroundColor)
+      return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05)
+    })
+    assert.ok(contrast >= 3, name + ' status icon must have at least 3:1 contrast')
+    await page.keyboard.press('Tab')
+    await mark.focus()
+    await expect(mark).toBeFocused()
+    await expect(page.locator('.tooltip__popup').filter({ hasText: name })).toBeVisible()
+    await page.keyboard.press('Escape')
+  }
   async function checkCommentControls(page, minimumSize = 24) {
     await expect(page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').first()).toBeEnabled()
     const controls = await page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').evaluateAll((buttons) => {
@@ -260,7 +282,7 @@ try {
   await expect(ownerComments.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   assert.ok(!(await (await owner.request.get(app.origin + '/api/outfits')).json()).outfits.some((outfit) => outfit.name === 'Red and blue together'))
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
-  await expect(suggestionEntry.getByText('Declined', { exact: true })).toBeVisible()
+  await checkStatusMark(ownerPage, 'Declined')
   await suggestionEntry.getByRole('button', { name: 'Comment options', exact: true }).click()
   await ownerPage.getByRole('menuitem', { name: 'Reopen', exact: true }).click()
   await expect(suggestionEntry).toHaveCount(0)
@@ -268,7 +290,7 @@ try {
   await suggestionEntry.getByRole('button', { name: 'Approve outfit', exact: true }).click()
   await expect(suggestionEntry).toHaveCount(0)
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
-  await expect(suggestionEntry.getByText('Approved', { exact: true })).toBeVisible()
+  await checkStatusMark(ownerPage, 'Approved')
   const savedSuggestion = (await (await owner.request.get(app.origin + '/api/outfits')).json()).outfits.find((outfit) => outfit.name === 'Red and blue together')
   assert.ok(savedSuggestion)
   assert.deepEqual(savedSuggestion.items.map((item) => item.id).sort(), items.map((item) => item.id).sort())
@@ -276,7 +298,7 @@ try {
   await ownerPage.reload()
   await expect(ownerComments.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
-  await expect(suggestionEntry.getByText('Approved', { exact: true })).toBeVisible()
+  await expect(suggestionEntry.getByRole('img', { name: 'Approved', exact: true })).toBeVisible()
   await expect(critiqueEntry.getByText('Resolved', { exact: true })).toBeVisible()
   await expect(ownerComments.getByRole('link', { name: 'View outfits', exact: true })).toHaveCount(0)
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
@@ -296,6 +318,7 @@ try {
   await darkComments.getByRole('region', { name: 'Comments', exact: true }).getByRole('button', { name: 'Resolved', exact: true }).click()
   await expect(darkComments.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
   await checkCommentControls(darkComments)
+  await checkStatusMark(darkComments, 'Approved')
   await audit(darkComments, '.owner-comments')
   await darkComments.getByRole('button', { name: /^Open account menu for / }).click()
   await darkComments.getByRole('menuitem', { name: 'Share your Sardrobe', exact: true }).click()
@@ -323,7 +346,7 @@ try {
   await critiqueEntry.getByRole('group', { name: 'Remove comment' }).getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(ownerComments.getByText(critique, { exact: true })).toHaveCount(0)
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
-  await expect(feedbackDialog.getByText('Approved', { exact: true })).toBeVisible()
+  await expect(feedbackDialog.getByRole('img', { name: 'Approved', exact: true })).toBeVisible()
   await expect(feedbackDialog.getByText(critique, { exact: true })).toHaveCount(0)
   await feedbackDialog.getByRole('button', { name: 'Close feedback', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Wardrobe', exact: true }).click()

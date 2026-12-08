@@ -1,10 +1,19 @@
-import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu } from '@sardrobe/react-components'
+import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
 import { Check, Ellipsis, MessageSquare, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
 import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 import { sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
+
+function SuggestionStatus({ entry, owner }: { entry: VisitorFeedback; owner: boolean }) {
+  if (entry.reviewStatus !== 'approved' && entry.reviewStatus !== 'declined') return null
+  const approved = entry.reviewStatus === 'approved'
+  const label = approved ? owner && !entry.approvedOutfitId ? 'Approved; saved outfit removed' : 'Approved' : 'Declined'
+  return <Tooltip><TooltipTrigger render={<span role="img" tabIndex={0} aria-label={label} className={'shared-feedback-status-mark shared-feedback-status-mark--' + entry.reviewStatus} />}>
+    {approved ? <Check size={16} strokeWidth={1.8} aria-hidden="true" /> : <X size={16} strokeWidth={1.8} aria-hidden="true" />}
+  </TooltipTrigger><TooltipPortal><TooltipPositioner side="top" sideOffset={5}><TooltipPopup>{label}</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
+}
 
 export function FeedbackEntries({ entries, owner = false, onDelete, onReview, busyId, confirming, onConfirm }: {
   entries: VisitorFeedback[]; owner?: boolean; onDelete?: (id: string) => void
@@ -25,8 +34,8 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
         <Menu.Item onClick={() => onConfirm?.(entry.id)}><Trash2 size={14} aria-hidden="true" />{entry.suggestion ? 'Remove suggestion' : 'Remove comment'}</Menu.Item>
       </Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
     </div></header>
-    {entry.suggestion ? owner ? <div className="owner-comment-suggestion"><h3>{entry.suggestion.name}</h3><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div> : <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><h3>{entry.suggestion.name}</h3><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div></div> : <p className="shared-feedback-body">{entry.body}</p>}
-    {entry.reviewStatus !== 'pending' || entry.suggestion ? <p className="shared-feedback-status"><span>{entry.reviewStatus === 'approved' ? 'Approved' : entry.reviewStatus === 'declined' ? 'Declined' : entry.reviewStatus === 'resolved' ? 'Resolved' : owner ? 'To review' : 'Awaiting review'}</span>{owner && entry.reviewStatus === 'approved' && !entry.approvedOutfitId ? ' · Saved outfit removed' : null}</p> : null}
+    {entry.suggestion ? owner ? <div className="owner-comment-suggestion"><div className="shared-feedback-suggestion-heading"><h3>{entry.suggestion.name}</h3><SuggestionStatus entry={entry} owner={owner} /></div><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div> : <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><div className="shared-feedback-suggestion-heading"><h3>{entry.suggestion.name}</h3><SuggestionStatus entry={entry} owner={owner} /></div><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div></div> : <p className="shared-feedback-body">{entry.body}</p>}
+    {entry.reviewStatus === 'resolved' || entry.reviewStatus === 'pending' && entry.suggestion || owner && entry.reviewStatus === 'approved' && !entry.approvedOutfitId ? <p className="shared-feedback-status">{entry.reviewStatus === 'resolved' ? 'Resolved' : entry.reviewStatus === 'approved' ? 'Saved outfit removed' : owner ? 'To review' : 'Awaiting review'}</p> : null}
     {entry.ownerReply ? <div className="shared-feedback-reply"><strong>Owner reply</strong><p>{entry.ownerReply}</p></div> : null}
     {owner ? <>
       {entry.reviewStatus === 'pending' && entry.suggestion || !entry.ownerReply ? <div className="shared-feedback-actions">
