@@ -40,7 +40,7 @@
 .shared-outfit-image { position: relative; aspect-ratio: 4/5; inline-size: 100%; overflow: hidden; isolation: isolate; }
 .shared-outfit-layout { position: absolute; inset: 0; transform-origin: 0 0; }
 .shared-outfit-piece { position: absolute; }
-.shared-outfit-piece img { inline-size: 100%; block-size: 100%; object-fit: contain; max-inline-size: none; }
+.shared-outfit-piece img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; max-inline-size: none; }
 .shared-image-missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; color: var(--landing-muted); inline-size: 100%; block-size: 100%; font-size: .8rem; }
 .shared-single { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(17rem,1fr); gap: 2rem; align-items: start; }
 .shared-single__photo { display: flex; align-items: center; justify-content: center; border: .5px solid var(--landing-line); background: var(--landing-surface); border-radius: 8px; overflow: hidden; }

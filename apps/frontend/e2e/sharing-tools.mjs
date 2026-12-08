@@ -32,15 +32,15 @@ try {
     return canvas.toDataURL('image/webp').split(',')[1]
   })
   const pieces = []
-  for (const name of ['Cotton top', 'Wide trousers', 'Unshared coat']) {
+  for (const name of ['Cotton top', 'Wide trousers', 'Unshared coat', 'Ankle boots']) {
     const response = await owner.request.post(app.origin + '/api/wardrobe/items', { multipart: {
-      name, category: name === 'Wide trousers' ? 'Bottoms' : 'Tops', color: 'Red', description: 'Saved description', notes: 'PRIVATE ITEM NOTES', status: 'owned',
+      name, category: name === 'Ankle boots' ? 'Shoes' : name === 'Wide trousers' ? 'Bottoms' : 'Tops', color: 'Red', description: 'Saved description', notes: 'PRIVATE ITEM NOTES', status: 'owned',
       cutout: { name: 'fixture.webp', mimeType: 'image/webp', buffer: Buffer.from(pixels, 'base64') },
     } })
     assert.equal(response.status(), 201, await response.text()); pieces.push((await response.json()).item)
   }
   const outfitResponse = await owner.request.post(app.origin + '/api/outfits', { data: {
-    name: 'Everyday outfit', description: 'Saved outfit description', notes: 'PRIVATE OUTFIT NOTES', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }],
+    name: 'Everyday outfit', description: 'Saved outfit description', notes: 'PRIVATE OUTFIT NOTES', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }, { itemId: pieces[3].id, role: 'shoes' }],
   } })
   const look = (await outfitResponse.json()).outfit
   await assert.rejects(call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id }), { name: 'OperationError' })
@@ -52,7 +52,7 @@ try {
   await call(stylist, 'wardrobe_items', { action: 'list' })
   assert.deepEqual(await names(stylist), ['outfit_image', 'outfits', 'sharing_feedback', 'wardrobe_item_image', 'wardrobe_items'])
   const visible = await call(stylist, 'wardrobe_items', { action: 'list' })
-  assert.deepEqual(visible.items.map(item => item.id).sort(), pieces.slice(0, 2).map(item => item.id).sort())
+  assert.deepEqual(visible.items.map(item => item.id).sort(), [pieces[0], pieces[1], pieces[3]].map(item => item.id).sort())
   assert.doesNotMatch(JSON.stringify(visible), /PRIVATE|email|userId|notes|webmcp-e2e@example/)
   await assert.rejects(call(stylist, 'wardrobe_items', { action: 'get', itemId: pieces[2].id }), { name: 'OperationError' })
   await assert.rejects(call(stylist, 'wardrobe_item_image', { itemId: pieces[2].id }), { name: 'OperationError' })
@@ -73,11 +73,29 @@ try {
   assert.equal((await call(stylist, 'sharing_feedback', critique)).feedbackId, comment.feedbackId)
   await assert.rejects(call(stylist, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, decision: 'resolve' }), { name: 'OperationError' })
   await assert.rejects(call(stylist, 'sharing_feedback', { ...critique, requestId: crypto.randomUUID(), targetId: pieces[2].id }), { name: 'OperationError' })
-  const suggestion = await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'A simple combination for work.', suggestion: { name: 'Stylist work outfit', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }] } })
+  const suggestion = await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'A simple combination for work.', suggestion: { name: 'Stylist work outfit', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }, { itemId: pieces[3].id, role: 'shoes' }] } })
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.length, 2)
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback.length, 1)
   await page.reload()
   assert.ok((await call(page, 'sharing_feedback', { action: 'read' })).feedback.some(entry => entry.id === comment.feedbackId))
+  const thumbnail = page.locator('.owner-comment-media').first()
+  await expect(thumbnail.locator('img')).toHaveCount(3)
+  await expect.poll(() => thumbnail.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true)
+  async function checkThumbnailFits() {
+    const clipped = await thumbnail.evaluate(frame => {
+      const bounds = frame.querySelector('.shared-outfit-image').getBoundingClientRect()
+      return [...frame.querySelectorAll('img')].filter(image => {
+        const r = image.getBoundingClientRect(), piece = image.parentElement.getBoundingClientRect()
+        return r.top < bounds.top - .5 || r.bottom > bounds.bottom + .5 || r.left < bounds.left - .5 || r.right > bounds.right + .5
+          || r.top < piece.top - .5 || r.bottom > piece.bottom + .5
+      }).map(image => image.alt)
+    })
+    assert.deepEqual(clipped, [], 'Every garment, including the small footwear image, should fit inside its piece and thumbnail')
+  }
+  await checkThumbnailFits()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await checkThumbnailFits()
+  await page.setViewportSize({ width: 1280, height: 900 })
   const thread = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
   assert.equal(thread.feedback.context.id, pieces[0].id)
   const resolved = await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, reply: 'Thanks, I will try that.', decision: 'resolve' })
@@ -87,7 +105,7 @@ try {
   assert.equal(approved.feedback.approvedOutfitId, suggestion.feedbackId)
   assert.equal((await call(page, 'sharing_feedback', { action: 'review', feedbackId: suggestion.feedbackId, decision: 'approve' })).feedback.approvedOutfitId, suggestion.feedbackId)
   const saved = await call(page, 'outfits', { action: 'get', outfitId: suggestion.feedbackId })
-  assert.equal(saved.outfit.items.length, 2)
+  assert.equal(saved.outfit.items.length, 3)
   await expect(page.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   assert.equal((await call(page, 'sharing_feedback', { action: 'read', status: 'completed' })).feedback.length, 2)
   await page.getByRole('button', { name: 'Resolved', exact: true }).click()
