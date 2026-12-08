@@ -26,7 +26,6 @@ export interface UserMenuProps {
   privateAiStatus?: string;
   onPrivateAiEnabledChange?: (enabled: boolean) => void;
   onShareWardrobe?: () => void;
-  onOpenComments?: () => void;
 
   variant?: "pill" | "inline";
 }
@@ -196,7 +195,6 @@ export function UserMenu({
   privateAiStatus = "",
   onPrivateAiEnabledChange,
   onShareWardrobe,
-  onOpenComments,
   variant = "pill",
 }: UserMenuProps) {
   const accountLabel = displayName(name, email);
@@ -250,11 +248,10 @@ export function UserMenu({
               <Menu.Separator />
             </>
           ) : null}
-          {onShareWardrobe || onOpenComments ? (
+          {onShareWardrobe ? (
             <>
               <Menu.Group>
                 {onShareWardrobe ? <Menu.Item onClick={onShareWardrobe}>Share your Sardrobe</Menu.Item> : null}
-                {onOpenComments ? <Menu.Item onClick={onOpenComments}>Comments</Menu.Item> : null}
               </Menu.Group>
               <Menu.Separator />
             </>

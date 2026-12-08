@@ -1,4 +1,5 @@
 import { Button } from '@sardrobe/react-components'
+import { ClosetPanel, ClosetSectionHeader } from '../../components/closet/ClosetPrimitives'
 import { useEffect, useState } from 'react'
 import { FeedbackEntries } from './FeedbackPanel'
 import { sharingRequest, type FeedbackPage, type ReviewAction, type VisitorFeedback } from './domain'
@@ -25,7 +26,7 @@ export function usePendingCommentCount() {
   return pending
 }
 
-function OwnerCommentsContent() {
+export function OwnerCommentsView() {
   const [entries, setEntries] = useState<VisitorFeedback[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [filter, setFilter] = useState<'pending' | 'all'>('pending')
@@ -81,19 +82,16 @@ function OwnerCommentsContent() {
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not remove this comment.') }
     finally { setBusyId('') }
   }
-  return <>
+  return <section className="closet-library owner-comments-view" aria-labelledby="comments-title"><ClosetPanel className="owner-comments">
+    <ClosetSectionHeader title="Comments" titleId="comments-title" className="closet-library__header owner-comments__header">
     <div className="shared-tabs" role="group" aria-label="Comment status"><button type="button" aria-pressed={filter === 'pending'} disabled={Boolean(busyId)} onClick={() => { setFilter('pending'); setMessage('') }}>To review</button><button type="button" aria-pressed={filter === 'all'} disabled={Boolean(busyId)} onClick={() => { setFilter('all'); setMessage('') }}>All</button></div>
+    </ClosetSectionHeader>
+    <div className="owner-comments__body">
     {error ? <p className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></p> : null}
     <p className="share-message" role="status">{message}</p>
     <FeedbackEntries entries={entries} owner onDelete={(id) => void remove(id)} onReview={review} busyId={busyId || (loading ? 'loading' : '')} confirming={confirming} onConfirm={setConfirming} />
     {loading ? <p role="status">Loading comments…</p> : !entries.length && !error ? <p className="shared-feedback-disclosure">{filter === 'pending' ? 'Nothing waiting for review.' : 'No comments or outfit suggestions yet.'}</p> : null}
     {cursor ? <Button type="button" variant="ghost" color="neutral" disabled={loading || Boolean(busyId)} onClick={() => void loadOlder()}>Load older comments</Button> : null}
-  </>
-}
-
-export function OwnerCommentsView() {
-  return <section className="closet-panel owner-comments" aria-labelledby="comments-title">
-    <header className="owner-comments__header"><h1 id="comments-title">Comments</h1><p>Comments and outfit suggestions from your shared links. Approving a suggestion adds it to your outfits.</p></header>
-    <div className="owner-comments__body"><OwnerCommentsContent /></div>
-  </section>
+    </div>
+  </ClosetPanel></section>
 }

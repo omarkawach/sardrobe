@@ -18,3 +18,4 @@
 @import "./site/sharing-gallery.css" layer(app);
 
 @import "./site/sharing-feedback.css" layer(app);
+@import "./closet/comments.css" layer(app);

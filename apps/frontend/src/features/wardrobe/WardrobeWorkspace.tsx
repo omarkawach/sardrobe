@@ -281,7 +281,6 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       <section className="closet-app" aria-label="Sardrobe workspace">
         <WorkspaceMobileHeader
           onShareWardrobe={() => setSharingOpen(true)}
-          onSectionChange={navigateToSection}
           activeFilterCount={filters.activeFilterCount}
           activeSection={activeSection}
           mobileSearchOpen={mobileSearchOpen}
