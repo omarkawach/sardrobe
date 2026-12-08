@@ -1,5 +1,5 @@
-import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
-import { ArrowUpRight, Check, ChevronDown, Copy, Link2, Share2, X } from 'lucide-react'
+import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
+import { ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, Link2, MessageSquare, Share2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sharingRequest, type ShareLink, type ShareScope } from './domain'
 
@@ -88,33 +88,61 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
     catch { setError('Select and copy the link below.') }
   }
   const url = link && typeof window !== 'undefined' ? new URL(link.path, window.location.origin).href : ''
+  const hasChanges = Boolean(link && (selectedScope !== link.scope || title.trim() !== link.title || displayName.trim() !== link.displayName || caption.trim() !== link.caption || feedbackEnabled !== link.feedbackEnabled))
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}><DialogPortal><DialogBackdrop /><DialogPopup className="share-dialog">
-      <div className="share-dialog__heading"><DialogTitle>{scope === 'outfit' ? 'Share outfit' : 'Share your Sardrobe'}</DialogTitle><button className="share-icon-button" type="button" aria-label="Close sharing" onClick={() => onOpenChange(false)}><X size={19} /></button></div>
-      <DialogDescription className="share-dialog__description">Anyone with the link can view what you share. They do not need an account.</DialogDescription>
-      {loading ? <p role="status">Loading…</p> : <form onSubmit={(event) => { event.preventDefault(); void save() }}>
-        {link ? <div className="share-link"><div className="share-link__label"><span>Sharing is on</span><a href={link.path} target="_blank" rel="noopener noreferrer">Preview <ArrowUpRight size={14} /></a></div><div className="share-link__copy"><Link2 size={16} aria-hidden="true" /><input aria-label="Shareable link" readOnly value={url} onFocus={(event) => event.currentTarget.select()} /><button type="button" disabled={busy} onClick={() => void copyLink()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy link'}</button></div></div> : null}
-        <div className="share-fields">
-          {scope !== 'outfit' ? <label className="share-fields__wide">Shared content<Select disabled={busy} value={selectedScope} onValueChange={changeScope}><SelectTrigger aria-label="Shared content"><SelectValue>{selectedScope === 'closet' ? 'Wardrobe and outfits' : selectedScope === 'wardrobe' ? 'Wardrobe only' : 'Outfits only'}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger><SelectPortal><SelectPositioner><SelectPopup><SelectList>
-            <SelectOption value="closet">Wardrobe and outfits</SelectOption><SelectOption value="wardrobe">Wardrobe only</SelectOption><SelectOption value="outfits">Outfits only</SelectOption>
-          </SelectList></SelectPopup></SelectPositioner></SelectPortal></Select></label> : null}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogPortal><DialogBackdrop /><DialogPopup className="share-dialog">
+        <div className="share-dialog__header">
+          <div className="share-dialog__heading">
+            <DialogTitle>{scope === 'outfit' ? 'Share outfit' : 'Share your Sardrobe'}</DialogTitle>
+            <Button type="button" variant="ghost" color="neutral" size="icon" aria-label="Close sharing" onClick={() => onOpenChange(false)}><X size={18} strokeWidth={1.3} aria-hidden="true" /></Button>
+          </div>
+          <DialogDescription className="share-dialog__description">Anyone with the link can view it. No sign-in needed.</DialogDescription>
         </div>
-        {scope !== 'outfit' ? <details className="share-gallery-details" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}><summary>Gallery details</summary><div className="share-fields">
-          <label>Gallery name<Input disabled={busy} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} required /></label>
-          <label>Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label>
-          <label className="share-fields__wide">Description <span>Optional</span><textarea disabled={busy} value={caption} onChange={(event) => setCaption(event.target.value)} rows={2} maxLength={280} /></label>
-
-        </div></details> : <div className="share-fields"><label className="share-fields__wide">Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label></div>}
-        <label className="share-feedback-setting"><Checkbox checked={feedbackEnabled} disabled={busy} onCheckedChange={(checked) => setFeedbackEnabled(checked === true)} />Allow visitor comments and outfit suggestions</label>
-        <p className="share-boundary">{scope === 'outfit' ? 'The saved outfit, its description and its pieces are shared.' : 'Names, descriptions and photos are shared. Changes appear automatically.'}<span>Your notes, packing lists and account details stay private.</span></p>
-
-        {error ? <div className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></div> : null}
-        <p className="share-message" role="status">{link && link.scope !== selectedScope ? 'Save changes to update what this link shares.' : message}</p>
-        <div className="share-dialog__footer">{link ? <button className="share-text-button" type="button" onClick={() => setConfirmation('stop')} disabled={busy}>Stop sharing</button> : <span />}<Button color="primary" type="submit" disabled={busy || !ready || !title.trim() || !displayName.trim()}>{busy ? 'Saving…' : link ? 'Save changes' : 'Create link'}</Button></div>
-        {link ? <button className="share-replace" type="button" disabled={busy} onClick={() => setConfirmation('replace')}>Replace link</button> : null}
-        {confirmation ? <div className="share-confirm" role="group" aria-label="Confirm link change"><strong>{confirmation === 'stop' ? 'Stop sharing?' : 'Replace this link?'}</strong><p>{confirmation === 'stop' ? 'The current link will stop working.' : 'You will need to send the new link to anyone you want to share with.'}</p><div><button type="button" onClick={() => setConfirmation(null)} disabled={busy}>Cancel</button><button type="button" onClick={() => void changeAccess()} disabled={busy}>{busy ? 'Updating…' : confirmation === 'stop' ? 'Stop sharing' : 'Replace link'}</button></div></div> : null}
-      </form>}
-      <a className="share-comments-link" href="/app/#comments" data-astro-reload onClick={() => onOpenChange(false)}>View comments <ArrowUpRight size={14} aria-hidden="true" /></a>
-    </DialogPopup></DialogPortal></Dialog>
+        <form className="share-dialog__form" onSubmit={(event) => { event.preventDefault(); if (link && !hasChanges) onOpenChange(false); else void save() }}>
+          <div className="share-dialog__body">
+            {loading ? <p role="status">Loading…</p> : <>
+              {link ? <div className="share-link">
+                <div className="share-link__label"><span>Shareable link</span><a href={link.path} target="_blank" rel="noopener noreferrer">Preview <ArrowUpRight size={14} aria-hidden="true" /></a></div>
+                <div className="share-link__copy"><div className="share-link__address"><Link2 size={15} aria-hidden="true" /><input aria-label="Shareable link" readOnly value={url} onFocus={(event) => event.currentTarget.select()} /></div><Button type="button" variant="outline" color="neutral" disabled={busy} onClick={() => void copyLink()}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? 'Copied' : 'Copy link'}</Button></div>
+              </div> : null}
+              {scope !== 'outfit' ? <>
+                <div className="share-fields"><label className="share-fields__wide">Shared content
+                  <Select disabled={busy} value={selectedScope} onValueChange={changeScope}>
+                    <SelectTrigger aria-label="Shared content"><SelectValue>{selectedScope === 'closet' ? 'Wardrobe and outfits' : selectedScope === 'wardrobe' ? 'Wardrobe only' : 'Outfits only'}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger>
+                    <SelectPortal><SelectPositioner><SelectPopup><SelectList><SelectOption value="closet">Wardrobe and outfits</SelectOption><SelectOption value="wardrobe">Wardrobe only</SelectOption><SelectOption value="outfits">Outfits only</SelectOption></SelectList></SelectPopup></SelectPositioner></SelectPortal>
+                  </Select>
+                </label></div>
+                <details className="share-gallery-details" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
+                  <summary><span>Gallery details</span><ChevronDown size={15} strokeWidth={1.3} aria-hidden="true" /></summary>
+                  <div className="share-fields">
+                    <label>Gallery name<Input disabled={busy} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} required /></label>
+                    <label>Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label>
+                    <label className="share-fields__wide"><span className="share-field-label">Description <span>Optional</span></span><textarea disabled={busy} value={caption} onChange={(event) => setCaption(event.target.value)} rows={2} maxLength={280} /></label>
+                  </div>
+                </details>
+              </> : <div className="share-fields"><label className="share-fields__wide">Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label></div>}
+              <label className="share-feedback-setting"><span>Allow visitor comments and outfit suggestions</span><Checkbox checked={feedbackEnabled} disabled={busy} onCheckedChange={(checked) => setFeedbackEnabled(checked === true)} /></label>
+              <p className="share-boundary">Your notes, packing lists and account details stay private.</p>
+              {error ? <div className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></div> : null}
+              <p className="share-message" role="status">{link && link.scope !== selectedScope ? 'Save changes to update what this link shares.' : message}</p>
+            </>}
+          </div>
+          <div className="share-dialog__footer">
+            {confirmation ? <div className="share-confirm" role="group" aria-label="Confirm link change">
+              <strong>{confirmation === 'stop' ? 'Stop sharing?' : 'Replace this link?'}</strong>
+              <p>{confirmation === 'stop' ? 'The current link will stop working.' : 'The old link will stop working. Send the new link to anyone you want to share with.'}</p>
+              <div><Button type="button" variant="ghost" color="neutral" onClick={() => setConfirmation(null)} disabled={busy}>Cancel</Button><Button type="button" color="primary" onClick={() => void changeAccess()} disabled={busy}>{busy ? 'Updating…' : confirmation === 'stop' ? 'Stop sharing' : 'Replace link'}</Button></div>
+            </div> : <>
+              <a className="share-comments-link" href="/app/#comments" data-astro-reload onClick={() => onOpenChange(false)}><MessageSquare size={15} strokeWidth={1.3} aria-hidden="true" />View comments</a>
+              <div className="share-dialog__footer-actions">
+                {link ? <Menu.Root><Menu.Trigger render={<Button type="button" variant="ghost" color="neutral" size="icon" aria-label="Link options" title="Link options" disabled={busy} />}><Ellipsis size={18} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="share-options-positioner" side="top" align="end" sideOffset={6}><Menu.Popup className="share-options-menu"><Menu.Item onClick={() => setConfirmation('replace')}>Replace link</Menu.Item><Menu.Item onClick={() => setConfirmation('stop')}>Stop sharing</Menu.Item></Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
+                <Button color="primary" type="submit" disabled={busy || !ready || !title.trim() || !displayName.trim()}>{busy ? 'Saving…' : !link ? 'Create link' : hasChanges ? 'Save changes' : 'Done'}</Button>
+              </div>
+            </>}
+          </div>
+        </form>
+      </DialogPopup></DialogPortal>
+    </Dialog>
   )
 }

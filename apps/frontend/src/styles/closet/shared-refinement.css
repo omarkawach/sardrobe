@@ -379,7 +379,7 @@ body {
 .button--normal.button--primary {
   background: var(--sardrobe-primary-fill-mid);
   border-color: color-mix(in oklab, var(--sardrobe-primary-fill-mid), black 14%);
-  color: var(--landing-button-text);
+  color: var(--sardrobe-primary-text-on-mid);
 }
 
 .button--normal.button--primary:hover:not([data-disabled]) {
