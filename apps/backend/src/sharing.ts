@@ -1,4 +1,4 @@
-import { OUTFIT_ROLES, SINGLE_SLOT_OUTFIT_ROLES, outfitItems, outfits, shareFeedback, shareLinks, wardrobeItemMedia, wardrobeItems } from '@sardrobe/data-ops'
+import { OUTFIT_ROLES, SINGLE_SLOT_OUTFIT_ROLES, outfitItems, outfits, shareFeedback, shareLinks, user as users, wardrobeItemMedia, wardrobeItems } from '@sardrobe/data-ops'
 import { and, asc, desc, eq, lt, ne, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono, type MiddlewareHandler } from 'hono'
@@ -9,20 +9,13 @@ import type { BackendAppOptions, BackendBindings } from './index'
 type ShareLink = typeof shareLinks.$inferSelect
 type Database = ReturnType<typeof drizzle>
 type CollectionAccess = Pick<ShareLink, 'scope' | 'userId' | 'outfitId'> & { token: string | null }
-const details = {
-  title: z.string().trim().min(1).max(80),
-  displayName: z.string().trim().min(1).max(60),
-  caption: z.string().trim().max(280),
-}
 const createSchema = z.object({
-  ...details,
   scope: z.enum(['closet', 'wardrobe', 'outfits', 'outfit']),
   outfitId: z.string().trim().min(1).max(128).optional(),
   feedbackEnabled: z.boolean().optional(),
 }).strict().refine((value) => (value.scope === 'outfit') === Boolean(value.outfitId))
 const updateSchema = z.object({
-  title: details.title.optional(), displayName: details.displayName.optional(),
-  caption: details.caption.optional(), rotate: z.boolean().optional(),
+  rotate: z.boolean().optional(),
   scope: z.enum(['closet', 'wardrobe', 'outfits']).optional(),
   feedbackEnabled: z.boolean().optional(),
 }).strict().refine((value) => Object.keys(value).length > 0)
@@ -33,9 +26,13 @@ function newToken() {
 function managementLink(link: ShareLink) {
   return {
     id: link.id, scope: link.scope, outfitId: link.outfitId,
-    feedbackEnabled: link.feedbackEnabled, title: link.title, displayName: link.displayName, caption: link.caption,
+    feedbackEnabled: link.feedbackEnabled,
     path: '/s/' + link.token, createdAt: link.createdAt, updatedAt: link.updatedAt,
   }
+}
+function sharingIdentity(name: string | null | undefined) {
+  const displayName = name?.trim() || 'Sardrobe user'
+  return { displayName, title: name?.trim() ? displayName + "'s Sardrobe" : 'Shared Sardrobe' }
 }
 async function findLink(db: Database, token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return undefined
@@ -287,7 +284,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const user = await resolveUser(c)
     if (!user) return c.json({ error: 'Authentication required' }, 401)
     const parsed = createSchema.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json({ error: 'Check the gallery name, displayed name, and sharing selection.' }, 400)
+    if (!parsed.success) return c.json({ error: 'Check your sharing selection.' }, 400)
     const data = parsed.data
     const db = drizzle(c.env.DB)
     if (data.scope === 'outfit') {
@@ -297,7 +294,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const target = data.scope === 'outfit' ? 'outfit:' + data.outfitId : 'gallery'
     await db.insert(shareLinks).values({
       id: crypto.randomUUID(), userId: user.id, token: newToken(), target, scope: data.scope, outfitId: data.outfitId ?? null,
-      title: data.title, displayName: data.displayName, caption: data.caption, feedbackEnabled: data.feedbackEnabled ?? true,
+      ...sharingIdentity(user.name), caption: '', feedbackEnabled: data.feedbackEnabled ?? true,
     }).onConflictDoNothing({ target: [shareLinks.userId, shareLinks.target] }).run()
     const link = await db.select().from(shareLinks).where(and(eq(shareLinks.userId, user.id), eq(shareLinks.target, target))).get()
     return c.json({ link: managementLink(link!) }, 201)
@@ -332,7 +329,9 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     if (!link) return c.json({ error: 'This collection is unavailable.' }, 404)
     const content = await publicCollection(db, link)
     const outfit = link.scope === 'outfit' ? content.outfits[0] : null
-    return c.json({ feedbackEnabled: link.feedbackEnabled, scope: link.scope, title: outfit?.name ?? link.title, displayName: link.displayName, caption: outfit?.description ?? (link.scope === 'outfit' ? '' : link.caption), ...content })
+    const owner = await db.select({ name: users.name }).from(users).where(eq(users.id, link.userId)).get()
+    const identity = sharingIdentity(owner?.name)
+    return c.json({ feedbackEnabled: link.feedbackEnabled, scope: link.scope, ...identity, title: outfit?.name ?? identity.title, caption: outfit?.description ?? '', ...content })
   })
   router.get('/shared/:token/media/:id', async (c) => {
     const db = drizzle(c.env.DB)

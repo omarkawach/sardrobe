@@ -50,7 +50,6 @@ import { LocalAiPlanningComposer } from '../local-ai/LocalAiPlanningComposer'
 import type { LocalAiOutfitSuggestion, LocalAiStatus } from '../local-ai/types'
 
 type OutfitsViewProps = {
-  ownerName?: string | null
   agentEvent: OutfitsAgentEvent | null
   items: WardrobeItem[]
   isMobileViewport: boolean
@@ -65,7 +64,7 @@ export type OutfitsAgentEvent =
   | { sequence: number; type: 'created' | 'updated'; outfit: Outfit }
   | { sequence: number; type: 'deleted'; outfitId: string }
 
-export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus, onAgentEventHandled, onLocalAiStatusChange, onNavigateToUpload, privateAiEnabled, ownerName }: OutfitsViewProps) {
+export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus, onAgentEventHandled, onLocalAiStatusChange, onNavigateToUpload, privateAiEnabled }: OutfitsViewProps) {
   const [outfits, setOutfits] = useState<Outfit[]>([])
   const [galleryState, setGalleryState] = useState<GalleryState>('loading')
   const [galleryError, setGalleryError] = useState('')
@@ -373,7 +372,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         mode={builderMode}
         step={builderStep}
         titleSlot={titleSlot}
-        shareAction={sharingOutfit ? <ShareButton scope="outfit" outfitId={sharingOutfit.id} collectionName={sharingOutfit.name} description={sharingOutfit.description} ownerName={ownerName} iconOnly /> : null}
+        shareAction={sharingOutfit ? <ShareButton scope="outfit" outfitId={sharingOutfit.id} collectionName={sharingOutfit.name} iconOnly /> : null}
         aiComposer={privateAiEnabled ? (
           <LocalAiPlanningComposer
             mode="outfits"
@@ -488,7 +487,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         ) : (
           <div className="closet-outfit-grid" aria-live="polite">
             {outfits.map((outfit) => (
-              <OutfitCard key={outfit.id} outfit={outfit} wardrobe={items} ownerName={ownerName} onOpen={() => openEditBuilder(outfit)} />
+              <OutfitCard key={outfit.id} outfit={outfit} wardrobe={items} onOpen={() => openEditBuilder(outfit)} />
             ))}
           </div>
         )}

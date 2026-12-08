@@ -6,9 +6,6 @@ export type ShareLink = {
   feedbackEnabled: boolean
   scope: ShareScope
   outfitId: string | null
-  title: string
-  displayName: string
-  caption: string
   path: string
   createdAt: string
   updatedAt: string

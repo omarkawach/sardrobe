@@ -13,11 +13,8 @@
 .share-dialog__body { display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.25rem; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
 .share-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .share-fields label { display: flex; flex-direction: column; gap: .35rem; min-inline-size: 0; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); }
-.share-fields .input, .share-fields .select__trigger { inline-size: 100%; min-block-size: 2.5rem; font-size: .85rem; color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); border-radius: var(--sardrobe-border-radius-lg); }
+.share-fields .select__trigger { inline-size: 100%; min-block-size: 2.5rem; font-size: .85rem; color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); border-radius: var(--sardrobe-border-radius-lg); }
 .share-fields__wide { grid-column: 1 / -1; }
-.share-field-label { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.share-field-label > span { color: var(--landing-muted); font-size: .7rem; }
-.share-fields textarea { resize: vertical; min-block-size: 3.5rem; padding: .6rem .75rem; border: var(--sardrobe-border-width) solid var(--landing-line); border-radius: var(--sardrobe-border-radius-lg); color: var(--landing-ink); background: var(--landing-surface); font: 400 .85rem/1.5 var(--sardrobe-font-family); }
 .share-link__label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-block-end: .4rem; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); }
 .share-link__label a { display: inline-flex; align-items: center; gap: .25rem; color: var(--landing-muted); text-decoration: none; }
 .share-link__label a:hover { color: var(--landing-ink); text-decoration: underline; text-underline-offset: .2rem; }
@@ -26,14 +23,6 @@
 .share-link__address > svg { flex-shrink: 0; color: var(--landing-muted); }
 .share-link__address input { inline-size: 100%; min-inline-size: 0; padding-block: .6rem; color: var(--landing-muted); background: transparent; border: 0; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); text-overflow: ellipsis; }
 .share-dialog .share-link__copy .button { flex-shrink: 0; min-block-size: 2.5rem; padding-inline: .75rem; font-size: .8rem; }
-.share-gallery-details { border-block: var(--sardrobe-border-width) solid var(--landing-line); }
-.share-gallery-details > summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-block: .75rem; list-style: none; border-radius: var(--sardrobe-border-radius-md); color: var(--landing-ink); cursor: pointer; font: 400 .8rem/1.4 var(--sardrobe-font-family-data); }
-.share-gallery-details > summary::-webkit-details-marker { display: none; }
-.share-gallery-details > summary::marker { content: ''; }
-.share-gallery-details > summary:focus-visible { outline: var(--sardrobe-focus-width) solid var(--landing-ink); outline-offset: var(--sardrobe-focus-offset); }
-.share-gallery-details > summary > svg { flex-shrink: 0; transition: transform 150ms ease; }
-.share-gallery-details[open] > summary > svg { transform: rotate(180deg); }
-.share-gallery-details > .share-fields { padding-block: .1rem .85rem; }
 .share-feedback-setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font: 400 .8rem/1.5 var(--sardrobe-font-family-data); }
 .share-feedback-setting .checkbox { flex-shrink: 0; }
 .share-boundary { margin: -.25rem 0 0; color: var(--landing-muted); font-size: .75rem; line-height: 1.5; }
@@ -62,4 +51,3 @@
 .closet-builder__topbar-actions { display: flex; align-items: center; gap: .5rem; }
 .closet-library__actions, .closet-outfits__actions { flex-wrap: wrap; align-items: center; }
 @media (max-width:36rem) { .share-dialog__header { padding-inline: 1rem; } .share-dialog__body { padding-inline: 1rem; } .share-dialog__footer { padding-inline: 1rem; } .share-fields { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .share-gallery-details > summary > svg { transition: none; } }

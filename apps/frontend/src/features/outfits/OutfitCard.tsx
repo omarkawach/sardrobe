@@ -5,18 +5,17 @@ import { Canvas } from './OutfitCanvas'
 import { ShareButton } from '../sharing/ShareButton'
 
 type OutfitCardProps = {
-  ownerName?: string | null
   outfit: Outfit
   wardrobe: WardrobeItem[]
   onOpen: () => void
 }
 
-export function OutfitCard({ outfit, wardrobe, onOpen, ownerName }: OutfitCardProps) {
+export function OutfitCard({ outfit, wardrobe, onOpen }: OutfitCardProps) {
   const placement = useMemo(() => outfitToPlacement(outfit, wardrobe), [outfit, wardrobe])
 
   return (
     <article className="closet-outfit-card">
-      <div className="closet-outfit-card__share"><ShareButton scope="outfit" outfitId={outfit.id} collectionName={outfit.name} description={outfit.description} ownerName={ownerName} iconOnly /></div>
+      <div className="closet-outfit-card__share"><ShareButton scope="outfit" outfitId={outfit.id} collectionName={outfit.name} iconOnly /></div>
       <button
         className="closet-outfit-card__open"
         type="button"

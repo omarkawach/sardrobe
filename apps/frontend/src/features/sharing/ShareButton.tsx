@@ -1,13 +1,10 @@
-import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
+import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Menu, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
 import { ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, Link2, MessageSquare, Share2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { sharingRequest, type ShareLink, type ShareScope } from './domain'
 
-type ShareDetails = { scope: ShareScope; outfitId?: string; collectionName?: string; description?: string | null; ownerName?: string | null }
+type ShareDetails = { scope: ShareScope; outfitId?: string; collectionName?: string }
 type Props = ShareDetails & { iconOnly?: boolean }
-function defaultTitle(scope: ShareScope, name: string, collectionName?: string) {
-  return scope === 'outfit' ? collectionName || 'Outfit' : (name === 'My' ? 'My ' : name + "'s ") + (scope === 'closet' ? 'Sardrobe' : scope === 'wardrobe' ? 'wardrobe' : 'outfits')
-}
 export function ShareButton({ iconOnly = false, ...details }: Props) {
   const [open, setOpen] = useState(false)
   return <>
@@ -19,14 +16,9 @@ export function ShareButton({ iconOnly = false, ...details }: Props) {
   </>
 }
 
-export function ShareDialog({ scope, outfitId, collectionName, description, ownerName, open, onOpenChange }: ShareDetails & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const name = ownerName?.trim().split(/\s+/)[0] || 'My'
+export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetails & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [selectedScope, setSelectedScope] = useState<ShareScope>(scope)
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [link, setLink] = useState<ShareLink | null>(null)
-  const [title, setTitle] = useState(defaultTitle(scope, name, collectionName).slice(0, 80))
-  const [displayName, setDisplayName] = useState((name === 'My' ? '' : name).slice(0, 60))
-  const [caption, setCaption] = useState('')
   const [feedbackEnabled, setFeedbackEnabled] = useState(true)
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
@@ -45,29 +37,27 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
       .then(({ links }) => {
         const existing = links.find((candidate) => scope === 'outfit' ? candidate.scope === 'outfit' && candidate.outfitId === outfitId : candidate.scope !== 'outfit') ?? null
         setLink(existing); setReady(true)
-        setDetailsOpen(!existing); setSelectedScope(existing?.scope ?? scope); setFeedbackEnabled(existing?.feedbackEnabled ?? true)
-        setTitle(existing?.title ?? defaultTitle(scope, name, collectionName).slice(0, 80)); setDisplayName(existing?.displayName ?? (name === 'My' ? '' : name).slice(0, 60)); setCaption(existing?.caption ?? '')
+        setSelectedScope(existing?.scope ?? scope); setFeedbackEnabled(existing?.feedbackEnabled ?? true)
       })
       .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : 'Could not load sharing.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [open, scope, outfitId, reload, name, collectionName])
+  }, [open, scope, outfitId, reload])
 
   function changeScope(value: unknown) {
     if (value !== 'closet' && value !== 'wardrobe' && value !== 'outfits') return
     setSelectedScope(value)
-    if (!link) setTitle(defaultTitle(value, name, collectionName).slice(0, 80))
     setMessage(''); setCopied(false)
   }
   async function save() {
     setBusy(true); setError(''); setCopied(false)
     try {
-      const fields = { feedbackEnabled, title: selectedScope === 'outfit' ? (collectionName || title).slice(0, 80) : title, displayName, caption: selectedScope === 'outfit' ? (description || '').slice(0, 280) : caption }
+      const fields = { feedbackEnabled }
       const result = await sharingRequest<{ link: ShareLink }>(
         link ? '/api/share-links/' + link.id : '/api/share-links', link ? 'PATCH' : 'POST',
         link ? { ...fields, ...(selectedScope !== 'outfit' ? { scope: selectedScope } : {}) } : { ...fields, scope: selectedScope, ...(outfitId ? { outfitId } : {}) },
       )
-      setLink(result.link); setTitle(result.link.title); setDisplayName(result.link.displayName); setCaption(result.link.caption)
+      setLink(result.link)
       setMessage(link ? 'Changes saved.' : 'Link created.')
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not save sharing.') }
     finally { setBusy(false) }
@@ -88,7 +78,7 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
     catch { setError('Select and copy the link below.') }
   }
   const url = link && typeof window !== 'undefined' ? new URL(link.path, window.location.origin).href : ''
-  const hasChanges = Boolean(link && (selectedScope !== link.scope || title.trim() !== link.title || displayName.trim() !== link.displayName || caption.trim() !== link.caption || feedbackEnabled !== link.feedbackEnabled))
+  const hasChanges = Boolean(link && (selectedScope !== link.scope || feedbackEnabled !== link.feedbackEnabled))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal><DialogBackdrop /><DialogPopup className="share-dialog">
@@ -116,15 +106,7 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
                     <SelectPortal><SelectPositioner><SelectPopup><SelectList><SelectOption value="closet">Wardrobe and outfits</SelectOption><SelectOption value="wardrobe">Wardrobe only</SelectOption><SelectOption value="outfits">Outfits only</SelectOption></SelectList></SelectPopup></SelectPositioner></SelectPortal>
                   </Select>
                 </label></div>
-                <details className="share-gallery-details" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
-                  <summary><span>Gallery details</span><ChevronDown size={15} strokeWidth={1.3} aria-hidden="true" /></summary>
-                  <div className="share-fields">
-                    <label>Gallery name<Input disabled={busy} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} required /></label>
-                    <label>Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label>
-                    <label className="share-fields__wide"><span className="share-field-label">Description <span>Optional</span></span><textarea disabled={busy} value={caption} onChange={(event) => setCaption(event.target.value)} rows={2} maxLength={280} /></label>
-                  </div>
-                </details>
-              </> : <div className="share-fields"><label className="share-fields__wide">Displayed name<Input disabled={busy} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required autoComplete="off" /></label></div>}
+              </> : null}
               <label className="share-feedback-setting"><span>Allow visitor comments and outfit suggestions</span><Checkbox checked={feedbackEnabled} disabled={busy} onCheckedChange={(checked) => setFeedbackEnabled(checked === true)} /></label>
               <p className="share-boundary">Your notes, packing lists and account details stay private.</p>
               {error ? <div className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></div> : null}
@@ -139,7 +121,7 @@ export function ShareDialog({ scope, outfitId, collectionName, description, owne
             </div> : <>
               <a className="share-comments-link" href="/app/#comments" data-astro-reload onClick={() => onOpenChange(false)}><MessageSquare size={15} strokeWidth={1.3} aria-hidden="true" />View comments</a>
               <div className="share-dialog__footer-actions">
-                <Button color="primary" type="submit" disabled={busy || !ready || !title.trim() || !displayName.trim()}>{busy ? 'Saving…' : !link ? 'Create link' : hasChanges ? 'Save changes' : 'Done'}</Button>
+                <Button color="primary" type="submit" disabled={busy || !ready}>{busy ? 'Saving…' : !link ? 'Create link' : hasChanges ? 'Save changes' : 'Done'}</Button>
               </div>
             </>}
           </div>

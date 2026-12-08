@@ -11,9 +11,8 @@ const app = createBackendApp({ resolveUser: async () => currentUser, writeRateLi
 const request = (path: string, method = 'GET', data?: unknown) => app.fetch(new Request('http://sardrobe.test' + path, {
   method, ...(data !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : {}),
 }), bindings)
-const details = { title: "Alex's wardrobe", displayName: 'Alex', caption: 'Clothes for work.' }
 async function create(scope: 'closet' | 'wardrobe' | 'outfits' | 'outfit' = 'closet', outfitId?: string) {
-  const response = await request('/api/share-links', 'POST', { ...details, scope, ...(outfitId ? { outfitId } : {}) })
+  const response = await request('/api/share-links', 'POST', { scope, ...(outfitId ? { outfitId } : {}) })
   expect(response.status).toBe(201)
   return (await response.json() as { link: { id: string; path: string; scope: string } }).link
 }
@@ -46,13 +45,13 @@ describe('private share links', () => {
   it('requires owner authentication and rejects unsupported scopes and foreign outfits', async () => {
     currentUser = null
     expect((await request('/api/share-links')).status).toBe(401)
-    expect((await request('/api/share-links', 'POST', { ...details, scope: 'closet' })).status).toBe(401)
-    expect((await request('/api/share-links/unknown', 'PATCH', { title: 'Changed' })).status).toBe(401)
+    expect((await request('/api/share-links', 'POST', { scope: 'closet' })).status).toBe(401)
+    expect((await request('/api/share-links/unknown', 'PATCH', { rotate: true })).status).toBe(401)
     expect((await request('/api/share-links/unknown', 'DELETE')).status).toBe(401)
     currentUser = owner
-    expect((await request('/api/share-links', 'POST', { ...details, scope: 'packing' })).status).toBe(400)
-    expect((await request('/api/share-links', 'POST', { ...details, scope: 'closet', outfitId: 'look' })).status).toBe(400)
-    expect((await request('/api/share-links', 'POST', { ...details, scope: 'outfit', outfitId: 'foreign-look' })).status).toBe(404)
+    expect((await request('/api/share-links', 'POST', { scope: 'packing' })).status).toBe(400)
+    expect((await request('/api/share-links', 'POST', { scope: 'closet', outfitId: 'look' })).status).toBe(400)
+    expect((await request('/api/share-links', 'POST', { scope: 'outfit', outfitId: 'foreign-look' })).status).toBe(404)
   })
 
   it('creates unguessable links, keeps repeated creation idempotent, and isolates link management', async () => {
@@ -63,7 +62,7 @@ describe('private share links', () => {
     expect(looks.path).not.toBe(first.path)
     currentUser = other
     expect(await (await request('/api/share-links')).json()).toEqual({ links: [] })
-    expect((await request('/api/share-links/' + first.id, 'PATCH', { title: 'Hijacked', rotate: true })).status).toBe(404)
+    expect((await request('/api/share-links/' + first.id, 'PATCH', { rotate: true })).status).toBe(404)
     expect((await request('/api/share-links/' + first.id, 'DELETE')).status).toBe(404)
     currentUser = null
     expect((await request(publicPath(first.path))).status).toBe(200)
@@ -86,6 +85,19 @@ describe('private share links', () => {
     expect((await request('/api/wardrobe/items')).status).toBe(401)
     expect((await request('/api/shared/' + owner.id)).status).toBe(404)
     expect((await request('/api/shared/' + '0'.repeat(64))).status).toBe(404)
+  })
+
+  it('uses the current account name and ignores legacy gallery text', async () => {
+    const link = await create()
+    await bindings.DB.prepare('UPDATE share_links SET title = ?, display_name = ?, caption = ? WHERE id = ?')
+      .bind('Old gallery', 'Old display name', 'Old caption', link.id).run()
+    const read = async () => (await request(publicPath(link.path))).json()
+    expect(await read()).toMatchObject({ title: "Alex's Sardrobe", displayName: 'Alex', caption: '' })
+    await bindings.DB.prepare('UPDATE user SET name = ? WHERE id = ?').bind('Alex Morgan', owner.id).run()
+    currentUser = null
+    expect(await read()).toMatchObject({ title: "Alex Morgan's Sardrobe", displayName: 'Alex Morgan', caption: '' })
+    currentUser = owner
+    expect((await request('/api/share-links/' + link.id, 'PATCH', { title: 'Custom gallery' })).status).toBe(400)
   })
 
   it('shares wardrobe and outfits together only when both were selected', async () => {
@@ -141,7 +153,7 @@ describe('private share links', () => {
   it('invalidates both data and images immediately when a link is replaced or revoked', async () => {
     const link = await create()
     const original = publicPath(link.path)
-    const replacement = await request('/api/share-links/' + link.id, 'PATCH', { rotate: true, title: 'A new edit' })
+    const replacement = await request('/api/share-links/' + link.id, 'PATCH', { rotate: true })
     expect(replacement.status).toBe(200)
     const updated = (await replacement.json() as { link: { path: string } }).link
     expect(updated.path).not.toBe(link.path)

@@ -302,7 +302,6 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           />
         ) : activeSection === 'outfits' ? (
           <OutfitsView
-            ownerName={user.name}
             agentEvent={outfitAgentEvent}
             items={items}
             isMobileViewport={isMobileViewport}
@@ -341,7 +340,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
         )}
       </section>
 
-      <ShareDialog scope="closet" ownerName={user.name} open={sharingOpen} onOpenChange={setSharingOpen} />
+      <ShareDialog scope="closet" open={sharingOpen} onOpenChange={setSharingOpen} />
 
       <FiltersDrawer
         activeFilterCount={filters.activeFilterCount}
