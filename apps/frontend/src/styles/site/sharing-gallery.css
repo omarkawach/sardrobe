@@ -3,17 +3,18 @@
 .shared-header .site-logo { font-size: 1.8rem; }
 .shared-header .button { display: inline-flex; align-items: center; gap: .5rem; color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
 .shared-header .button:hover { background: var(--landing-surface-strong); }
-.shared-album { padding-block: 1.25rem 1rem; }
-.shared-album__heading { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
-.shared-album h1 { font-family: var(--sardrobe-font-family-heading); font-size: clamp(1.65rem,2.5vw,2.2rem); line-height: 1.2; font-weight: 400; letter-spacing: 0; margin: 0; overflow-wrap: anywhere; }
+.shared-album { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; }
+.shared-header__identity { min-inline-size: 0; padding-block: .75rem; }
+.shared-header__actions { flex-shrink: 0; }
+.shared-title { font-family: var(--sardrobe-font-family-heading); font-size: 1.8rem; line-height: 1.2; font-weight: 400; letter-spacing: 0; margin: 0; overflow-wrap: anywhere; }
 .shared-owner, .shared-album__count { color: var(--landing-muted); font-family: var(--sardrobe-font-family-data); font-size: .8rem; line-height: 1.5; }
 .shared-owner { margin: .35rem 0 0; }
 .shared-album__count { flex-shrink: 0; }
 .shared-album__actions { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
 .shared-album__actions .shared-search { inline-size: 15rem; }
 .shared-search .shared-search-toggle { display: none; }
-.shared-album__description { max-inline-size: 54rem; margin: .8rem 0 0; font-size: .9rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
-.shared-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: .75rem; }
+.shared-album__description { max-inline-size: 54rem; margin: 0; font-size: .9rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.shared-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block: .75rem; }
 .shared-tabs { display: flex; align-items: center; gap: .25rem; border-block-end: 1px solid var(--landing-line); }
 .shared-tabs button { display: inline-flex; align-items: center; gap: .5rem; min-block-size: 2.6rem; padding: .5rem .75rem; color: var(--landing-muted); background: transparent; border: 0; border-block-end: 2px solid transparent; font: 400 .9rem/1.4 var(--sardrobe-font-family-data); cursor: pointer; }
 .shared-tabs button[aria-pressed='true'] { color: var(--landing-ink); border-block-end-color: var(--landing-ink); }
@@ -96,7 +97,9 @@
   .shared-header .site-logo { font-size: 1.6rem; }
   .shared-header .button { padding-inline: .6rem; min-inline-size: 0; font-size: .8rem; gap: .35rem; }
   .shared-album { padding-block: 1rem .75rem; }
-  .shared-album__heading { align-items: center; gap: .7rem; }
+  .shared-title { font-size: 1.6rem; }
+  .shared-header__identity { padding-block: .25rem; }
+  .shared-album { flex-wrap: wrap; }
   .shared-album__actions { gap: .5rem; }
   .shared-album__count { font-size: .72rem; padding-top: .3rem; }
   .shared-album__description { font-size: .85rem; line-height: 1.6; }

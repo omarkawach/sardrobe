@@ -88,7 +88,7 @@ export function SharedCollectionView() {
   </label>
 
   return <main className="shared-gallery" id="main-content">
-    <header className="shared-header"><a className="site-logo" href="/" aria-label="Sardrobe home">Sardrobe</a>
+    <header className="shared-header">{state === 'ready' && collection ? <div className="shared-header__identity"><h1 className="shared-title" id="shared-title">{collection.title}</h1>{!collection.title.toLowerCase().includes(collection.displayName.toLowerCase()) ? <p className="shared-owner">Shared by {collection.displayName}</p> : null}</div> : <a className="site-logo" href="/" aria-label="Sardrobe home">Sardrobe</a>}
       {collection ? <div className="shared-header__actions"><Button type="button" variant="outline" color="neutral" onClick={() => setFeedbackTarget({ type: 'gallery' })}>Leave a comment</Button><Button type="button" variant="outline" color="neutral" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy link'}</Button></div> : null}
     </header>
     {state === 'loading' ? <section className="shared-loading" role="status" aria-label="Loading gallery"><p>Loading…</p><div>{[0, 1, 2, 3].map((index) => <span key={index} />)}</div></section>
@@ -97,11 +97,10 @@ export function SharedCollectionView() {
         <p>{state === 'error' ? 'Please try again.' : 'Ask the owner for a new link.'}</p>
         {state === 'error' ? <Button type="button" onClick={() => setReload((value) => value + 1)}>Try again</Button> : null}
       </section> : <>
-        <section className="shared-album" aria-labelledby="shared-title">
-          <div className="shared-album__heading"><div><h1 id="shared-title">{collection.title}</h1>{!collection.title.toLowerCase().includes(collection.displayName.toLowerCase()) ? <p className="shared-owner">Shared by {collection.displayName}</p> : null}</div>
-            <div className="shared-album__actions">{collection.scope !== 'closet' ? <span className="shared-album__count">{single ? looks[0]?.items.length ?? 0 : shown} {single ? 'pieces' : itemLabel}</span> : null}{!single && collection.scope !== 'closet' ? searchControl : null}</div></div>
+        {collection.caption || collection.scope !== 'closet' ? <section className="shared-album" aria-label="Gallery details">
           {collection.caption ? <p className="shared-album__description">{collection.caption}</p> : null}
-        </section>
+          {collection.scope !== 'closet' ? <div className="shared-album__actions"><span className="shared-album__count">{single ? looks[0]?.items.length ?? 0 : shown} {single ? 'pieces' : itemLabel}</span>{!single ? searchControl : null}</div> : null}
+        </section> : null}
 
         {!single && collection.scope === 'closet' ? <div className="shared-toolbar">
           <div className="shared-tabs" role="group" aria-label="Gallery section">
