@@ -3,52 +3,107 @@ packages:
   - 'packages/*'
 
 allowBuilds:
-  '@sentry/cli': set this to true or false
-  esbuild: set this to true or false
-  onnxruntime-node: set this to true or false
-  protobufjs: set this to true or false
-  sharp: set this to true or false
-  workerd: set this to true or false
+  '@sentry/cli': true
+  esbuild: true
+  onnxruntime-node: false
+  protobufjs: false
+  sharp: true
+  workerd: true
 
 catalog:
   # Storybook
-  '@astrojs/check': ^0.9.10
-  '@astrojs/react': ^6.0.4
+  '@astrojs/check': ^0.9.12
+  '@astrojs/react': ^7.1.9
 
   # Testing
-  '@axe-core/playwright': ^4.13.0
-  '@base-ui/react': ~1.7.0
-  '@chromatic-com/storybook': ^5.0.2
-  '@playwright/test': ^1.62.1
+  '@axe-core/playwright': ^4.14.1
+  '@base-ui/react': ~1.9.0
+  '@chromatic-com/storybook': ^5.6.1
+  '@playwright/test': ^1.65.2
 
   # Observability
-  '@sentry/astro': ^10.71.0
-  '@sentry/cloudflare': ^10.71.0
-  '@storybook/addon-a11y': ^10.5.10
-  '@storybook/addon-docs': ^10.5.10
-  '@storybook/addon-vitest': ^10.5.10
-  '@storybook/react': ^10.5.10
-  '@storybook/react-vite': ^10.5.10
+  '@sentry/astro': ^11.24.0
+  '@sentry/cloudflare': ^11.24.0
+  '@storybook/addon-a11y': ^11.0.3
+  '@storybook/addon-docs': ^11.0.3
+  '@storybook/addon-vitest': ^11.0.3
+  '@storybook/react': ^11.0.3
+  '@storybook/react-vite': ^11.0.3
 
   # Build tooling
-  '@types/node': ^26.4.0
-  '@types/react': ^19.2.18
-  '@types/react-dom': ^19.2.5
-  '@vitest/browser-playwright': ^4.1.11
-  '@vitest/coverage-v8': ^4.1.11
-  '@vitest/mocker': ^4.1.11
-  esbuild: ^0.28.1
+  '@types/node': ^26.6.11
+  '@types/react': ^19.3.3
+  '@types/react-dom': ^19.3.0
+  '@vitest/browser-playwright': ^5.1.2
+  '@vitest/coverage-v8': ^5.1.2
+  '@vitest/mocker': ^5.1.2
+  'esbuild': ^0.28.2
 
   # Frontend
-  astro: ^7.2.9
+  'astro': ^7.4.14
 
   # Backend
-  hono: ^4.13.5
-  playwright: ^1.62.1
-  react: ^19.2.8
-  react-dom: ^19.2.8
-  storybook: ^10.5.10
-  tsup: ^8.5.1
-  typescript: ^6.0.3
-  vite: ^8.2.2
-  vitest: ^4.1.11
+  'hono': ^5.0.0
+  'playwright': ^1.65.2
+  'react': ^19.3.1
+  'react-dom': ^19.3.1
+  'storybook': ^11.0.3
+  'tsup': ^9.0.0
+  # Astro's checker currently requires TypeScript 5 or 6.
+  'typescript': ^6.0.3
+  'vite': ^8.4.1
+  'vitest': ^5.1.2
+
+minimumReleaseAgeExclude:
+  - '@better-auth/core@1.7.30'
+  - '@better-auth/drizzle-adapter@1.7.30'
+  - '@better-auth/kysely-adapter@1.7.30'
+  - '@better-auth/memory-adapter@1.7.30'
+  - '@better-auth/mongo-adapter@1.7.30'
+  - '@better-auth/prisma-adapter@1.7.30'
+  - '@better-auth/telemetry@1.7.30'
+  - '@cloudflare/vitest-plugin@1.10.4'
+  - '@cloudflare/workers-types@5.20261207.1'
+  - '@cloudflare/workers-utils@0.62.0'
+  - '@sentry/astro@11.24.0'
+  - '@sentry/browser-utils@11.24.0'
+  - '@sentry/browser@11.24.0'
+  - '@sentry/bundler-plugins@11.24.0'
+  - '@sentry/cloudflare@11.24.0'
+  - '@sentry/core@11.24.0'
+  - '@sentry/feedback@11.24.0'
+  - '@sentry/node@11.24.0'
+  - '@sentry/opentelemetry@11.24.0'
+  - '@sentry/replay-canvas@11.24.0'
+  - '@sentry/replay@11.24.0'
+  - '@sentry/server-runtime-injection@11.24.0'
+  - '@sentry/server-utils@11.24.0'
+  - '@storybook/addon-a11y@11.0.3'
+  - '@storybook/addon-docs@11.0.3'
+  - '@storybook/addon-vitest@11.0.3'
+  - '@storybook/builder-vite@11.0.3'
+  - '@storybook/react-vite@11.0.3'
+  - '@storybook/react@11.0.3'
+  - '@typescript-eslint/eslint-plugin@8.75.0'
+  - '@typescript-eslint/parser@8.75.0'
+  - '@typescript-eslint/project-service@8.75.0'
+  - '@typescript-eslint/scope-manager@8.75.0'
+  - '@typescript-eslint/tsconfig-utils@8.75.0'
+  - '@typescript-eslint/type-utils@8.75.0'
+  - '@typescript-eslint/types@8.75.0'
+  - '@typescript-eslint/typescript-estree@8.75.0'
+  - '@typescript-eslint/utils@8.75.0'
+  - '@typescript-eslint/visitor-keys@8.75.0'
+  - better-auth@1.7.30
+  - hono@5.0.0
+  - miniflare@5.20261203.0-beta
+  - storybook@11.0.3
+  - typescript-eslint@8.75.0
+  - wrangler@4.171.1
+
+overrides:
+  '@cloudflare/workers-types': '5.20261207.1'
+  '@esbuild-kit/core-utils>esbuild': '0.25.12'
+  '@huggingface/transformers>sharp': '0.35.6'
+  'onnxruntime-node>adm-zip': '0.6.1'
+  'tsup>esbuild': '0.28.2'

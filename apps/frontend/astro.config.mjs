@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { defineConfig } from 'astro/config'
 import react from '@astrojs/react'
-import sentry from '@sentry/astro'
+import { sentryAstro } from '@sentry/astro/integration'
 import sitemap from '@astrojs/sitemap'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 
@@ -70,7 +70,7 @@ const sentryOrg = process.env.SENTRY_ORG
 const sentryProject = process.env.SENTRY_PROJECT
 const sentryIntegration =
   sentryAuthToken && sentryOrg && sentryProject
-    ? sentry({
+    ? sentryAstro({
         org: sentryOrg,
         project: sentryProject,
         authToken: sentryAuthToken,

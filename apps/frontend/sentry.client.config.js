@@ -11,8 +11,10 @@ function scrubUrl(url) {
 }
 
 function scrubSpan(span) {
-  span.data = {}
-  span.description = scrubUrl(span.description)
+  if (span.data) span.data = {}
+  if (span.description) span.description = scrubUrl(span.description)
+  if (span.attributes) span.attributes = {}
+  if (span.name) span.name = scrubUrl(span.name)
   return span
 }
 
@@ -36,8 +38,18 @@ function scrubEvent(event) {
 Sentry.init({
   dsn: import.meta.env.PUBLIC_SENTRY_DSN,
   environment: import.meta.env.APP_ENV ?? import.meta.env.MODE,
-  enableLogs: true,
-  sendDefaultPii: false,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: false, response: false },
+    httpBodies: [],
+    urlQueryParams: false,
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+  },
   tracesSampleRate: 0.15,
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 0,
@@ -46,5 +58,4 @@ Sentry.init({
   integrations: [Sentry.browserTracingIntegration()],
   beforeSend: scrubEvent,
   beforeSendSpan: scrubSpan,
-  beforeSendTransaction: scrubEvent,
 })

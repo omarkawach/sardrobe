@@ -50,6 +50,18 @@ export function createBetterAuth(
         clientSecret: config.googleClientSecret,
       },
     },
+    // The existing account schema scopes Google identities by issuer. Declare
+    // this field so Better Auth validates it and supplies it on new accounts.
+    account: {
+      additionalFields: {
+        issuer: {
+          type: 'string',
+          required: true,
+          input: false,
+          defaultValue: 'https://accounts.google.com',
+        },
+      },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,

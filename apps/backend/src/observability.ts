@@ -18,8 +18,10 @@ function scrubUrl(url: string | undefined) {
 }
 
 type ScrubbableSpan = {
-  data: Record<string, unknown>
+  data?: Record<string, unknown>
   description?: string
+  attributes?: Record<string, unknown>
+  name?: string
 }
 
 type ScrubbableEvent = {
@@ -35,8 +37,10 @@ type ScrubbableEvent = {
 }
 
 function scrubSpan<T extends ScrubbableSpan>(span: T): T {
-  span.data = {}
-  span.description = scrubUrl(span.description)
+  if (span.data) span.data = {}
+  if (span.description) span.description = scrubUrl(span.description)
+  if (span.attributes) span.attributes = {}
+  if (span.name) span.name = scrubUrl(span.name)
   return span
 }
 
@@ -64,12 +68,21 @@ export function sentryOptions(env: SentryEnv) {
   return {
     dsn: env.SENTRY_DSN,
     environment: env.APP_ENV ?? 'unknown',
-    enableLogs: true,
     tracesSampleRate: 0.15,
-    sendDefaultPii: false,
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: { request: false, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      graphQL: { document: false, variables: false },
+    },
     beforeSend: scrubEvent,
     beforeSendSpan: scrubSpan,
-    beforeSendTransaction: scrubEvent,
   }
 }
 
