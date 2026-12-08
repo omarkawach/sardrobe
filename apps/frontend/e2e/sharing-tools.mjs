@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { chromium, expect } from '@playwright/test'
+import { startApplication } from './application.mjs'
+
+const app = await startApplication({ frontendWorker: true, port: 4347 })
+const browser = await chromium.launch({ headless: true, args: ['--disable-features=WebMCP'] })
+const errors = []
+try {
+  const owner = await browser.newContext(), guest = await browser.newContext()
+  await owner.addCookies([app.cookie])
+  const page = await owner.newPage(), stylist = await guest.newPage()
+  for (const tab of [page, stylist]) {
+    tab.on('pageerror', error => errors.push(error.message))
+    tab.on('console', message => { if (/Could not register/.test(message.text())) errors.push(message.text()) })
+  }
+  async function call(tab, name, input) {
+    await expect.poll(() => tab.evaluate(async name => (await document.modelContext?.getTools() ?? []).some(tool => tool.name === name), name)).toBe(true)
+    const result = await tab.evaluate(async ({ name, input }) => {
+      const context = document.modelContext
+      const tool = (await context.getTools()).find(tool => tool.name === name)
+      try { return { value: JSON.parse(await context.executeTool(tool, input)) } }
+      catch (error) { return { error: { name: error.name, message: error.message } } }
+    }, { name, input })
+    if (result.error) throw Object.assign(new Error(result.error.message), { name: result.error.name })
+    return result.value
+  }
+  const names = tab => tab.evaluate(async () => (await document.modelContext.getTools()).map(tool => tool.name).sort())
+  await page.goto(app.origin + '/app/#comments')
+  const pixels = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 100
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#d02020'; ctx.fillRect(10, 10, 60, 80)
+    return canvas.toDataURL('image/webp').split(',')[1]
+  })
+  const pieces = []
+  for (const name of ['Cotton top', 'Wide trousers', 'Unshared coat']) {
+    const response = await owner.request.post(app.origin + '/api/wardrobe/items', { multipart: {
+      name, category: name === 'Wide trousers' ? 'Bottoms' : 'Tops', color: 'Red', description: 'Saved description', notes: 'PRIVATE ITEM NOTES', status: 'owned',
+      cutout: { name: 'fixture.webp', mimeType: 'image/webp', buffer: Buffer.from(pixels, 'base64') },
+    } })
+    assert.equal(response.status(), 201, await response.text()); pieces.push((await response.json()).item)
+  }
+  const outfitResponse = await owner.request.post(app.origin + '/api/outfits', { data: {
+    name: 'Everyday outfit', description: 'Saved outfit description', notes: 'PRIVATE OUTFIT NOTES', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }],
+  } })
+  const look = (await outfitResponse.json()).outfit
+  await assert.rejects(call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id }), { name: 'OperationError' })
+  assert.equal((await call(page, 'sharing', { action: 'read' })).links.length, 0)
+  const { link } = await call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id, anonymous: true, confirm: true })
+  assert.ok(link.url); assert.equal(link.anonymous, true)
+  assert.equal((await call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id, anonymous: true, confirm: true })).link.id, link.id)
+  await stylist.goto(link.url)
+  await call(stylist, 'wardrobe_items', { action: 'list' })
+  assert.deepEqual(await names(stylist), ['outfit_image', 'outfits', 'sharing_feedback', 'wardrobe_item_image', 'wardrobe_items'])
+  const visible = await call(stylist, 'wardrobe_items', { action: 'list' })
+  assert.deepEqual(visible.items.map(item => item.id).sort(), pieces.slice(0, 2).map(item => item.id).sort())
+  assert.doesNotMatch(JSON.stringify(visible), /PRIVATE|email|userId|notes|webmcp-e2e@example/)
+  await assert.rejects(call(stylist, 'wardrobe_items', { action: 'get', itemId: pieces[2].id }), { name: 'OperationError' })
+  await assert.rejects(call(stylist, 'wardrobe_item_image', { itemId: pieces[2].id }), { name: 'OperationError' })
+  assert.equal((await call(stylist, 'outfits', { action: 'get', outfitId: look.id })).outfit.name, 'Everyday outfit')
+  for (const [name, input] of [['wardrobe_item_image', { itemId: pieces[0].id }], ['outfit_image', { outfitId: look.id }]]) {
+    const result = await call(stylist, name, { ...input, maxWidth: 256 })
+    const image = result.content.find(block => block.type === 'image'); assert.ok(image)
+    const nonempty = await stylist.evaluate(async image => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(image.data), c => c.charCodeAt(0))], { type: image.mimeType }))
+      const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height
+      const ctx = canvas.getContext('2d'); ctx.drawImage(bitmap, 0, 0); bitmap.close()
+      return ctx.getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 3 && value > 100)
+    }, image)
+    assert.equal(nonempty, true)
+  }
+  const critique = { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'Try tucking this top into the trousers.', targetType: 'item', targetId: pieces[0].id }
+  const comment = await call(stylist, 'sharing_feedback', critique)
+  assert.equal((await call(stylist, 'sharing_feedback', critique)).feedbackId, comment.feedbackId)
+  await assert.rejects(call(stylist, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, decision: 'resolve' }), { name: 'OperationError' })
+  await assert.rejects(call(stylist, 'sharing_feedback', { ...critique, requestId: crypto.randomUUID(), targetId: pieces[2].id }), { name: 'OperationError' })
+  const suggestion = await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'A simple combination for work.', suggestion: { name: 'Stylist work outfit', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }] } })
+  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.length, 2)
+  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback.length, 1)
+  await page.reload()
+  assert.ok((await call(page, 'sharing_feedback', { action: 'read' })).feedback.some(entry => entry.id === comment.feedbackId))
+  const thread = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
+  assert.equal(thread.feedback.context.id, pieces[0].id)
+  const resolved = await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, reply: 'Thanks, I will try that.', decision: 'resolve' })
+  assert.equal(resolved.feedback.ownerReply, 'Thanks, I will try that.'); assert.equal(resolved.feedback.reviewStatus, 'resolved')
+  await expect(page.getByText(critique.body, { exact: true })).toHaveCount(0)
+  const approved = await call(page, 'sharing_feedback', { action: 'review', feedbackId: suggestion.feedbackId, decision: 'approve', reply: 'Saved it.' })
+  assert.equal(approved.feedback.approvedOutfitId, suggestion.feedbackId)
+  assert.equal((await call(page, 'sharing_feedback', { action: 'review', feedbackId: suggestion.feedbackId, decision: 'approve' })).feedback.approvedOutfitId, suggestion.feedbackId)
+  const saved = await call(page, 'outfits', { action: 'get', outfitId: suggestion.feedbackId })
+  assert.equal(saved.outfit.items.length, 2)
+  await expect(page.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
+  assert.equal((await call(page, 'sharing_feedback', { action: 'read', status: 'completed' })).feedback.length, 2)
+  await page.getByRole('button', { name: 'Resolved', exact: true }).click()
+  await expect(page.getByText('Thanks, I will try that.', { exact: true })).toBeVisible()
+  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.find(entry => entry.id === comment.feedbackId).ownerReply, 'Thanks, I will try that.')
+  await assert.rejects(call(page, 'sharing_feedback', { action: 'remove', feedbackId: comment.feedbackId }), { name: 'OperationError' })
+  await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, decision: 'reopen' })
+  assert.equal((await call(page, 'sharing_feedback', { action: 'read' })).feedback.length, 1)
+  await call(page, 'sharing_feedback', { action: 'remove', feedbackId: comment.feedbackId, confirm: true })
+  await call(page, 'sharing', { action: 'save', linkId: link.id, feedbackEnabled: false, confirm: true })
+  await assert.rejects(call(stylist, 'sharing_feedback', { ...critique, requestId: crypto.randomUUID() }), { name: 'OperationError' })
+  const replaced = (await call(page, 'sharing', { action: 'replace', linkId: link.id, confirm: true })).link
+  await assert.rejects(call(stylist, 'wardrobe_items', { action: 'list' }), { name: 'OperationError' })
+  await stylist.goto(replaced.url)
+  await call(stylist, 'wardrobe_items', { action: 'list' })
+  await call(page, 'sharing', { action: 'revoke', linkId: link.id, confirm: true })
+  await assert.rejects(call(stylist, 'outfit_image', { outfitId: look.id }), { name: 'OperationError' })
+  // Same signed-in tab changing to a visitor page must lose every owner mutation tool.
+  const gallery = (await call(page, 'sharing', { action: 'save', scope: 'closet', confirm: true })).link
+  await page.goto(gallery.url)
+  await call(page, 'wardrobe_items', { action: 'list' })
+  assert.deepEqual(await names(page), await names(stylist))
+  assert.deepEqual(errors, [])
+  console.log('Sharing WebMCP: scoped reads/images, stylist submissions, retries, owner combined reviews, approval persistence, UI refresh, confirmations, disabled/revoked links and registration cleanup verified')
+} finally { await browser.close(); await app.close() }

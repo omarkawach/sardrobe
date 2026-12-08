@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOwnerSharingTools } from '../sharing/webmcp'
 import { ShareDialog } from '../sharing/ShareButton'
 import { OwnerCommentsView, usePendingCommentCount } from '../sharing/OwnerComments'
 import { OutfitsView, type OutfitsAgentEvent } from '../outfits/OutfitsView'
@@ -119,6 +120,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     setPackingAgentEvent((current) => (current?.sequence === sequence ? null : current))
   }
 
+  useOwnerSharingTools()
   useSardrobeWebMcpTools({
     applyItemUpdate: revealAgentItemUpdate,
     drafts: imports.drafts,

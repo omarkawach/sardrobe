@@ -112,6 +112,7 @@ function feedbackView(row: Feedback, content: Collection, owner = false) {
     reviewStatus: row.reviewStatus, ownerReply: row.ownerReply, repliedAt: row.repliedAt, reviewedAt: row.reviewedAt,
     ...(owner ? { approvedOutfitId: row.approvedOutfitId } : {}),
     targetType: row.targetType, targetId: row.targetId, targetName: row.targetType === 'gallery' ? null : target?.name ?? 'Removed ' + (row.targetType === 'item' ? 'item' : 'outfit'),
+    context: target ?? null,
     suggestion: row.suggestionItems ? {
       name: row.suggestionName!, unavailableItems: row.suggestionItems.filter((item) => !pieces.has(item.itemId)).length,
       items: row.suggestionItems.flatMap((placement) => {
@@ -133,7 +134,7 @@ async function feedbackPage(db: Database, ownerId: string, linkId: string | null
 }
 
 // One transaction and a stable outfit ID make approval safe to retry, including concurrent requests.
-async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback) {
+async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, reply?: string) {
   const now = Date.now()
   await binding.batch([
     binding.prepare(`INSERT INTO outfits (id,user_id,name,description,status,created_at,updated_at)
@@ -150,14 +151,15 @@ async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback) 
       JOIN outfits outfit ON outfit.id=feedback.id AND outfit.user_id=feedback.user_id
       WHERE feedback.id=? AND feedback.user_id=? AND feedback.review_status='pending'
       ON CONFLICT(outfit_id,item_id) DO NOTHING`).bind(now, row.id, row.userId),
-    binding.prepare(`UPDATE share_feedback SET review_status='approved',approved_outfit_id=id,reviewed_at=?
+    binding.prepare(`UPDATE share_feedback SET review_status='approved',approved_outfit_id=id,reviewed_at=?,
+      owner_reply=CASE WHEN ? THEN ? ELSE owner_reply END,replied_at=CASE WHEN ? THEN ? ELSE replied_at END
       WHERE id=? AND user_id=? AND review_status='pending'
-      AND EXISTS (SELECT 1 FROM outfits WHERE outfits.id=share_feedback.id AND outfits.user_id=share_feedback.user_id)`).bind(now, row.id, row.userId),
+      AND EXISTS (SELECT 1 FROM outfits WHERE outfits.id=share_feedback.id AND outfits.user_id=share_feedback.user_id)`).bind(now, Number(reply !== undefined), reply || null, Number(reply !== undefined), reply ? now : null, row.id, row.userId),
   ])
 }
 
 const reviewSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['approve', 'decline', 'resolve', 'reopen']) }).strict(),
+  z.object({ action: z.enum(['approve', 'decline', 'resolve', 'reopen']), reply: z.string().trim().max(2000).optional() }).strict(),
   z.object({ action: z.literal('reply'), reply: z.string().trim().max(2000) }).strict(),
 ])
 
@@ -192,6 +194,15 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
       .where(and(eq(shareFeedback.userId, user.id), eq(shareFeedback.reviewStatus, 'pending'))).get()
     return c.json({ pending: row?.pending ?? 0 })
   })
+  router.get('/share-feedback/:id', async (c) => {
+    const user = await resolveUser(c)
+    if (!user) return c.json({ error: 'Authentication required' }, 401)
+    const db = drizzle(c.env.DB)
+    const row = await db.select().from(shareFeedback).where(and(eq(shareFeedback.id, c.req.param('id')), eq(shareFeedback.userId, user.id))).get()
+    if (!row) return c.json({ error: 'Comment not found' }, 404)
+    const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
+    return c.json({ feedback: feedbackView(row, content, true) })
+  })
   router.patch('/share-feedback/:id', bodyLimit({ maxSize: 8192 }), async (c) => {
     const user = await resolveUser(c)
     if (!user) return c.json({ error: 'Authentication required' }, 401)
@@ -202,6 +213,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const row = await db.select().from(shareFeedback).where(condition).get()
     if (!row) return c.json({ error: 'Comment not found' }, 404)
     const action = parsed.data.action
+    const replyFields = parsed.data.reply !== undefined ? { ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null } : {}
     if (action === 'reply') {
       await db.update(shareFeedback).set({ ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null }).where(condition)
     } else {
@@ -212,11 +224,13 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
         if (action === 'approve') {
           const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
           if (feedbackView(row, content).suggestion?.unavailableItems) return c.json({ error: 'Some suggested pieces have been removed. This outfit cannot be approved.' }, 409)
-          await approveSuggestion(c.env.DB, row)
+          await approveSuggestion(c.env.DB, row, parsed.data.reply)
         } else {
-          await db.update(shareFeedback).set({ reviewStatus: desired, reviewedAt: action === 'reopen' ? null : new Date() })
+          await db.update(shareFeedback).set({ reviewStatus: desired, reviewedAt: action === 'reopen' ? null : new Date(), ...replyFields })
             .where(and(condition, eq(shareFeedback.reviewStatus, row.reviewStatus)))
         }
+      } else if (parsed.data.reply !== undefined) {
+        await db.update(shareFeedback).set(replyFields).where(and(condition, eq(shareFeedback.reviewStatus, desired)))
       }
       const current = await db.select().from(shareFeedback).where(condition).get()
       if (!current || current.reviewStatus !== desired) return c.json({ error: 'The comment or its pieces changed. Refresh and try again.' }, 409)
@@ -238,10 +252,10 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     if (!link) return c.json({ error: 'This link is no longer available.' }, 404)
     const content = await publicCollection(db, link)
     const pieces = collectionPieces(content)
-    const targetType = z.enum(['gallery', 'item', 'outfit']).safeParse(c.req.query('targetType') ?? 'gallery')
+    const targetType = z.enum(['gallery', 'item', 'outfit']).optional().safeParse(c.req.query('targetType'))
     const targetId = c.req.query('targetId')
-    if (!targetType.success || (targetType.data !== 'gallery' && !targetId)) return c.json({ error: 'Choose a shared item or outfit.' }, 400)
-    const page = await feedbackPage(db, link.userId, link.id, c.req.query('before'), { type: targetType.data, ...(targetType.data !== 'gallery' ? { id: targetId } : {}) })
+    if (!targetType.success || (targetType.data && targetType.data !== 'gallery' && !targetId) || targetId && !targetType.data) return c.json({ error: 'Choose a shared item or outfit.' }, 400)
+    const page = await feedbackPage(db, link.userId, link.id, c.req.query('before'), targetType.data ? { type: targetType.data, ...(targetType.data !== 'gallery' ? { id: targetId } : {}) } : undefined)
     const visible = page.rows.filter((row) => (row.targetType === 'gallery' || (row.targetType === 'item' ? pieces.has(row.targetId!) : content.outfits.some((look) => look.id === row.targetId)))
       && (!row.suggestionItems || row.suggestionItems.every((item) => pieces.has(item.itemId))))
     return c.json({ feedback: visible.map((row) => feedbackView(row, content)), nextCursor: page.nextCursor, feedbackEnabled: link.feedbackEnabled })
@@ -273,7 +287,8 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
       authorName: data.authorName, body: data.body, targetType: data.targetType, targetId: data.targetId ?? null,
       suggestionName: data.suggestion?.name ?? null, suggestionItems: data.suggestion?.items ?? null,
     }).onConflictDoNothing({ target: [shareFeedback.shareLinkId, shareFeedback.requestId] }).run()
-    return c.json({ submitted: true }, 201)
+    const submitted = await db.select({ id: shareFeedback.id }).from(shareFeedback).where(and(eq(shareFeedback.shareLinkId, link.id), eq(shareFeedback.requestId, data.requestId))).get()
+    return c.json({ submitted: true, feedbackId: submitted!.id }, 201)
   })
 
   router.get('/share-links', async (c) => {

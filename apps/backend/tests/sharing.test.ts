@@ -238,8 +238,9 @@ describe('visitor feedback', () => {
     expect((await request(path, 'POST', comment({ targetType: 'outfit', targetId: 'look' }))).status).toBe(201)
     expect((await request(path, 'POST', comment({ suggestion: suggestion() }))).status).toBe(201)
     const publicPage = await (await request(path)).json() as { feedback: Array<{ authorName: string; suggestion: { items: Array<{ id: string }> } | null }> }
-    expect(publicPage.feedback).toHaveLength(2)
+    expect(publicPage.feedback).toHaveLength(4)
     expect(publicPage.feedback.every((entry) => entry.authorName === 'Sam')).toBe(true)
+    expect((await (await request(path + '?targetType=gallery')).json() as { feedback: unknown[] }).feedback).toHaveLength(2)
     expect(publicPage.feedback.find((entry) => entry.suggestion)?.suggestion?.items[0].id).toBe('top')
     expect(JSON.stringify(publicPage)).not.toMatch(/private|email|userId|objectKey|notes|requestId|shareLinkId/)
     expect((await (await request(path + '?targetType=item&targetId=top')).json() as { feedback: unknown[] }).feedback).toHaveLength(1)
@@ -384,6 +385,23 @@ describe('owner comment review', () => {
     expect(ownerPage.feedback[0].reviewStatus).toBe('pending')
   })
 
+  it('returns safe thread context and atomically saves replies with decisions', async () => {
+    const entry = await submitForReview({ targetType: 'item', targetId: 'top' })
+    const thread = await (await request('/api/share-feedback/' + entry.id)).json()
+    expect(thread).toMatchObject({ feedback: { context: { id: 'top', name: 'top', description: 'Saved item description' } } })
+    expect(JSON.stringify(thread)).not.toMatch(/private|email|userId|notes|objectKey/)
+    currentUser = other
+    expect((await request('/api/share-feedback/' + entry.id)).status).toBe(404)
+    currentUser = owner
+    const resolved = await review(entry.id, 'resolve', { reply: 'Thanks, I will try that.' })
+    expect(resolved.status).toBe(200)
+    expect(await resolved.json()).toMatchObject({ feedback: { reviewStatus: 'resolved', ownerReply: 'Thanks, I will try that.' } })
+    expect((await review(entry.id, 'decline', { reply: 'Should not be saved.' })).status).toBe(400)
+    expect(await (await request('/api/share-feedback/' + entry.id)).json()).toMatchObject({ feedback: { ownerReply: 'Thanks, I will try that.' } })
+    const suggested = await submitForReview({ suggestion: suggestion() })
+    expect(await (await review(suggested.id, 'approve', { reply: 'Saved this outfit.' })).json()).toMatchObject({ feedback: { reviewStatus: 'approved', ownerReply: 'Saved this outfit.', approvedOutfitId: suggested.id } })
+  })
+
   it('atomically approves a suggestion once even when approval requests race or are retried', async () => {
     const entry = await submitForReview({ suggestion: suggestion() })
     const responses = await Promise.all([review(entry.id, 'approve'), review(entry.id, 'approve')])
@@ -425,9 +443,9 @@ describe('owner comment review', () => {
     const entry = await submitForReview({ suggestion: suggestion() })
     await bindings.DB.exec("CREATE TRIGGER reject_suggested_piece BEFORE INSERT ON outfit_items BEGIN SELECT RAISE(ABORT, 'test failure'); END")
     try {
-      expect((await review(entry.id, 'approve')).status).toBe(500)
+      expect((await review(entry.id, 'approve', { reply: 'Do not save on failure.' })).status).toBe(500)
       expect((await request('/api/outfits/' + entry.id)).status).toBe(404)
-      expect(await bindings.DB.prepare('SELECT review_status FROM share_feedback WHERE id=?').bind(entry.id).first()).toEqual({ review_status: 'pending' })
+      expect(await bindings.DB.prepare('SELECT review_status,owner_reply FROM share_feedback WHERE id=?').bind(entry.id).first()).toEqual({ review_status: 'pending', owner_reply: null })
     } finally { await bindings.DB.exec('DROP TRIGGER reject_suggested_piece') }
     expect((await review(entry.id, 'approve')).status).toBe(200)
     await request('/api/share-feedback/' + entry.id, 'DELETE')

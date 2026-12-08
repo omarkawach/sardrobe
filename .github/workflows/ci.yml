@@ -51,6 +51,10 @@ jobs:
         timeout-minutes: 5
         run: pnpm --filter @sardrobe/frontend exec node e2e/sharing.mjs
 
+      - name: Sharing WebMCP integration
+        timeout-minutes: 5
+        run: pnpm --filter @sardrobe/frontend exec node e2e/sharing-tools.mjs
+
       - name: Build Storybook
         run: pnpm build-storybook
 

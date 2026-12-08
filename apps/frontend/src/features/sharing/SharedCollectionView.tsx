@@ -3,11 +3,13 @@ import { ArrowLeft, ArrowRight, Check, Copy, Grid2X2, MessageSquare, Search, X }
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { FeedbackTarget, SharedCollection, SharedLook, SharedPiece } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
+import { useVisitorSharingTools } from './webmcp'
 import { VisitorFeedbackDialog } from './FeedbackPanel'
 
 const emptyPieces: SharedPiece[] = []
 const emptyLooks: SharedLook[] = []
 export function SharedCollectionView() {
+  useVisitorSharingTools()
   const [collection, setCollection] = useState<SharedCollection | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [reload, setReload] = useState(0)

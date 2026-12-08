@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { FeedbackEntries } from './FeedbackPanel'
 import { sharingRequest, type FeedbackPage, type ReviewAction, type VisitorFeedback } from './domain'
 
-export const COMMENTS_CHANGED_EVENT = 'sardrobe:comments-changed'
+import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 
 export function usePendingCommentCount() {
   const [pending, setPending] = useState(0)
@@ -36,6 +36,7 @@ export function OwnerCommentsView() {
   const [busyId, setBusyId] = useState('')
   const [confirming, setConfirming] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  useSharingRefresh(COMMENTS_CHANGED_EVENT, () => setReload(value => value + 1))
   const path = '/api/share-feedback?status=' + filter
   useEffect(() => {
     const refresh = () => setReload((value) => value + 1)

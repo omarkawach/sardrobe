@@ -1,6 +1,7 @@
 import { Button, Checkbox, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Menu, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue } from '@sardrobe/react-components'
 import { ArrowUpRight, Check, ChevronDown, Copy, Ellipsis, Link2, MessageSquare, Share2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { SHARING_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 import { sharingRequest, type ShareLink, type ShareScope } from './domain'
 
 type ShareDetails = { scope: ShareScope; outfitId?: string; collectionName?: string }
@@ -29,6 +30,7 @@ export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetail
   const [copied, setCopied] = useState(false)
   const [confirmation, setConfirmation] = useState<'stop' | 'replace' | null>(null)
   const [reload, setReload] = useState(0)
+  useSharingRefresh(SHARING_CHANGED_EVENT, () => { if (open) setReload(value => value + 1) })
 
   useEffect(() => {
     if (!open) return

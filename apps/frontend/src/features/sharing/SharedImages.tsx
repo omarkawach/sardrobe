@@ -13,7 +13,7 @@ export function PieceImage({ item, eager = false, decorative = false }: { item: 
 }
 
 // Fit the saved composition to the photo frame without changing piece positions.
-export function SharedLookImage({ look, eager = false, decorative = false }: { look: SharedLook; eager?: boolean; decorative?: boolean }) {
+export function sharedLookLayout(look: SharedLook) {
   const pieces = [...look.items].sort((a, b) => a.zIndex - b.zIndex).map((item) => {
     const fallback = legacyPositionFor(item.role, 0)
     const h = roleHeight[item.role] * 500
@@ -32,6 +32,11 @@ export function SharedLookImage({ look, eager = false, decorative = false }: { l
   const zoom = pieces.length ? Math.min(344 / Math.max(1, right - left), 444 / Math.max(1, bottom - top), 2.8) : 1
   const dx = 200 - (left + right) / 2 * zoom
   const dy = 250 - (top + bottom) / 2 * zoom
+  return { pieces, zoom, dx, dy }
+}
+
+export function SharedLookImage({ look, eager = false, decorative = false }: { look: SharedLook; eager?: boolean; decorative?: boolean }) {
+  const { pieces, zoom, dx, dy } = sharedLookLayout(look)
   return <div className="shared-outfit-image" role={decorative ? undefined : "img"} aria-label={decorative ? undefined : look.name} aria-hidden={decorative || undefined}>
     <div className="shared-outfit-layout" style={{ transform: 'translate(' + dx / 4 + '%, ' + dy / 5 + '%) scale(' + zoom + ')' }}>
       {pieces.map(({ item, x, y, w, h }, index) => {

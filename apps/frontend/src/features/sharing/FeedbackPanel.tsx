@@ -2,6 +2,7 @@ import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogP
 import { Check, Ellipsis, MessageSquare, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
+import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 import { sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
 
@@ -66,6 +67,7 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
+  useSharingRefresh(COMMENTS_CHANGED_EVENT, () => setReload(value => value + 1))
   const requestId = useRef<string | null>(null)
   const pieces = useMemo(() => [...new Map([...collection.items, ...collection.outfits.flatMap((look) => look.items)].map((item) => [item.id, item])).values()], [collection])
   const candidates = pieces.filter((piece) => [piece.name, piece.category, piece.color].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
