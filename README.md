@@ -191,18 +191,6 @@ pnpm test
 pnpm build
 ```
 
-Run the complete WebMCP workflow with your own demo images:
-
-```sh
-pnpm --filter @sardrobe/frontend test:e2e:webmcp /path/to/demo-images
-```
-
-This uses the production frontend build, the real backend Worker, fresh local D1/R2 storage, and a seeded local session. Chromium runs without native WebMCP to exercise the W3C polyfill. The test processes every supplied image, saves cutouts, and exercises all 12 tools, validation, confirmation, registration cleanup, image decoding, outfits, and packing plans. Only public model assets are downloaded; original images stay unchanged. Google OAuth is outside this local test. Reports and screenshots are written to `apps/frontend/test-results/webmcp`.
-
-After that build, `pnpm --filter @sardrobe/frontend exec node e2e/browser.mjs` starts the same isolated app and prints a temporary local session URL for in-app browser verification. Stop it with Ctrl+C to dispose of the test storage. The test session route is only in the local harness.
-
-TypeScript stays on 6.0.3 because Astro's checker does not yet support 7. Transformers.js stays pinned to 4.2.0 and ONNX Runtime Web to 1.29.0 because the newer WASM files exceed Cloudflare's 25 MiB asset limit. Run `pnpm check:cloudflare` when changing either runtime.
-
 Run all checks:
 
 ```sh
