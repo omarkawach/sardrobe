@@ -13,11 +13,13 @@ const createSchema = z.object({
   scope: z.enum(['closet', 'wardrobe', 'outfits', 'outfit']),
   outfitId: z.string().trim().min(1).max(128).optional(),
   feedbackEnabled: z.boolean().optional(),
+  anonymous: z.boolean().optional(),
 }).strict().refine((value) => (value.scope === 'outfit') === Boolean(value.outfitId))
 const updateSchema = z.object({
   rotate: z.boolean().optional(),
   scope: z.enum(['closet', 'wardrobe', 'outfits']).optional(),
   feedbackEnabled: z.boolean().optional(),
+  anonymous: z.boolean().optional(),
 }).strict().refine((value) => Object.keys(value).length > 0)
 
 function newToken() {
@@ -26,7 +28,7 @@ function newToken() {
 function managementLink(link: ShareLink) {
   return {
     id: link.id, scope: link.scope, outfitId: link.outfitId,
-    feedbackEnabled: link.feedbackEnabled,
+    feedbackEnabled: link.feedbackEnabled, anonymous: link.anonymous,
     path: '/s/' + link.token, createdAt: link.createdAt, updatedAt: link.updatedAt,
   }
 }
@@ -294,7 +296,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const target = data.scope === 'outfit' ? 'outfit:' + data.outfitId : 'gallery'
     await db.insert(shareLinks).values({
       id: crypto.randomUUID(), userId: user.id, token: newToken(), target, scope: data.scope, outfitId: data.outfitId ?? null,
-      ...sharingIdentity(user.name), caption: '', feedbackEnabled: data.feedbackEnabled ?? true,
+      ...sharingIdentity(user.name), caption: '', feedbackEnabled: data.feedbackEnabled ?? true, anonymous: data.anonymous ?? false,
     }).onConflictDoNothing({ target: [shareLinks.userId, shareLinks.target] }).run()
     const link = await db.select().from(shareLinks).where(and(eq(shareLinks.userId, user.id), eq(shareLinks.target, target))).get()
     return c.json({ link: managementLink(link!) }, 201)
@@ -329,8 +331,8 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     if (!link) return c.json({ error: 'This collection is unavailable.' }, 404)
     const content = await publicCollection(db, link)
     const outfit = link.scope === 'outfit' ? content.outfits[0] : null
-    const owner = await db.select({ name: users.name }).from(users).where(eq(users.id, link.userId)).get()
-    const identity = sharingIdentity(owner?.name)
+    const owner = link.anonymous ? null : await db.select({ name: users.name }).from(users).where(eq(users.id, link.userId)).get()
+    const identity = link.anonymous ? { title: 'Shared Sardrobe', displayName: '' } : sharingIdentity(owner?.name)
     return c.json({ feedbackEnabled: link.feedbackEnabled, scope: link.scope, ...identity, title: outfit?.name ?? identity.title, caption: outfit?.description ?? '', ...content })
   })
   router.get('/shared/:token/media/:id', async (c) => {

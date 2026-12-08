@@ -1,8 +1,8 @@
 .shared-gallery { min-block-size: 100dvh; max-inline-size: 100rem; margin-inline: auto; padding: 0 clamp(1rem,3vw,3rem) 2rem; color: var(--landing-ink); background: var(--landing-background); }
 .shared-header { display: flex; align-items: center; justify-content: space-between; min-block-size: 4rem; gap: 1rem; border-block-end: 1px solid var(--landing-line); }
 .shared-header .site-logo { font-size: 1.8rem; }
-.shared-header .button { display: inline-flex; align-items: center; gap: .5rem; color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
-.shared-header .button:hover { background: var(--landing-surface-strong); }
+.shared-header .button, .shared-single__pieces > .button { display: inline-flex; align-items: center; gap: .5rem; color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
+.shared-header .button:hover, .shared-single__pieces > .button:hover { background: var(--landing-surface-strong); }
 .shared-album { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; }
 .shared-header__identity { min-inline-size: 0; padding-block: .75rem; }
 .shared-header__actions { flex-shrink: 0; }

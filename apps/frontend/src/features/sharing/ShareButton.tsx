@@ -20,6 +20,7 @@ export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetail
   const [selectedScope, setSelectedScope] = useState<ShareScope>(scope)
   const [link, setLink] = useState<ShareLink | null>(null)
   const [feedbackEnabled, setFeedbackEnabled] = useState(true)
+  const [anonymous, setAnonymous] = useState(false)
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,6 +39,7 @@ export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetail
         const existing = links.find((candidate) => scope === 'outfit' ? candidate.scope === 'outfit' && candidate.outfitId === outfitId : candidate.scope !== 'outfit') ?? null
         setLink(existing); setReady(true)
         setSelectedScope(existing?.scope ?? scope); setFeedbackEnabled(existing?.feedbackEnabled ?? true)
+        setAnonymous(existing?.anonymous ?? false)
       })
       .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : 'Could not load sharing.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
@@ -52,7 +54,7 @@ export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetail
   async function save() {
     setBusy(true); setError(''); setCopied(false)
     try {
-      const fields = { feedbackEnabled }
+      const fields = { feedbackEnabled, anonymous }
       const result = await sharingRequest<{ link: ShareLink }>(
         link ? '/api/share-links/' + link.id : '/api/share-links', link ? 'PATCH' : 'POST',
         link ? { ...fields, ...(selectedScope !== 'outfit' ? { scope: selectedScope } : {}) } : { ...fields, scope: selectedScope, ...(outfitId ? { outfitId } : {}) },
@@ -78,7 +80,7 @@ export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetail
     catch { setError('Select and copy the link below.') }
   }
   const url = link && typeof window !== 'undefined' ? new URL(link.path, window.location.origin).href : ''
-  const hasChanges = Boolean(link && (selectedScope !== link.scope || feedbackEnabled !== link.feedbackEnabled))
+  const hasChanges = Boolean(link && (selectedScope !== link.scope || feedbackEnabled !== link.feedbackEnabled || anonymous !== link.anonymous))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal><DialogBackdrop /><DialogPopup className="share-dialog">
@@ -107,6 +109,7 @@ export function ShareDialog({ scope, outfitId, open, onOpenChange }: ShareDetail
                   </Select>
                 </label></div>
               </> : null}
+              <label className="share-feedback-setting"><span>Share anonymously</span><Checkbox checked={anonymous} disabled={busy} onCheckedChange={(checked) => setAnonymous(checked === true)} /></label>
               <label className="share-feedback-setting"><span>Allow visitor comments and outfit suggestions</span><Checkbox checked={feedbackEnabled} disabled={busy} onCheckedChange={(checked) => setFeedbackEnabled(checked === true)} /></label>
               <p className="share-boundary">Your notes, packing lists and account details stay private.</p>
               {error ? <div className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></div> : null}

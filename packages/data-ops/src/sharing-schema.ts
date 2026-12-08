@@ -14,6 +14,7 @@ export const shareLinks = sqliteTable('share_links', {
   displayName: text('display_name').notNull(),
   caption: text('caption').notNull().default(''),
   feedbackEnabled: integer('feedback_enabled', { mode: 'boolean' }).notNull().default(true),
+  anonymous: integer('anonymous', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`),
 }, (table) => [

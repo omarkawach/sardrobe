@@ -3,6 +3,7 @@ import type { OutfitRole } from '../outfits/domain'
 export type ShareScope = 'closet' | 'wardrobe' | 'outfits' | 'outfit'
 export type ShareLink = {
   id: string
+  anonymous: boolean
   feedbackEnabled: boolean
   scope: ShareScope
   outfitId: string | null

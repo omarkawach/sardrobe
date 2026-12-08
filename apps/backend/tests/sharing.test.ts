@@ -100,6 +100,31 @@ describe('private share links', () => {
     expect((await request('/api/share-links/' + link.id, 'PATCH', { title: 'Custom gallery' })).status).toBe(400)
   })
 
+  it('persists anonymous sharing without exposing account identity for galleries or single outfits', async () => {
+    const link = await create()
+    expect((await (await request('/api/share-links')).json() as { links: Array<{ anonymous: boolean }> }).links[0].anonymous).toBe(false)
+    expect((await request('/api/share-links/' + link.id, 'PATCH', { anonymous: 'true' })).status).toBe(400)
+    expect((await request('/api/share-links/' + link.id, 'PATCH', { anonymous: true })).status).toBe(200)
+    currentUser = null
+    const anonymous = await (await request(publicPath(link.path))).json()
+    expect(anonymous).toMatchObject({ title: 'Shared Sardrobe', displayName: '' })
+    expect(JSON.stringify(anonymous)).not.toMatch(/Alex|private@example|share-owner/)
+    currentUser = owner
+    const rotated = await (await request('/api/share-links/' + link.id, 'PATCH', { rotate: true })).json() as { link: { path: string; anonymous: boolean } }
+    expect(rotated.link.anonymous).toBe(true)
+    expect(await (await request(publicPath(rotated.link.path))).json()).toMatchObject({ title: 'Shared Sardrobe', displayName: '' })
+    await request('/api/share-links/' + link.id, 'PATCH', { anonymous: false })
+    expect(await (await request(publicPath(rotated.link.path))).json()).toMatchObject({ title: "Alex's Sardrobe", displayName: 'Alex' })
+    const single = await request('/api/share-links', 'POST', { scope: 'outfit', outfitId: 'look', anonymous: true })
+    expect(single.status).toBe(201)
+    const body = await single.json() as { link: { path: string; anonymous: boolean } }
+    expect(body.link.anonymous).toBe(true)
+    currentUser = null
+    const outfit = await (await request(publicPath(body.link.path))).json()
+    expect(outfit).toMatchObject({ title: 'The first look', displayName: '' })
+    expect(JSON.stringify(outfit)).not.toMatch(/Alex|private@example|share-owner/)
+  })
+
   it('shares wardrobe and outfits together only when both were selected', async () => {
     const link = await create('closet')
     await bindings.DB.prepare('UPDATE outfits SET description = ? WHERE id = ?').bind('Saved outfit description', 'look').run()
