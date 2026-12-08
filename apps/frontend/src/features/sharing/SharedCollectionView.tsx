@@ -89,7 +89,7 @@ export function SharedCollectionView() {
 
   return <main className="shared-gallery" id="main-content">
     <header className="shared-header"><a className="site-logo" href="/" aria-label="Sardrobe home">Sardrobe</a>
-      {collection ? <div className="shared-header__actions"><Button type="button" variant="outline" color="neutral" onClick={() => setFeedbackTarget({ type: 'gallery' })}>Feedback</Button><Button type="button" variant="outline" color="neutral" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy link'}</Button></div> : null}
+      {collection ? <div className="shared-header__actions"><Button type="button" variant="outline" color="neutral" onClick={() => setFeedbackTarget({ type: 'gallery' })}>Leave a comment</Button><Button type="button" variant="outline" color="neutral" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy link'}</Button></div> : null}
     </header>
     {state === 'loading' ? <section className="shared-loading" role="status" aria-label="Loading gallery"><p>Loading…</p><div>{[0, 1, 2, 3].map((index) => <span key={index} />)}</div></section>
       : state !== 'ready' || !collection ? <section className="shared-unavailable">

@@ -108,7 +108,7 @@ try {
     const result = await (selector ? builder.include(selector) : builder).analyze()
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
   }
-  await guestPage.getByRole('button', { name: 'Feedback', exact: true }).click()
+  await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   const feedbackDialog = guestPage.getByRole('dialog', { name: 'Feedback', exact: true })
   await feedbackDialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Sam')
   const critique = 'The red and blue pieces work well together. <img src=x onerror=alert(1)>'
@@ -149,7 +149,7 @@ try {
   await sharing.getByRole('checkbox', { name: 'Allow visitor comments and outfit suggestions', exact: true }).uncheck()
   await sharing.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(sharing.getByRole('status')).toContainText('Changes saved.')
-  await guestPage.getByRole('button', { name: 'Feedback', exact: true }).click()
+  await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   await expect(feedbackDialog.getByText('The owner has closed visitor feedback.', { exact: true })).toBeVisible()
   await expect(feedbackDialog.getByRole('button', { name: 'Post comment', exact: true })).toHaveCount(0)
   await expect(feedbackDialog.getByText(critique, { exact: true })).toHaveCount(0)
@@ -168,7 +168,7 @@ try {
   await expect(darkPage.getByRole('heading', { name: "Alex's wardrobe", exact: true })).toBeVisible()
   await expect(darkPage.locator('html')).toHaveAttribute('data-theme', 'dark')
   await audit(darkPage)
-  await darkPage.getByRole('button', { name: 'Feedback', exact: true }).click()
+  await darkPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   await expect(darkPage.getByRole('textbox', { name: 'Your name', exact: true })).toBeVisible()
   await audit(darkPage, '.shared-feedback-dialog')
   await darkPage.close()

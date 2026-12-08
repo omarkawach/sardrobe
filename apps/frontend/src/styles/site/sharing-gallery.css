@@ -92,9 +92,9 @@
   .shared-lightbox__details { padding: 1rem; }
 }
 @media (max-width: 42rem) {
-  .shared-header { min-block-size: 3.6rem; }
+  .shared-header { min-block-size: 3.6rem; flex-wrap: wrap; gap: .5rem; padding-block: .5rem; }
   .shared-header .site-logo { font-size: 1.6rem; }
-  .shared-header .button { padding-inline: .65rem; min-inline-size: 0; }
+  .shared-header .button { padding-inline: .6rem; min-inline-size: 0; font-size: .8rem; gap: .35rem; }
   .shared-album { padding-block: 1rem .75rem; }
   .shared-album__heading { align-items: center; gap: .7rem; }
   .shared-album__actions { gap: .5rem; }
