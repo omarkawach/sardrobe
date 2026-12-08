@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 import { startApplication } from './application.mjs'
 
@@ -78,7 +79,7 @@ try {
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback.length, 1)
   await page.reload()
   assert.ok((await call(page, 'sharing_feedback', { action: 'read' })).feedback.some(entry => entry.id === comment.feedbackId))
-  const thumbnail = page.locator('.owner-comment-media').first()
+  const thumbnail = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Stylist work outfit', exact: true }) }).locator('.owner-comment-media')
   await expect(thumbnail.locator('img')).toHaveCount(3)
   await expect.poll(() => thumbnail.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true)
   async function checkThumbnailFits() {
@@ -98,6 +99,23 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 })
   const thread = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
   assert.equal(thread.feedback.context.id, pieces[0].id)
+  const referencedPiece = page.getByRole('button', { name: 'View Cotton top', exact: true })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await referencedPiece.click()
+    const preview = page.getByRole('dialog', { name: 'Cotton top', exact: true })
+    await expect(preview.getByRole('img', { name: 'Cotton top', exact: true })).toBeVisible()
+    await expect(preview.getByText(critique.body, { exact: true })).toBeVisible()
+    await expect(preview.getByText('Saved description', { exact: true })).toBeVisible()
+    const bounds = await preview.boundingBox()
+    assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= 844)
+    if (width === 390) assert.equal(Math.round(bounds.width), width, 'The mobile preview should use the full screen width')
+    assert.deepEqual((await new AxeBuilder({ page }).include('.owner-comment-preview').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, [])
+    await page.keyboard.press('Escape')
+    await expect(referencedPiece).toBeFocused()
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+
   const resolved = await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, reply: 'Thanks, I will try that.', decision: 'resolve' })
   assert.equal(resolved.feedback.ownerReply, 'Thanks, I will try that.'); assert.equal(resolved.feedback.reviewStatus, 'resolved')
   await expect(page.getByText(critique.body, { exact: true })).toHaveCount(0)
@@ -115,6 +133,16 @@ try {
   await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, decision: 'reopen' })
   assert.equal((await call(page, 'sharing_feedback', { action: 'read' })).feedback.length, 1)
   await call(page, 'sharing_feedback', { action: 'remove', feedbackId: comment.feedbackId, confirm: true })
+  await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'Compare this complete outfit with a lighter layer.', targetType: 'outfit', targetId: look.id })
+  await page.getByRole('button', { name: 'To review', exact: true }).click()
+  const referencedOutfit = page.getByRole('button', { name: 'View Everyday outfit', exact: true })
+  await expect(referencedOutfit.locator('img')).toHaveCount(3)
+  await referencedOutfit.click()
+  const outfitPreview = page.getByRole('dialog', { name: 'Everyday outfit', exact: true })
+  await expect(outfitPreview.getByRole('img', { name: 'Everyday outfit', exact: true })).toBeVisible()
+  await expect(outfitPreview.getByText('Compare this complete outfit with a lighter layer.', { exact: true })).toBeVisible()
+  await expect(outfitPreview.locator('.owner-comment-preview__image img')).toHaveCount(3)
+  await outfitPreview.getByRole('button', { name: 'Close preview', exact: true }).click()
   await call(page, 'sharing', { action: 'save', linkId: link.id, feedbackEnabled: false, confirm: true })
   await assert.rejects(call(stylist, 'sharing_feedback', { ...critique, requestId: crypto.randomUUID() }), { name: 'OperationError' })
   const replaced = (await call(page, 'sharing', { action: 'replace', linkId: link.id, confirm: true })).link

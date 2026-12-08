@@ -9,8 +9,14 @@
 .owner-comments__header .shared-tabs button { min-block-size: 2.25rem; padding: .4rem .65rem; font-size: .8rem; }
 .owner-comments__body { margin: -.35rem; padding: .35rem; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .owner-comments .shared-feedback-entry { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .85rem; padding-block: .85rem; }
-.owner-comments .shared-feedback-entry--suggestion { grid-template-columns: 4.75rem minmax(0, 1fr); }
-.owner-comment-media { inline-size: 100%; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 7px; overflow: hidden; background: var(--landing-background); }
+.owner-comments .shared-feedback-entry--with-media { grid-template-columns: 4.75rem minmax(0, 1fr); }
+.owner-comment-media { display: block; align-self: start; padding: 0; aspect-ratio: 4/5; cursor: pointer; color: inherit; inline-size: 100%; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 7px; overflow: hidden; background: var(--landing-background); }
+.owner-comment-media--item > img { display: block; inline-size: 100%; block-size: 100%; padding: .35rem; object-fit: contain; }
+.owner-comment-media:focus-visible { outline: max(2px, var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: var(--sardrobe-focus-offset); }
+.owner-comment-preview { inline-size: min(32rem, calc(100vw - 2rem)); }
+.owner-comment-preview__image { display: grid; place-items: center; margin-block-start: .75rem; }
+.owner-comment-preview__image > img { display: block; max-inline-size: 100%; max-block-size: 65dvh; object-fit: contain; }
+.owner-comment-preview__image > .shared-outfit-image { inline-size: min(100%, 52dvh); }
 .owner-comments .shared-feedback-content > header { align-items: baseline; gap: .75rem; font-size: .78rem; line-height: 1.4; }
 .owner-comments .shared-feedback-content time { flex-shrink: 0; white-space: nowrap; font-size: .72rem; }
 .owner-comments .shared-feedback-target { margin: 0; font-size: .72rem; }
@@ -26,7 +32,8 @@
 .owner-comments .share-message { margin: 0 0 .6rem; }
 .owner-comments .share-message:empty { display: none; }
 @media (max-width: 42rem) {
-  .owner-comments .shared-feedback-entry--suggestion { grid-template-columns: 4rem minmax(0, 1fr); gap: .65rem; }
+  .owner-comment-preview { inline-size: 100%; }
+  .owner-comments .shared-feedback-entry--with-media { grid-template-columns: 4rem minmax(0, 1fr); gap: .65rem; }
   .owner-comments .shared-feedback-author { gap: .2rem .4rem; }
 }
 

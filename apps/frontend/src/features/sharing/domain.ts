@@ -57,6 +57,7 @@ export type VisitorFeedback = {
   ownerReply: string | null; repliedAt: string | null; reviewedAt: string | null; approvedOutfitId?: string | null
   id: string; authorName: string; body: string; createdAt: string
   targetType: FeedbackTarget['type']; targetId: string | null; targetName: string | null
+  context: SharedPiece | SharedLook | null
   suggestion: { name: string; unavailableItems: number; items: SharedLook['items'] } | null
 }
 export type FeedbackPage = { feedback: VisitorFeedback[]; nextCursor: string | null; feedbackEnabled?: boolean }
