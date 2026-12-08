@@ -469,6 +469,8 @@ try {
   await expect(sharing.getByRole('status')).toContainText('Changes saved.')
   await sharing.getByRole('button', { name: 'Close sharing', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
+  await expect(ownerPage.locator('.closet-outfit-card .share-trigger')).toHaveCount(0)
+  await ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Share Red outfit', exact: true }).click()
   await sharing.getByRole('checkbox', { name: 'Share anonymously', exact: true }).check()
   await sharing.getByRole('button', { name: 'Create link', exact: true }).click()

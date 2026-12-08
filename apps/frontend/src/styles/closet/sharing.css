@@ -46,8 +46,6 @@
 .share-options-positioner { z-index: 90; }
 .share-options-menu { color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
 .share-options-menu .menu__item[data-highlighted] { color: var(--landing-ink); background: var(--landing-surface-strong); }
-.closet-outfit-card { position: relative; }
-.closet-outfit-card__share { position: absolute; inset-block-start: .6rem; inset-inline-end: .6rem; z-index: 2; }
 .closet-builder__topbar-actions { display: flex; align-items: center; gap: .5rem; }
 .closet-library__actions, .closet-outfits__actions { flex-wrap: wrap; align-items: center; }
 @media (max-width:36rem) { .share-dialog__header { padding-inline: 1rem; } .share-dialog__body { padding-inline: 1rem; } .share-dialog__footer { padding-inline: 1rem; } .share-fields { grid-template-columns: 1fr; } }

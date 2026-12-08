@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import type { WardrobeItem } from '../wardrobe/domain'
 import { outfitToPlacement, type Outfit } from './domain'
 import { Canvas } from './OutfitCanvas'
-import { ShareButton } from '../sharing/ShareButton'
 
 type OutfitCardProps = {
   outfit: Outfit
@@ -15,7 +14,6 @@ export function OutfitCard({ outfit, wardrobe, onOpen }: OutfitCardProps) {
 
   return (
     <article className="closet-outfit-card">
-      <div className="closet-outfit-card__share"><ShareButton scope="outfit" outfitId={outfit.id} collectionName={outfit.name} iconOnly /></div>
       <button
         className="closet-outfit-card__open"
         type="button"
