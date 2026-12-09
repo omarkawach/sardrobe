@@ -7,7 +7,7 @@
   border: none;
   cursor: pointer;
   font-family: var(--sardrobe-font-family);
-  font-weight: var(--sardrobe-font-weight-semibold);
+  font-weight: 400;
   line-height: 1.25;
   text-decoration: none;
   border-radius: var(--sardrobe-border-radius-md);

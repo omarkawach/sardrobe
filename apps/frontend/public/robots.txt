@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /s/
+Disallow: /shared/
+Disallow: /api/shared/
 
 Sitemap: https://sardrobe.com/sitemap-index.xml

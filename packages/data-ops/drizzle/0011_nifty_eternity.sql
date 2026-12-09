@@ -1,0 +1,1 @@
+ALTER TABLE `share_links` ADD `anonymous` integer DEFAULT false NOT NULL;

@@ -705,7 +705,7 @@
     color: var(--landing-muted);
     cursor: pointer;
     font: inherit;
-    font-weight: 700;
+    font-weight: 400;
   }
 
   .closet-packing-mobile-switch__button--active {

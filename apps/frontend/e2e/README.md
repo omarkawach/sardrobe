@@ -23,3 +23,11 @@ pnpm --filter @sardrobe/frontend test:e2e:webmcp "/absolute/path/to/demo-images"
 Supply at least two PNG, JPEG, or WebP images. Include an image with an opaque background to exercise model-backed background removal; already-transparent images can use the precut path. This optional diagnostic needs network access to download public model assets. Original files are unchanged.
 
 Both modes use the built frontend, the real backend Worker, fresh local D1/R2 storage, and a seeded test session. They do not test Google OAuth or the frontend Worker. Reports are written to `apps/frontend/test-results/webmcp/report.json`, with a screenshot on failure.
+
+## Sharing integration
+
+```sh
+pnpm --filter @sardrobe/frontend test:e2e:sharing
+```
+
+This builds the app and runs both Cloudflare Workers locally with generated image fixtures, isolated D1/R2 storage, and separate owner and signed-out recipient sessions. It verifies the sharing UI, saved descriptions, mobile browsing, keyboard and pointer navigation, accessibility in light and dark themes, content scopes, link replacement, and revocation. It also posts anonymous comments, builds outfit suggestions, reviews them through the main Comments section, checks replies and resolved/reopened comments, approves or declines suggestions, and verifies saved outfits, owner moderation, and closed submissions. No demo files or model downloads are required.

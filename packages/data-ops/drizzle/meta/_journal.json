@@ -57,6 +57,41 @@
       "when": 1788193938077,
       "tag": "0007_remove_empty_outfits",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796710812672,
+      "tag": "0008_right_korath",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796715506864,
+      "tag": "0009_acoustic_famine",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796747017988,
+      "tag": "0010_swift_random",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796754168047,
+      "tag": "0011_nifty_eternity",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796792995967,
+      "tag": "0012_acoustic_masked_marvel",
+      "breakpoints": true
     }
   ]
 }

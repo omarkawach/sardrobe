@@ -1,4 +1,4 @@
-export type ClosetSection = 'dashboard' | 'wardrobe' | 'import' | 'outfits' | 'packing'
+export type ClosetSection = 'dashboard' | 'wardrobe' | 'import' | 'outfits' | 'packing' | 'comments'
 
 export const sectionToHash: Record<ClosetSection, string> = {
   dashboard: 'dashboard',
@@ -6,6 +6,7 @@ export const sectionToHash: Record<ClosetSection, string> = {
   import: 'upload',
   outfits: 'outfits',
   packing: 'packing',
+  comments: 'comments',
 }
 
 const hashToSection: Record<string, ClosetSection> = Object.entries(sectionToHash).reduce(
@@ -27,6 +28,7 @@ export const primaryNavItems: { section: ClosetSection; label: string; disabled?
   { section: 'import', label: 'Upload clothes' },
   { section: 'outfits', label: 'Outfits' },
   { section: 'packing', label: 'Packing list' },
+  { section: 'comments', label: 'Comments' },
 ]
 
 export const mobileNavItems: { section: ClosetSection; label: string; disabled?: boolean }[] = [
@@ -34,4 +36,5 @@ export const mobileNavItems: { section: ClosetSection; label: string; disabled?:
   { section: 'import', label: 'Upload' },
   { section: 'outfits', label: 'Outfits' },
   { section: 'packing', label: 'Packing' },
+  { section: 'comments', label: 'Comments' },
 ]

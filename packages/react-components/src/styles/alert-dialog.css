@@ -79,7 +79,7 @@
   padding: 0 1rem;
   font-family: var(--sardrobe-font-family);
   font-size: 0.875rem;
-  font-weight: var(--sardrobe-font-weight-semibold);
+  font-weight: 400;
   border: none;
   border-radius: var(--sardrobe-border-radius-md);
   cursor: pointer;

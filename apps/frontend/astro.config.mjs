@@ -83,7 +83,7 @@ export default defineConfig({
     react(),
     ...(sentryIntegration ? [sentryIntegration] : []),
     sitemap({
-      filter: (page) => !new URL(page).pathname.startsWith('/app'),
+      filter: (page) => !['/app', '/shared'].some((path) => new URL(page).pathname.startsWith(path)),
     }),
   ],
   image: {

@@ -7,7 +7,7 @@
 .field__label {
   font-family: var(--sardrobe-font-family);
   font-size: 0.875rem;
-  font-weight: var(--sardrobe-font-weight-semibold);
+  font-weight: 400;
   line-height: 1;
   color: var(--sardrobe-text-body);
 }

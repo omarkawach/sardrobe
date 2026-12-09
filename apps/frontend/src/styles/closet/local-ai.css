@@ -42,7 +42,7 @@
   font-family: var(--sardrobe-font-family-data);
   font-size: 0.82rem;
   font-stretch: 108%;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -86,7 +86,7 @@
   background: rgb(255 255 255 / 0.72);
   cursor: pointer;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .closet-local-ai-inline__reference label:hover {

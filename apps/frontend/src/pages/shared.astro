@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import { SharedCollectionView } from '../features/sharing/SharedCollectionView'
+---
+<BaseLayout title="Shared wardrobe | Sardrobe" description="Shared wardrobe and outfits." noindex nofollow>
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <SharedCollectionView client:load />
+</BaseLayout>

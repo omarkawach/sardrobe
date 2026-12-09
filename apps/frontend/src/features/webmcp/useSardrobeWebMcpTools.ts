@@ -1,5 +1,7 @@
 import { installWebMCP } from '@w3c/webmcp-polyfill'
 import { useEffect, useRef } from 'react'
+import { useWebMcpTool } from './useWebMcpTool'
+import { downscaleImage, blobToBase64 } from './imageEncoding'
 import { deleteWardrobeItem, fetchWardrobeItem, fetchWardrobeItems, updateWardrobeItem } from '../wardrobe/api'
 import {
   COLORS,
@@ -17,7 +19,7 @@ import {
 } from '../wardrobe/domain'
 import { draftImageUrl } from '../wardrobe/import-processing'
 import { createOutfit, deleteOutfit, listOutfits, updateOutfit } from '../outfits/api'
-import { clampUnit, legacyPositionFor, wardrobeCategoryToRole, type CreateOutfitItemPayload, type CreateOutfitPayload, type Outfit, type OutfitItem, type OutfitRole } from '../outfits/domain'
+import { clampUnit, defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole, type CreateOutfitItemPayload, type CreateOutfitPayload, type Outfit, type OutfitItem, type OutfitRole } from '../outfits/domain'
 import {
   addPackingItems,
   addPackingOutfits,
@@ -56,16 +58,6 @@ type UseSardrobeWebMcpToolsOptions = {
 
 const outfitRoles: readonly OutfitRole[] = ['top', 'bottom', 'outerwear', 'shoes', 'bag', 'belt', 'accessories']
 const packingStatuses: readonly PackingPlanStatus[] = ['planning', 'packed']
-
-const agentOutfitZIndex: Record<OutfitRole, number> = {
-  bag: 0,
-  bottom: 100,
-  shoes: 200,
-  outerwear: 250,
-  top: 300,
-  belt: 500,
-  accessories: 600,
-}
 
 const itemUpdateKeys = ['name', 'category', 'subcategory', 'color', 'description', 'occasion', 'season', 'notes'] as const
 
@@ -515,36 +507,6 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       }
     },
   })
-}
-
-type SardrobeWebMcpTool = Omit<WebMCP.ModelContextTool, 'execute'> & {
-  handler: WebMCP.ToolExecuteCallback
-}
-
-// WebMCP unregisters tools when the registration signal is aborted. Keeping the
-// handler in a ref lets each static tool definition read current React state.
-function useWebMcpTool({ handler, ...definition }: SardrobeWebMcpTool) {
-  const handlerRef = useRef(handler)
-  handlerRef.current = handler
-  const definitionRef = useRef(definition)
-
-  useEffect(() => {
-    installWebMCP()
-    const modelContext = document.modelContext
-    if (!modelContext) return undefined
-
-    const controller = new AbortController()
-    const tool: WebMCP.ModelContextTool = {
-      ...definitionRef.current,
-      execute: (args, options) => handlerRef.current(args, options),
-    }
-
-    void modelContext.registerTool(tool, { signal: controller.signal }).catch((error) => {
-      if (!controller.signal.aborted) console.warn(`Could not register WebMCP tool ${tool.name}.`, error)
-    })
-
-    return () => controller.abort()
-  }, [])
 }
 
 // Membership and packed-state changes return the updated plan; reconcile its
@@ -1139,7 +1101,7 @@ function buildOutfitPayload(args: Record<string, unknown>): CreateOutfitPayload 
       y: optionalNumber(entry.y) ?? defaultPosition.y,
       scale: optionalNumber(entry.scale) ?? 1,
       rotation: optionalNumber(entry.rotation) ?? 0,
-      zIndex: optionalNumber(entry.zIndex) ?? defaultAgentOutfitZIndex(outfitRole, roleOffset, index),
+      zIndex: optionalNumber(entry.zIndex) ?? defaultZIndexForPlacement(outfitRole, []) + roleOffset,
     }
   })
 
@@ -1162,10 +1124,6 @@ function defaultAgentOutfitPosition(role: OutfitRole, roleOffset: number) {
 
   const offsetX = ((roleOffset % 3) - 1) * 0.05
   return { x: clampUnit(position.x + offsetX), y: position.y }
-}
-
-function defaultAgentOutfitZIndex(role: OutfitRole, roleOffset: number, fallback: number) {
-  return (agentOutfitZIndex[role] ?? fallback * 100) + roleOffset
 }
 
 function buildPackingForm(args: Record<string, unknown>, requireName: boolean): PackingPlanFormState {
@@ -1343,43 +1301,4 @@ function safeUser(user: WorkspaceUser) {
 function absoluteUrl(url: string) {
   if (typeof window === 'undefined') return url
   return new URL(url, window.location.origin).toString()
-}
-
-// Decode, optionally downscale (longest edge to maxWidth, never upscale), and
-// re-encode an image so tool results stay light. The source is same-origin, so
-// the canvas is not tainted and toBlob succeeds.
-async function downscaleImage(source: Blob, maxWidth: number, format: ImageFormat): Promise<{ blob: Blob; width: number; height: number }> {
-  const bitmap = await createImageBitmap(source)
-  try {
-    const scale = Math.min(1, maxWidth / Math.max(bitmap.width, bitmap.height))
-    const width = Math.max(1, Math.round(bitmap.width * scale))
-    const height = Math.max(1, Math.round(bitmap.height * scale))
-
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new ToolCallError('Could not get a 2D canvas context to encode the image.', 'image_encode_failed')
-    ctx.drawImage(bitmap, 0, 0, width, height)
-
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, format, 0.86))
-    if (!blob) throw new ToolCallError('Could not encode the resized image.', 'image_encode_failed')
-
-    return { blob, width, height }
-  } finally {
-    bitmap.close()
-  }
-}
-
-// Base64-encode in chunks to avoid String.fromCharCode stack overflow on large
-// byte arrays.
-async function blobToBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  const chunkSize = 0x8000
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
-  }
-  return btoa(binary)
 }

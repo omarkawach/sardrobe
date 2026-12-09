@@ -7,7 +7,7 @@
   padding-inline: 1rem;
   font-family: var(--sardrobe-font-family);
   font-size: 0.875rem;
-  font-weight: var(--sardrobe-font-weight-semibold);
+  font-weight: 400;
   line-height: 1.25;
   color: var(--sardrobe-text-body);
   background-color: var(--sardrobe-background-color);

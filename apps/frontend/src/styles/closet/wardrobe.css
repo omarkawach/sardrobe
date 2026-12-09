@@ -75,7 +75,7 @@
   border-radius: 7px;
   color: var(--closet-sidebar-text);
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .closet-nav-item {
@@ -249,7 +249,7 @@
   border-color: rgb(53 34 8 / 0.28);
   color: var(--closet-ink-strong);
   background: var(--closet-card-flat);
-  font-weight: 650;
+  font-weight: 400;
 }
 
 .closet-filters-drawer {

@@ -10,6 +10,7 @@ import {
   Menu,
 } from "@sardrobe/react-components";
 import { useId, useState } from "react";
+import { LogOut, Share2, Shirt, Trash2 } from "lucide-react";
 import { navigate } from "astro:transitions/client";
 import { authClient } from "../scripts/auth-client";
 import { SessionAvatar } from "./SessionAvatar";
@@ -25,6 +26,7 @@ export interface UserMenuProps {
   privateAiDisabled?: boolean;
   privateAiStatus?: string;
   onPrivateAiEnabledChange?: (enabled: boolean) => void;
+  onShareWardrobe?: () => void;
 
   variant?: "pill" | "inline";
 }
@@ -193,6 +195,7 @@ export function UserMenu({
   privateAiDisabled = false,
   privateAiStatus = "",
   onPrivateAiEnabledChange,
+  onShareWardrobe,
   variant = "pill",
 }: UserMenuProps) {
   const accountLabel = displayName(name, email);
@@ -240,6 +243,7 @@ export function UserMenu({
                     navigate("/app/");
                   }}
                 >
+                  <Shirt size={16} strokeWidth={1.3} aria-hidden="true" />
                   Open wardrobe
                 </Menu.Item>
               </Menu.Group>
@@ -266,6 +270,12 @@ export function UserMenu({
               <Menu.Separator />
             </>
           ) : null}
+          {onShareWardrobe ? (
+            <Menu.Item onClick={onShareWardrobe}>
+              <Share2 size={16} strokeWidth={1.3} aria-hidden="true" />
+              Share your Sardrobe
+            </Menu.Item>
+          ) : null}
           <Menu.Item
             onClick={() => {
               void signOut().catch((error) => {
@@ -276,6 +286,7 @@ export function UserMenu({
               });
             }}
           >
+            <LogOut size={16} strokeWidth={1.3} aria-hidden="true" />
             Sign out
           </Menu.Item>
           <Menu.Separator />
@@ -285,6 +296,7 @@ export function UserMenu({
               setDeleteOpen(true);
             }}
           >
+            <Trash2 size={16} strokeWidth={1.3} aria-hidden="true" />
             Delete account
           </Menu.Item>
         </Menu.Popup>

@@ -10,6 +10,7 @@ export type WorkspaceUser = {
 }
 
 type WorkspaceNavigationProps = {
+  pendingComments: number
   activeFilterCount: number
   activeSection: ClosetSection
   isSidebarCollapsed: boolean
@@ -20,12 +21,15 @@ type WorkspaceNavigationProps = {
   onPrivateAiEnabledChange: (enabled: boolean) => void
   onMobileFiltersOpen: () => void
   onMobileSearchToggle: () => void
+  onShareWardrobe: () => void
   onSectionChange: (section: ClosetSection) => void
   onSidebarCollapsedChange: (collapsed: boolean) => void
   user: WorkspaceUser
 }
 
 export function WorkspaceSidebar({
+  onShareWardrobe,
+  pendingComments,
   activeSection,
   isSidebarCollapsed,
   onSectionChange,
@@ -37,7 +41,7 @@ export function WorkspaceSidebar({
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
+  'onShareWardrobe' | 'pendingComments' | 'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -68,7 +72,7 @@ export function WorkspaceSidebar({
             type="button"
             disabled={item.disabled}
             aria-current={activeSection === item.section && !item.disabled ? 'page' : undefined}
-            aria-label={isSidebarCollapsed ? item.label : undefined}
+            aria-label={item.section === 'comments' && pendingComments ? 'Comments, ' + pendingComments + ' to review' : isSidebarCollapsed ? item.label : undefined}
             title={isSidebarCollapsed ? item.label : undefined}
             onClick={() => onSectionChange(item.section)}
           >
@@ -76,6 +80,7 @@ export function WorkspaceSidebar({
               <ClosetIcon name={navIconName(item.label)} />
             </span>
             <span className="closet-nav-item__label">{item.label}</span>
+            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count" aria-hidden="true">{pendingComments}</span> : null}
           </button>
         ))}
       </nav>
@@ -87,6 +92,7 @@ export function WorkspaceSidebar({
           image={user.image}
           compact={isSidebarCollapsed}
           variant={isSidebarCollapsed ? 'pill' : 'inline'}
+          onShareWardrobe={onShareWardrobe}
           privateAiEnabled={privateAiEnabled}
           privateAiStatus={privateAiStatusLabel(privateAiEnabled, localAiStatus)}
           onPrivateAiEnabledChange={localAiAvailableOnDevice ? onPrivateAiEnabledChange : undefined}
@@ -97,6 +103,7 @@ export function WorkspaceSidebar({
 }
 
 export function WorkspaceMobileHeader({
+  onShareWardrobe,
   activeFilterCount,
   activeSection,
   mobileSearchOpen,
@@ -109,7 +116,7 @@ export function WorkspaceMobileHeader({
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'activeFilterCount' | 'activeSection' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'mobileSearchOpen' | 'onMobileFiltersOpen' | 'onMobileSearchToggle' | 'onPrivateAiEnabledChange' | 'privateAiEnabled' | 'user'
+  'onShareWardrobe' | 'activeFilterCount' | 'activeSection' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'mobileSearchOpen' | 'onMobileFiltersOpen' | 'onMobileSearchToggle' | 'onPrivateAiEnabledChange' | 'privateAiEnabled' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -145,6 +152,7 @@ export function WorkspaceMobileHeader({
           email={accountEmail}
           image={user.image}
           variant="pill"
+          onShareWardrobe={onShareWardrobe}
           compact
           privateAiEnabled={privateAiEnabled}
           privateAiStatus={privateAiStatusLabel(privateAiEnabled, localAiStatus)}
@@ -167,15 +175,17 @@ function privateAiStatusLabel(enabled: boolean, status: LocalAiStatus) {
 }
 
 export function WorkspaceMobileNav({
+  pendingComments,
   activeSection,
   onSectionChange,
-}: Pick<WorkspaceNavigationProps, 'activeSection' | 'onSectionChange'>) {
+}: Pick<WorkspaceNavigationProps, 'pendingComments' | 'activeSection' | 'onSectionChange'>) {
   return (
     <nav className="closet-mobile-nav" aria-label="Mobile primary">
       {mobileNavItems.map((item) => (
         <button
           className={activeSection === item.section && !item.disabled ? 'closet-mobile-nav__item closet-mobile-nav__item--active' : 'closet-mobile-nav__item'}
           key={item.label}
+          aria-label={item.section === 'comments' && pendingComments ? 'Comments, ' + pendingComments + ' to review' : undefined}
           type="button"
           disabled={item.disabled}
           aria-current={activeSection === item.section && !item.disabled ? 'page' : undefined}
@@ -183,6 +193,7 @@ export function WorkspaceMobileNav({
         >
           <span aria-hidden="true">
             <ClosetIcon name={navIconName(item.label)} />
+            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count">{pendingComments}</span> : null}
           </span>
           <span>{item.label}</span>
         </button>

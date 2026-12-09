@@ -368,7 +368,11 @@ export function ImportView(props: ImportViewProps) {
                   </div>
 
                   <label className="closet-field">
-                    <span>Notes</span>
+                    <span>Description</span>
+                    <textarea name="description" value={selectedDraft.form.description} onChange={(event) => updateDraftForm(selectedDraft.id, 'description', event.target.value)} rows={3} maxLength={2000} />
+                  </label>
+                  <label className="closet-field">
+                    <span>Private notes</span>
                     <textarea name="notes" value={selectedDraft.form.notes} onChange={(event) => updateDraftForm(selectedDraft.id, 'notes', event.target.value)} rows={3} />
                   </label>
                 </fieldset>

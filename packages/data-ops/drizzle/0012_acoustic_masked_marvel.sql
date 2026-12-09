@@ -1,0 +1,1 @@
+ALTER TABLE `share_feedback` ADD `reply_messages` text DEFAULT '[]' NOT NULL;

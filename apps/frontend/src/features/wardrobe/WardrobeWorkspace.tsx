@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOwnerSharingTools } from '../sharing/webmcp'
+import { ShareDialog } from '../sharing/ShareButton'
+import { OwnerCommentsView, usePendingCommentCount } from '../sharing/OwnerComments'
 import { OutfitsView, type OutfitsAgentEvent } from '../outfits/OutfitsView'
 import type { Outfit } from '../outfits/domain'
 import { PackingView, type PackingAgentEvent } from '../packing/PackingView'
@@ -31,6 +34,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     typeof window !== 'undefined' && isMobileOrTabletDevice(window.navigator)
   ))
   const { items, isLoading, refreshItems, applyItemUpdate, removeItem } = useWardrobeItems()
+  const pendingComments = usePendingCommentCount()
+  const [sharingOpen, setSharingOpen] = useState(false)
   const agentEventSequenceRef = useRef(0)
   const [activeSection, setActiveSection] = useState<ClosetSection>(() => sectionFromLocationHash() ?? 'wardrobe')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -115,6 +120,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     setPackingAgentEvent((current) => (current?.sequence === sequence ? null : current))
   }
 
+  useOwnerSharingTools()
   useSardrobeWebMcpTools({
     applyItemUpdate: revealAgentItemUpdate,
     drafts: imports.drafts,
@@ -261,6 +267,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   return (
     <main id="main-content" className={workspaceClassName}>
       <WorkspaceSidebar
+        onShareWardrobe={() => setSharingOpen(true)}
+        pendingComments={pendingComments}
         activeSection={activeSection}
         isSidebarCollapsed={isSidebarCollapsed}
         localAiStatus={localAiStatus}
@@ -274,6 +282,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
 
       <section className="closet-app" aria-label="Sardrobe workspace">
         <WorkspaceMobileHeader
+          onShareWardrobe={() => setSharingOpen(true)}
           activeFilterCount={filters.activeFilterCount}
           activeSection={activeSection}
           mobileSearchOpen={mobileSearchOpen}
@@ -304,6 +313,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
             onNavigateToUpload={() => setActiveSection('import')}
             privateAiEnabled={privateAiEnabled}
           />
+        ) : activeSection === 'comments' ? (
+          <OwnerCommentsView />
         ) : activeSection === 'packing' ? (
           <PackingView
             agentEvent={packingAgentEvent}
@@ -331,6 +342,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
         )}
       </section>
 
+      <ShareDialog scope="closet" open={sharingOpen} onOpenChange={setSharingOpen} />
+
       <FiltersDrawer
         activeFilterCount={filters.activeFilterCount}
         clearClosetFilters={filters.clearClosetFilters}
@@ -345,6 +358,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       />
 
       <WorkspaceMobileNav
+        pendingComments={pendingComments}
         activeSection={activeSection}
         onSectionChange={navigateToSection}
       />
