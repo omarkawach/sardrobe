@@ -124,8 +124,14 @@ try {
     await expect(preview.getByText(critique.body, { exact: true })).toBeVisible()
     await expect(preview.getByText('Saved description', { exact: true })).toBeVisible()
     const bounds = await preview.boundingBox()
-    assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= 844)
-    if (width === 390) assert.equal(Math.round(bounds.width), width, 'The mobile preview should use the full screen width')
+    // Classic scrollbars reserve space under scrollbar-gutter: stable (Linux CI),
+    // while overlay scrollbars do not (macOS). The dialog fills the layout viewport.
+    const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth)
+    assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= layoutWidth && bounds.y + bounds.height <= 844)
+    if (width === 390) {
+      assert.equal(Math.round(bounds.x), 0, 'The mobile preview should start at the layout viewport edge')
+      assert.equal(Math.round(bounds.width), layoutWidth, 'The mobile preview should fill the available layout width')
+    }
     assert.deepEqual((await new AxeBuilder({ page }).include('.owner-comment-preview').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, [])
     await page.keyboard.press('Escape')
     await expect(referencedPiece).toBeFocused()
