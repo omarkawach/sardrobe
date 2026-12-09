@@ -10,8 +10,11 @@
 .owner-comments__header .shared-tabs button { min-block-size: 2.25rem; padding: .4rem .65rem; font-size: .8rem; }
 .owner-comments__body { display: flex; flex-direction: column; margin: -.35rem; padding: .35rem; min-block-size: 0; }
 .owner-comments .shared-feedback-entry { display: flex; flex-direction: column; align-items: stretch; gap: .65rem; padding: 0; border: 0; }
-.owner-comments .shared-feedback-content { min-inline-size: 0; }
-.owner-comment-reference { display: flex; align-items: center; gap: .65rem; inline-size: 100%; padding-block-end: 1rem; border-block-end: var(--closet-hairline) solid var(--closet-rule); }
+.owner-comments .shared-feedback-content { display: flex; flex-direction: column; gap: .85rem; min-inline-size: 0; padding: 1rem; background: var(--landing-background); border-radius: 7px; }
+.owner-comment-incoming { align-self: flex-start; inline-size: fit-content; max-inline-size: 88%; padding: .65rem .8rem; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 10px; border-start-start-radius: 3px; background: var(--landing-surface); }
+.owner-comment-incoming > header { display: flex; align-items: center; }
+.owner-comment-topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .65rem; padding-block-end: .85rem; }
+.owner-comment-reference { display: flex; align-items: center; gap: .65rem; min-inline-size: 0; }
 .owner-comment-reference__details { min-inline-size: 0; }
 .owner-comment-reference h3 { margin: 0; font: 500 .95rem/1.4 var(--sardrobe-font-family-data); overflow-wrap: anywhere; }
 .owner-comment-reference p { margin: .2rem 0 0; color: var(--landing-muted); font: 400 .72rem/1.5 var(--sardrobe-font-family-data); }
@@ -23,14 +26,13 @@
 .owner-comment-preview__image { display: grid; place-items: center; margin-block-start: .75rem; }
 .owner-comment-preview__image > img { display: block; max-inline-size: 100%; max-block-size: 65dvh; object-fit: contain; }
 .owner-comment-preview__image > .shared-outfit-image { inline-size: min(100%, 52dvh); }
-.owner-comments .shared-feedback-content > header { align-items: center; gap: .75rem; font-size: .78rem; line-height: 1.4; }
-.owner-comments .shared-feedback-content time { flex-shrink: 0; white-space: nowrap; font-size: .72rem; }
-.owner-comments .shared-feedback-author strong { font: 500 .78rem/1.4 var(--sardrobe-font-family-data); }
+.owner-comments .owner-comment-topbar time { flex-shrink: 0; white-space: nowrap; font-size: .72rem; }
+.owner-comments .shared-feedback-author strong { color: var(--landing-muted); font: 500 .72rem/1.4 var(--sardrobe-font-family-data); }
 .owner-comments .shared-feedback-body { margin: .35rem 0 0; font-size: .8rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .owner-comments .shared-feedback-status { margin-block-start: .4rem; font-size: .72rem; }
-.owner-comments .shared-feedback-actions { margin-block-start: .5rem; gap: .35rem; }
-.owner-comments .shared-feedback-reply { margin-block-start: .6rem; padding: .1rem 0 .1rem .65rem; background: transparent; max-inline-size: 80ch; }
-.owner-comments .shared-feedback-reply strong { font-size: .75rem; }
+.owner-comments .shared-feedback-actions { margin: 0; gap: .35rem; }
+.owner-comments .shared-feedback-reply { align-self: flex-end; inline-size: fit-content; max-inline-size: 88%; margin: 0; padding: .65rem .8rem; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 10px; border-start-end-radius: 3px; background: var(--landing-surface-strong); }
+.owner-comments .shared-feedback-reply strong { color: var(--landing-muted); font-size: .72rem; }
 .owner-comments .shared-feedback-reply p { font-size: .8rem; line-height: 1.5; }
 .owner-comments .shared-feedback-reply-form { margin-block-start: .65rem; }
 .owner-comments .share-message { margin: 0 0 .6rem; }
@@ -66,10 +68,10 @@
 }
 
 .owner-comment-inbox { display: grid; grid-template-columns: 15rem minmax(0, 1fr); flex: 1; min-block-size: 0; }
-.owner-comment-threads { display: flex; flex-direction: column; gap: .25rem; min-block-size: 0; overflow-y: auto; padding: .35rem .75rem .35rem .35rem; overscroll-behavior: contain; }
-.owner-comment-thread { display: flex; align-items: start; gap: .6rem; flex: none; inline-size: 100%; min-inline-size: 0; padding: .65rem; border: var(--closet-hairline) solid transparent; border-radius: 7px; color: var(--landing-ink); background: transparent; text-align: start; cursor: pointer; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); }
+.owner-comment-threads { display: flex; flex-direction: column; gap: .5rem; min-block-size: 0; overflow-y: auto; padding: .35rem .75rem .35rem .35rem; overscroll-behavior: contain; }
+.owner-comment-thread { display: flex; align-items: start; gap: .6rem; flex: none; inline-size: 100%; min-inline-size: 0; padding: .65rem; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 7px; color: var(--landing-ink); background: transparent; text-align: start; cursor: pointer; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); }
 .owner-comment-thread:hover { background: var(--landing-background); }
-.owner-comment-thread[aria-current] { border-color: var(--closet-rule); background: var(--landing-background); }
+.owner-comment-thread[aria-current] { background: var(--landing-background); box-shadow: inset 2px 0 0 var(--landing-ink); }
 .owner-comment-thread:focus-visible { outline: max(2px, var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: 2px; }
 .owner-comment-thread__image { display: block; flex: 0 0 2.5rem; inline-size: 2.5rem; aspect-ratio: 4/5; }
 .owner-comment-thread__image > img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
@@ -89,4 +91,9 @@
   .owner-comment-inbox[data-thread-open='true'] > .owner-comment-threads { display: none; }
   .owner-comment-inbox[data-thread-open='true'] > .owner-comment-conversation { display: block; }
   .owner-comments .owner-comment-back { display: inline-flex; }
+  .owner-comment-media { flex-basis: 3.5rem; inline-size: 3.5rem; }
+  .owner-comments .shared-feedback-content { padding: .75rem; }
+  .owner-comment-incoming, .owner-comments .shared-feedback-reply { max-inline-size: 95%; }
+  .owner-comments .owner-comment-header-actions { flex-direction: column-reverse; align-items: flex-end; gap: .3rem; }
+  .owner-comments .owner-comment-header-actions time { margin: 0; }
 }

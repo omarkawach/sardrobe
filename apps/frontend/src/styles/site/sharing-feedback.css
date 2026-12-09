@@ -26,8 +26,8 @@
 .shared-feedback-preview li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8rem; line-height: 1.5; }
 .shared-feedback-preview li button { padding: .5rem; border: 0; color: inherit; background: transparent; cursor: pointer; }
 .shared-feedback-entry { padding-block: 1rem; border-block-start: .5px solid var(--landing-line); }
-.shared-feedback-content > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .8rem; }
-.shared-feedback-content > header strong { font-weight: 500; overflow-wrap: anywhere; }
+.shared-feedback-message > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .8rem; }
+.shared-feedback-message > header strong { font-weight: 500; overflow-wrap: anywhere; }
 .shared-feedback-entry time, .shared-feedback-target { font-size: .75rem; color: var(--landing-muted); }
 .shared-feedback-target { margin: .4rem 0 0; }
 .shared-feedback-body, .shared-feedback-suggestion p { margin: .6rem 0 0; font-size: .85rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }

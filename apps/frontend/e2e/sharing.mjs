@@ -195,18 +195,19 @@ try {
     const rows = await page.locator('.owner-comments .shared-feedback-entry').evaluateAll(entries => entries.map(entry => {
       const content = entry.querySelector('.shared-feedback-content').getBoundingClientRect()
       const author = entry.querySelector('.shared-feedback-author strong').getBoundingClientRect()
+      const incoming = entry.querySelector('.owner-comment-incoming').getBoundingClientRect()
       const media = entry.querySelector('.owner-comment-media')?.getBoundingClientRect()
       const reference = entry.querySelector('.owner-comment-reference')?.getBoundingClientRect()
       const title = entry.querySelector('.owner-comment-reference h3')?.getBoundingClientRect()
       const body = entry.querySelector('.shared-feedback-body').getBoundingClientRect()
       const reply = entry.querySelector('.shared-feedback-reply')?.getBoundingClientRect()
-      return { textLeft: content.left, authorTop: author.top, bodyLeft: body.left, media, reference, title, replyLeft: reply?.left }
+      return { textLeft: author.left, authorTop: author.top, bodyLeft: body.left, media, reference, title, content, incoming, reply }
     }))
     for (const row of rows) {
       assert.ok(Math.abs(row.textLeft - rows[0].textLeft) < 1, 'Comments should share a text column, including general comments')
       assert.ok(Math.abs(row.bodyLeft - row.textLeft) < 1, 'Comment and author should share a text column')
       if (row.reference) {
-        assert.ok(Math.abs(row.reference.left - row.textLeft) < 1, 'Reference and conversation should share a left edge')
+        assert.ok(Math.abs(row.reference.left - row.content.left) < 1, 'Reference and message area should share a left edge')
         assert.ok(row.reference.bottom < row.authorTop, 'Reference should be separate from the conversation')
         assert.ok(row.title.top >= row.reference.top && row.title.bottom <= row.reference.bottom, 'Reference title must fit its attachment')
         if (row.media) {
@@ -214,7 +215,12 @@ try {
           assert.ok(row.media.right < row.title.left, 'Photo and title must not overlap')
         }
       }
-      if (row.replyLeft !== undefined) assert.ok(Math.abs(row.replyLeft - row.textLeft) < 1, 'Replies should align with their comment text')
+      assert.ok(row.incoming.left > row.content.left && row.incoming.right < row.content.right, 'Incoming message must sit inside the message area')
+      if (row.reply) {
+        assert.ok(row.reply.top > row.incoming.bottom, 'Reply bubbles must follow the incoming message without overlap')
+        assert.ok(row.reply.right > row.incoming.right, 'Owner replies should sit on the outgoing side')
+        assert.ok(row.reply.right < row.content.right, 'Outgoing message must fit the message area')
+      }
     }
 
     await expect(page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').first()).toBeEnabled()
@@ -328,8 +334,9 @@ try {
   await openThread(ownerPage, 'Red and blue together')
   await checkCommentControls(ownerPage)
   await audit(ownerPage, '.owner-comments')
-  const metaAlignment = await ownerComments.locator('.shared-feedback-content > header').first().evaluate((header) => ({ authorBottom: header.querySelector('strong').getBoundingClientRect().bottom, dateBottom: header.querySelector('time').getBoundingClientRect().bottom }))
-  assert.ok(Math.abs(metaAlignment.authorBottom - metaAlignment.dateBottom) < 3, 'Author and date should share a baseline on mobile')
+  await expect(ownerComments.locator('.owner-comment-topbar time')).toBeVisible()
+  await expect(ownerComments.locator('.owner-comment-topbar').getByRole('button', { name: 'Comment options', exact: true })).toBeVisible()
+  await expect(ownerComments.locator('.shared-feedback-content time, .shared-feedback-content .owner-comment-header-actions')).toHaveCount(0)
   const mobileCommentsLabel = ownerPage.getByRole('navigation', { name: 'Mobile primary' }).getByText('Comments', { exact: true })
   await expect(mobileCommentsLabel).toBeVisible()
   assert.ok(await mobileCommentsLabel.evaluate((element) => element.scrollWidth <= element.clientWidth))

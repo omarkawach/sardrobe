@@ -15,9 +15,7 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
   const [editingId, setEditingId] = useState<string | null>(null)
   const [reply, setReply] = useState('')
   return <div className="shared-feedback-list">{entries.filter(entry => owner || entry.reviewStatus === 'pending').map((entry) => <article className="shared-feedback-entry" key={entry.id}>
-    {owner ? entry.suggestion || entry.context || entry.targetName ? <FeedbackMedia entry={entry} /> : <h3 className="owner-comment-general-title">General comment</h3> : null}
-    <div className="shared-feedback-content">
-    <header><div className="shared-feedback-author"><strong>{entry.authorName}</strong></div><div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+    {owner ? <header className="owner-comment-topbar">{entry.suggestion || entry.context || entry.targetName ? <FeedbackMedia entry={entry} /> : <div><h3 className="owner-comment-general-title">General comment</h3>{entry.reviewStatus === 'resolved' ? <p className="shared-feedback-status">Resolved</p> : null}</div>}<div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
       {owner ? <Menu.Root><Menu.Trigger render={<Button size="icon" type="button" variant="ghost" color="neutral" className="owner-comment-icon" aria-label="Comment options" title="Comment options" disabled={Boolean(busyId)} />}><Ellipsis size={16} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="owner-comment-options-positioner" side="bottom" align="end" sideOffset={5}><Menu.Popup className="owner-comment-options">
         {entry.reviewStatus === 'pending' && !entry.suggestion ? <Menu.Item onClick={() => void onReview?.(entry, 'resolve')}><Check size={14} strokeWidth={1.3} aria-hidden="true" />Mark resolved</Menu.Item> : null}
         {entry.ownerReply ? <Menu.Item onClick={() => { setEditingId(entry.id); setReply(entry.ownerReply!) }}><Pencil size={14} aria-hidden="true" />Edit reply</Menu.Item> : null}
@@ -25,10 +23,13 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
         {entry.reviewStatus === 'resolved' || entry.reviewStatus === 'declined' ? <Menu.Item onClick={() => void onReview?.(entry, 'reopen')}><RotateCcw size={14} aria-hidden="true" />Reopen</Menu.Item> : null}
         <Menu.Item onClick={() => onConfirm?.(entry.id)}><Trash2 size={14} aria-hidden="true" />{entry.suggestion ? 'Remove suggestion' : 'Remove comment'}</Menu.Item>
       </Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
-    </div></header>
+    </div></header> : null}
+    <div className="shared-feedback-content">
+    <div className={owner ? 'owner-comment-incoming' : 'shared-feedback-message'}>
+    <header><div className="shared-feedback-author"><strong>{entry.authorName}</strong></div>{!owner ? <time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time> : null}</header>
     {entry.suggestion && !owner ? <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><h3>{entry.suggestion.name}</h3><p>{entry.body}</p></div></div> : <p className="shared-feedback-body">{entry.body}</p>}
     {entry.suggestion?.unavailableItems ? <p className="shared-feedback-status">{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}
-    {owner && !entry.suggestion && !entry.context && !entry.targetName && entry.reviewStatus === 'resolved' ? <p className="shared-feedback-status">Resolved</p> : null}
+    </div>
     {entry.ownerReply ? <div className="shared-feedback-reply"><strong>{owner ? 'You' : 'Owner reply'}</strong><p>{entry.ownerReply}</p></div> : null}
     {owner ? <>
       {entry.reviewStatus === 'pending' && entry.suggestion || !entry.ownerReply ? <div className="shared-feedback-actions">
