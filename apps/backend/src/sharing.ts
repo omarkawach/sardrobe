@@ -109,6 +109,7 @@ function feedbackView(row: Feedback, content: Collection, owner = false) {
   const target = row.targetType === 'item' ? pieces.get(row.targetId!) : content.outfits.find((look) => look.id === row.targetId)
   return {
     id: row.id, authorName: row.authorName, body: row.body, createdAt: row.createdAt,
+    replies: [...(row.ownerReply ? [{ id: 'legacy-' + row.id, body: row.ownerReply, createdAt: row.repliedAt?.toISOString() ?? row.createdAt.toISOString() }] : []), ...row.replyMessages],
     reviewStatus: row.reviewStatus, ownerReply: row.ownerReply, repliedAt: row.repliedAt, reviewedAt: row.reviewedAt,
     ...(owner ? { approvedOutfitId: row.approvedOutfitId } : {}),
     targetType: row.targetType, targetId: row.targetId, targetName: row.targetType === 'gallery' ? null : target?.name ?? 'Removed ' + (row.targetType === 'item' ? 'item' : 'outfit'),
@@ -161,6 +162,7 @@ async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, 
 const reviewSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['approve', 'decline', 'resolve', 'reopen']), reply: z.string().trim().max(2000).optional() }).strict(),
   z.object({ action: z.literal('reply'), reply: z.string().trim().max(2000) }).strict(),
+  z.object({ action: z.literal('send'), reply: z.string().trim().min(1).max(2000), requestId: z.uuid() }).strict(),
 ])
 
 export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['resolveUser']>) {
@@ -214,7 +216,14 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     if (!row) return c.json({ error: 'Comment not found' }, 404)
     const action = parsed.data.action
     const replyFields = parsed.data.reply !== undefined ? { ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null } : {}
-    if (action === 'reply') {
+    if (action === 'send') {
+      const message = { id: parsed.data.requestId, body: parsed.data.reply, createdAt: new Date().toISOString() }
+      // Append and deduplicate in one statement so retries and concurrent sends keep the full history.
+      await db.update(shareFeedback).set({ replyMessages: sql`json_insert(${shareFeedback.replyMessages}, '$[#]', json(${JSON.stringify(message)}))` })
+        .where(and(condition, sql`NOT EXISTS (SELECT 1 FROM json_each(${shareFeedback.replyMessages}) WHERE json_extract(value, '$.id') = ${message.id})`))
+      const saved = await db.select().from(shareFeedback).where(condition).get()
+      if (saved?.replyMessages.find(value => value.id === message.id)?.body !== message.body) return c.json({ error: 'This message ID was already used. Please send again.' }, 409)
+    } else if (action === 'reply') {
       await db.update(shareFeedback).set({ ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null }).where(condition)
     } else {
       if ((action === 'approve' || action === 'decline') && !row.suggestionItems || action === 'resolve' && row.suggestionItems) return c.json({ error: 'Choose the appropriate action for this comment or suggestion.' }, 400)

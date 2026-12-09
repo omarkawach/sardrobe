@@ -363,6 +363,32 @@ describe('owner comment review', () => {
     expect((await request(entry.path, 'POST', comment({ reviewStatus: 'approved' }))).status).toBe(400)
   })
 
+  it('appends owner messages without losing legacy replies and deduplicates concurrent retries', async () => {
+    const entry = await submitForReview()
+    const requestId = crypto.randomUUID()
+    currentUser = other
+    expect((await review(entry.id, 'send', { requestId, reply: 'Not mine' })).status).toBe(404)
+    currentUser = owner
+    expect((await review(entry.id, 'send', { requestId, reply: '' })).status).toBe(400)
+    expect((await review(entry.id, 'send', { requestId: 'bad', reply: 'Hello' })).status).toBe(400)
+    await review(entry.id, 'reply', { reply: 'Original reply' })
+    const responses = await Promise.all([
+      review(entry.id, 'send', { requestId, reply: 'Another thought' }),
+      review(entry.id, 'send', { requestId, reply: 'Another thought' }),
+      review(entry.id, 'send', { requestId: crypto.randomUUID(), reply: 'A third message' }),
+    ])
+    expect(responses.map(response => response.status)).toEqual([200, 200, 200])
+    expect((await review(entry.id, 'send', { requestId, reply: 'Changed payload' })).status).toBe(409)
+    const saved = await (await request('/api/share-feedback/' + entry.id)).json() as { feedback: { replies: Array<{ id: string; body: string }> } }
+    expect(saved.feedback.replies).toHaveLength(3)
+    expect(saved.feedback.replies.map(message => message.body)).toEqual(expect.arrayContaining(['Original reply', 'Another thought', 'A third message']))
+    expect(saved.feedback.replies.filter(message => message.id === requestId)).toHaveLength(1)
+    const visible = await (await request(entry.path)).json() as { feedback: Array<{ replies: Array<{ body: string }> }> }
+    expect(visible.feedback[0].replies).toEqual(saved.feedback.replies)
+    await request('/api/share-feedback/' + entry.id, 'DELETE')
+    expect((await request('/api/share-feedback/' + entry.id)).status).toBe(404)
+  })
+
   it('persists owner replies, resolves and reopens general comments, and updates the review count', async () => {
     const entry = await submitForReview()
     expect(await (await request('/api/share-feedback/summary')).json()).toEqual({ pending: 1 })

@@ -132,6 +132,13 @@ try {
   }
   await page.setViewportSize({ width: 1280, height: 900 })
 
+  const messageRequest = { action: 'send', feedbackId: comment.feedbackId, reply: 'A follow-up message from the owner.', requestId: crypto.randomUUID() }
+  await call(page, 'sharing_feedback', messageRequest)
+  await call(page, 'sharing_feedback', messageRequest)
+  const conversation = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
+  assert.equal(conversation.feedback.replies.length, 1, 'Retrying Send must not duplicate a message')
+  assert.equal(conversation.feedback.replies[0].body, messageRequest.reply)
+  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback[0].replies[0].body, messageRequest.reply)
   const resolved = await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, reply: 'Thanks, I will try that.', decision: 'resolve' })
   assert.equal(resolved.feedback.ownerReply, 'Thanks, I will try that.'); assert.equal(resolved.feedback.reviewStatus, 'resolved')
   await expect(page.getByText(critique.body, { exact: true })).toHaveCount(0)

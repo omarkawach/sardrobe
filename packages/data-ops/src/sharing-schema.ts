@@ -39,6 +39,7 @@ export const shareFeedback = sqliteTable('share_feedback', {
   targetId: text('target_id'),
   reviewStatus: text('review_status', { enum: ['pending', 'approved', 'declined', 'resolved'] }).notNull().default('pending'),
   ownerReply: text('owner_reply'),
+  replyMessages: text('reply_messages', { mode: 'json' }).$type<Array<{ id: string; body: string; createdAt: string }>>().notNull().default([]),
   repliedAt: integer('replied_at', { mode: 'timestamp_ms' }),
   reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
   approvedOutfitId: text('approved_outfit_id').references(() => outfits.id, { onDelete: 'set null' }),

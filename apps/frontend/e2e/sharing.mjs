@@ -208,7 +208,7 @@ try {
       assert.ok(Math.abs(row.bodyLeft - row.textLeft) < 1, 'Comment and author should share a text column')
       if (row.reference) {
         assert.ok(Math.abs(row.reference.left - row.content.left) < 1, 'Reference and message area should share a left edge')
-        assert.ok(row.reference.bottom < row.authorTop, 'Reference should be separate from the conversation')
+        assert.ok(row.reference.bottom < row.content.top, 'Reference should sit above the scrolling message area')
         assert.ok(row.title.top >= row.reference.top && row.title.bottom <= row.reference.bottom, 'Reference title must fit its attachment')
         if (row.media) {
           assert.ok(row.media.top >= row.reference.top && row.media.bottom <= row.reference.bottom, 'Photo must fit the reference block')
@@ -223,8 +223,8 @@ try {
       }
     }
 
-    await expect(page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').first()).toBeEnabled()
-    const controls = await page.locator('.owner-comments .shared-feedback-actions > button, .owner-comments .owner-comment-header-actions > button').evaluateAll((buttons) => {
+    await expect(page.locator('.owner-comments .owner-comment-composer button, .owner-comments .owner-comment-header-actions > button').first()).toBeEnabled()
+    const controls = await page.locator('.owner-comments .owner-comment-composer button, .owner-comments .owner-comment-header-actions > button').evaluateAll((buttons) => {
       // Resolve browser-supported colors (including OKLab) and composite alpha before measuring.
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 1
@@ -315,12 +315,37 @@ try {
   await audit(ownerPage, '.owner-comment-options')
   await ownerPage.keyboard.press('Escape')
   await critiqueEntry.getByRole('button', { name: 'Comment options', exact: true }).press('Tab')
-  await expect(critiqueEntry.getByRole('button', { name: 'Reply', exact: true })).toBeFocused()
+  await expect(critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true })).toBeFocused()
   await checkCommentControls(ownerPage)
-  await critiqueEntry.getByRole('button', { name: 'Reply', exact: true }).press('Enter')
+  await expect(critiqueEntry.getByRole('button', { name: 'Reply', exact: true })).toHaveCount(0)
   await critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true }).fill('Thanks. I will try these pieces together.')
-  await critiqueEntry.getByRole('button', { name: 'Save reply', exact: true }).click()
+  await critiqueEntry.getByRole('button', { name: 'Send reply', exact: true }).click()
   await expect(critiqueEntry.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
+  const replyInput = critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true })
+  await expect(replyInput).toHaveValue('')
+  await expect(replyInput).toBeFocused()
+  await replyInput.fill('A second thought.')
+  await replyInput.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+  await expect(replyInput).toHaveValue('A second thought.')
+  await replyInput.press('Shift+Enter')
+  await expect(replyInput).toHaveValue('A second thought.\n')
+  await replyInput.press('Enter')
+  await expect(critiqueEntry.getByText('A second thought.', { exact: true })).toBeVisible()
+  await expect(critiqueEntry.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
+  async function checkPinnedComposer() {
+    const measure = () => ownerPage.locator('.owner-comment-conversation').evaluate(conversation => {
+      const c = conversation.getBoundingClientRect(), f = conversation.querySelector('.owner-comment-composer').getBoundingClientRect(), m = conversation.querySelector('.shared-feedback-content').getBoundingClientRect()
+      return { bottomGap: c.bottom - f.bottom, overlap: m.bottom - f.top, bottom: f.bottom, viewport: innerHeight }
+    })
+    // Dynamic viewport units settle after the viewport resize has reached the rendering pipeline.
+    await expect.poll(async () => { const b = await measure(); return b.bottom <= b.viewport }).toBe(true)
+    const bounds = await measure()
+    assert.ok(bounds.bottomGap >= 0 && bounds.bottomGap < 16, 'Composer should stay at the bottom of its conversation')
+    assert.ok(bounds.overlap <= 0, 'Messages must not overlap the composer')
+    assert.ok(bounds.bottom <= bounds.viewport, 'Composer must remain inside the viewport')
+  }
+  await checkPinnedComposer()
+
   await critiqueEntry.getByRole('button', { name: 'Comment options', exact: true }).click()
   await ownerPage.getByRole('menuitem', { name: 'Mark resolved', exact: true }).click()
   await expect(ownerComments.getByText(critique, { exact: true })).toHaveCount(0)
@@ -332,6 +357,10 @@ try {
   await ownerPage.getByRole('region', { name: 'Conversation', exact: true }).getByRole('button', { name: 'Comments', exact: true }).click()
   await expect(ownerPage.getByRole('navigation', { name: 'Comment threads', exact: true }).getByRole('button').first()).toBeFocused()
   await openThread(ownerPage, 'Red and blue together')
+  await checkPinnedComposer()
+  await ownerPage.setViewportSize({ width: 390, height: 640 })
+  await checkPinnedComposer()
+  await ownerPage.setViewportSize({ width: 390, height: 844 })
   await checkCommentControls(ownerPage)
   await audit(ownerPage, '.owner-comments')
   await expect(ownerComments.locator('.owner-comment-topbar time')).toBeVisible()
@@ -388,6 +417,23 @@ try {
   await expect(suggestionEntry.getByText('Added to outfits', { exact: true })).toBeVisible()
   await openThread(ownerPage, critique)
   await expect(critiqueEntry.getByText('Resolved', { exact: true })).toBeVisible()
+  await critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true }).fill('Draft to keep')
+  await openThread(ownerPage, 'Red and blue together')
+  await openThread(ownerPage, critique)
+  await expect(critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true })).toHaveValue('Draft to keep')
+  await critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true }).fill('')
+  for (let index = 0; index < 3; index++) {
+    await critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true }).fill('Follow-up ' + index + ': ' + 'Keep the jacket open and compare the proportions with the skirt. '.repeat(22))
+    await critiqueEntry.getByRole('button', { name: 'Send reply', exact: true }).click()
+    await expect(critiqueEntry.getByRole('textbox', { name: 'Reply', exact: true })).toHaveValue('')
+  }
+  const history = critiqueEntry.locator('.shared-feedback-content')
+  assert.ok(await history.evaluate(element => element.scrollHeight > element.clientHeight), 'Long conversations should scroll within the message area')
+  await checkPinnedComposer()
+  await history.evaluate(element => { element.scrollTop = 0 })
+  await checkPinnedComposer()
+
+
   await expect(ownerComments.getByRole('link', { name: 'View outfits', exact: true })).toHaveCount(0)
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
   await expect(ownerPage.getByRole('button', { name: 'Open outfit Red and blue together, 2 pieces', exact: true })).toBeVisible()

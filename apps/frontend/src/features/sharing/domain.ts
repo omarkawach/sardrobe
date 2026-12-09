@@ -52,9 +52,10 @@ export async function sharingRequest<T>(path: string, method = 'GET', body?: unk
 }
 
 export type FeedbackTarget = { type: 'gallery' | 'item' | 'outfit'; id?: string; name?: string }
-export type ReviewAction = 'approve' | 'decline' | 'resolve' | 'reopen' | 'reply'
+export type ReviewAction = 'approve' | 'decline' | 'resolve' | 'reopen' | 'reply' | 'send'
 export type VisitorFeedback = {
   reviewStatus: 'pending' | 'approved' | 'declined' | 'resolved'
+  replies?: Array<{ id: string; body: string; createdAt: string }>
   ownerReply: string | null; repliedAt: string | null; reviewedAt: string | null; approvedOutfitId?: string | null
   id: string; authorName: string; body: string; createdAt: string
   targetType: FeedbackTarget['type']; targetId: string | null; targetName: string | null

@@ -63,13 +63,13 @@ export function OwnerCommentsView() {
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not load comments.') }
     finally { setLoading(false) }
   }
-  async function review(entry: VisitorFeedback, action: ReviewAction, reply?: string) {
+  async function review(entry: VisitorFeedback, action: ReviewAction, reply?: string, requestId?: string) {
     setBusyId(entry.id); setError(''); setMessage('')
     try {
-      const result = await sharingRequest<{ feedback: VisitorFeedback }>('/api/share-feedback/' + entry.id, 'PATCH', { action, ...(action === 'reply' ? { reply } : {}) })
+      const result = await sharingRequest<{ feedback: VisitorFeedback }>('/api/share-feedback/' + entry.id, 'PATCH', { action, ...(action === 'reply' || action === 'send' ? { reply } : {}), ...(requestId ? { requestId } : {}) })
       setEntries((current) => current.flatMap((value) => value.id !== entry.id ? [value] : (filter === 'pending') !== (result.feedback.reviewStatus === 'pending') ? [] : [result.feedback]))
       window.dispatchEvent(new Event(COMMENTS_CHANGED_EVENT))
-      setMessage(action === 'approve' ? 'Outfit approved and saved to Outfits.' : action === 'decline' ? 'Suggestion declined.' : action === 'resolve' ? 'Comment marked resolved.' : action === 'reopen' ? 'Reopened for review.' : 'Reply saved.')
+      setMessage(action === 'approve' ? 'Outfit approved and saved to Outfits.' : action === 'decline' ? 'Suggestion declined.' : action === 'resolve' ? 'Comment marked resolved.' : action === 'reopen' ? 'Reopened for review.' : action === 'send' ? 'Reply sent.' : 'Reply saved.')
       return true
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not review this comment.'); return false }
     finally { setBusyId('') }
