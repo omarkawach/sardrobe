@@ -125,6 +125,13 @@ try {
   async function chooseSeason(value) {
     await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
     await guestPage.getByRole('option', { name: value, exact: true }).click()
+    const placement = await guestPage.locator('.shared-filterbar').evaluate(bar => {
+      const category = bar.querySelector('.shared-filters')?.getBoundingClientRect()
+      const season = bar.querySelector('.shared-season-filter').getBoundingClientRect()
+      return { gap: season.left - (category?.right ?? bar.getBoundingClientRect().left), hasCategories: Boolean(category) }
+    })
+    assert.ok(placement.gap >= -.5 && placement.gap <= (placement.hasCategories ? 12 : 1), 'Season should sit beside the categories, or at the left edge for outfits')
+
   }
   await chooseSeason('Summer')
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toBeVisible()
