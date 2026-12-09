@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUp, Check, Ellipsis, RotateCcw, Trash2, X } from 'lucid
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
 import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
-import { sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
+import { matchesSharedPieceSearch, sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
 import { FeedbackMedia } from './FeedbackMedia'
 import { PieceImage, SharedLookImage } from './SharedImages'
 
@@ -134,7 +134,7 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
   }, [threadId])
   const pieces = useMemo(() => [...new Map([...collection.items, ...collection.outfits.flatMap((look) => look.items)].map((item) => [item.id, item])).values()], [collection])
   const visibleEntries = entries.filter(entry => entry.reviewStatus === 'pending')
-  const candidates = pieces.filter((piece) => [piece.name, piece.category, piece.color].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const candidates = pieces.filter(piece => matchesSharedPieceSearch(piece, query))
   const targetQuery = '?targetType=' + target.type + (target.id ? '&targetId=' + encodeURIComponent(target.id) : '')
   useEffect(() => {
     const controller = new AbortController()

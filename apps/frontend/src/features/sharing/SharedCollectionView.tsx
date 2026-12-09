@@ -2,7 +2,7 @@ import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogP
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Grid2X2, MessageSquare, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { SEASONS, csvToArray } from '../wardrobe/domain'
-import type { FeedbackTarget, SharedCollection, SharedLook, SharedPiece } from './domain'
+import { matchesSharedPieceSearch, type FeedbackTarget, type SharedCollection, type SharedLook, type SharedPiece } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
 import { useVisitorSharingTools } from './webmcp'
 import { VisitorFeedbackDialog } from './FeedbackPanel'
@@ -52,8 +52,7 @@ export function SharedCollectionView() {
   const single = collection?.scope === 'outfit'
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))].sort(), [items])
   const filteredItems = useMemo(() => items.filter((item) =>
-    (category === 'All' || item.category === category) && (season === 'All' || csvToArray(item.season ?? '').includes(season)) && (!query.trim()
-      || [item.name, item.description, item.category, item.subcategory, item.color].join(' ').toLowerCase().includes(query.trim().toLowerCase()))), [items, category, season, query])
+    (category === 'All' || item.category === category) && (season === 'All' || csvToArray(item.season ?? '').includes(season)) && matchesSharedPieceSearch(item, query)), [items, category, season, query])
   const filteredLooks = useMemo(() => looks.filter((look) => (season === 'All' || csvToArray(look.season ?? '').includes(season)) && (!query.trim()
     || [look.name, look.description, look.occasion, look.season].join(' ').toLowerCase().includes(query.trim().toLowerCase()))), [looks, season, query])
   const piecePool = single ? looks[0]?.items ?? emptyPieces : filteredItems

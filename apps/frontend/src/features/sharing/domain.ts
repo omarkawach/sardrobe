@@ -21,6 +21,10 @@ export type SharedPiece = {
   color: string | null
   media: { url: string; width: number | null; height: number | null } | null
 }
+export function matchesSharedPieceSearch(piece: SharedPiece, query: string) {
+  return [piece.name, piece.description, piece.category, piece.subcategory, piece.color, piece.season]
+    .join(' ').toLowerCase().includes(query.trim().toLowerCase())
+}
 export type SharedLook = {
   id: string
   name: string

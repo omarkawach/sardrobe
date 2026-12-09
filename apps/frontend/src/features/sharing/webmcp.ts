@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { useWebMcpTool } from '../webmcp/useWebMcpTool'
 import { downscaleImage, blobToBase64 } from '../webmcp/imageEncoding'
 import { defaultZIndexForPlacement, legacyPositionFor } from '../outfits/domain'
-import { sharingRequest, type FeedbackPage, type ShareLink, type SharedCollection, type SharedLook, type SharedPiece } from './domain'
+import { matchesSharedPieceSearch, sharingRequest, type FeedbackPage, type ShareLink, type SharedCollection, type SharedLook, type SharedPiece } from './domain'
 import { sharedLookLayout } from './SharedImages'
 
 export const SHARING_CHANGED_EVENT = 'sardrobe:sharing-changed'
@@ -149,7 +149,7 @@ export function useVisitorSharingTools() {
       const args = readInput.omit({ outfitId: true }).parse(input), collection = await visitorRequest<SharedCollection>('', signal)
       const items = visiblePieces(collection)
       if (args.action === 'get') return { item: find(items, args.itemId, 'itemId') }
-      const filtered = items.filter(item => (!args.season || csvToArray(item.season ?? '').includes(args.season)) && (!args.query || [item.name, item.description, item.category, item.color, item.subcategory, item.season].join(' ').toLowerCase().includes(args.query.toLowerCase()))).slice(0, args.limit ?? 100)
+      const filtered = items.filter(item => (!args.season || csvToArray(item.season ?? '').includes(args.season)) && matchesSharedPieceSearch(item, args.query ?? '')).slice(0, args.limit ?? 100)
       return { count: filtered.length, items: filtered }
     },
   })

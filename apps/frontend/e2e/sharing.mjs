@@ -55,7 +55,7 @@ try {
     const response = await owner.request.post(app.origin + '/api/wardrobe/items', { multipart: {
       name: index ? 'Blue trousers' : 'Red top', category: index ? 'Bottoms' : 'Tops', color: index ? 'Blue' : 'Red',
       description: index ? 'Wide-leg trousers, worn with flat shoes.' : 'A cotton top with a round neckline.',
-      notes: 'PRIVATE ITEM NOTES', season: index ? 'Winter' : 'Spring,Summer', status: 'owned',
+      notes: 'PRIVATE ITEM NOTES', season: index ? 'Fall,Winter' : 'Spring,Summer', status: 'owned',
       cutout: { name: 'fixture.webp', mimeType: 'image/webp', buffer: Buffer.from(photo, 'base64') },
     } })
     assert.equal(response.status(), 201)
@@ -278,6 +278,15 @@ try {
   await expect(feedbackDialog.locator('label .shared-required')).toHaveCount(3)
   await expect(feedbackDialog.locator('.shared-feedback-piece-label .shared-required')).toHaveCount(1)
   await feedbackDialog.getByRole('textbox', { name: 'Outfit name', exact: true }).fill('Red and blue together')
+  await feedbackDialog.getByRole('textbox', { name: 'Find pieces', exact: true }).fill('  FALL  ')
+  const picker = feedbackDialog.getByRole('group', { name: 'Choose outfit pieces' })
+  await expect(picker.getByRole('button', { name: 'Blue trousers', exact: true })).toBeVisible()
+  await expect(picker.getByRole('button', { name: 'Red top', exact: true })).toHaveCount(0)
+  await feedbackDialog.getByRole('textbox', { name: 'Find pieces', exact: true }).fill('round neckline')
+  await expect(picker.getByRole('button', { name: 'Red top', exact: true })).toBeVisible()
+  await expect(picker.getByRole('button', { name: 'Blue trousers', exact: true })).toHaveCount(0)
+  await feedbackDialog.getByRole('textbox', { name: 'Find pieces', exact: true }).fill('')
+
   await feedbackDialog.getByRole('group', { name: 'Choose outfit pieces' }).getByRole('button', { name: 'Red top', exact: true }).click()
   await feedbackDialog.getByRole('group', { name: 'Choose outfit pieces' }).getByRole('button', { name: 'Blue trousers', exact: true }).click()
   await expect(feedbackDialog.locator('.shared-feedback-preview img')).toHaveCount(2)
@@ -583,6 +592,9 @@ try {
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toHaveCount(0)
   await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
   await guestPage.getByRole('option', { name: 'All categories', exact: true }).click()
+  await guestPage.getByRole('textbox', { name: 'Search wardrobe' }).fill('fall')
+  await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()
+  await expect(guestPage.getByRole('button', { name: /^Red top/ })).toHaveCount(0)
   await guestPage.getByRole('textbox', { name: 'Search wardrobe' }).fill('round neckline')
   await expect(guestPage.locator('.shared-card')).toHaveCount(1)
   await guestPage.getByRole('button', { name: /^Red top/ }).click()
