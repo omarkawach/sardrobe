@@ -183,39 +183,37 @@ try {
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
   }
 
-  async function checkStatusMark(page, name) {
-    const mark = page.getByRole('img', { name, exact: true }).first()
-    await expect(mark).toBeVisible()
-    const contrast = await mark.evaluate(el => {
-      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1
-      const ctx = canvas.getContext('2d')
-      const lum = color => {
-        ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1)
-        const rgb = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-        return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722
-      }
-      const foreground = lum(getComputedStyle(el).color)
-      const background = lum(getComputedStyle(el.closest('.owner-comments, .shared-feedback-dialog')).backgroundColor)
-      return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05)
-    })
-    assert.ok(contrast >= 3, name + ' status icon must have at least 3:1 contrast')
-    await page.keyboard.press('Tab')
-    await mark.focus()
-    await expect(mark).toBeFocused()
-    await expect(page.locator('.tooltip__popup').filter({ hasText: name })).toBeVisible()
-    await page.keyboard.press('Escape')
+  async function openThread(page, text) {
+    await page.getByRole('navigation', { name: 'Comment threads', exact: true }).getByRole('button').filter({ hasText: text }).click()
+    await expect(page.getByRole('region', { name: 'Conversation', exact: true })).toBeVisible()
+  }
+  async function checkReviewOutcome(page, name) {
+    await expect(page.locator('.owner-comment-decision').filter({ hasText: name }).first()).toBeVisible()
+    await expect(page.locator('.shared-feedback-status-mark')).toHaveCount(0)
   }
   async function checkCommentControls(page, minimumSize = 24) {
     const rows = await page.locator('.owner-comments .shared-feedback-entry').evaluateAll(entries => entries.map(entry => {
       const content = entry.querySelector('.shared-feedback-content').getBoundingClientRect()
       const author = entry.querySelector('.shared-feedback-author strong').getBoundingClientRect()
       const media = entry.querySelector('.owner-comment-media')?.getBoundingClientRect()
+      const reference = entry.querySelector('.owner-comment-reference')?.getBoundingClientRect()
+      const title = entry.querySelector('.owner-comment-reference h3')?.getBoundingClientRect()
+      const body = entry.querySelector('.shared-feedback-body').getBoundingClientRect()
       const reply = entry.querySelector('.shared-feedback-reply')?.getBoundingClientRect()
-      return { textLeft: content.left, authorTop: author.top, mediaTop: media?.top, replyLeft: reply?.left }
+      return { textLeft: content.left, authorTop: author.top, bodyLeft: body.left, media, reference, title, replyLeft: reply?.left }
     }))
     for (const row of rows) {
       assert.ok(Math.abs(row.textLeft - rows[0].textLeft) < 1, 'Comments should share a text column, including general comments')
-      if (row.mediaTop !== undefined) assert.ok(Math.abs(row.mediaTop - row.authorTop) < 1, 'Photo and author should start on the same line')
+      assert.ok(Math.abs(row.bodyLeft - row.textLeft) < 1, 'Comment and author should share a text column')
+      if (row.reference) {
+        assert.ok(Math.abs(row.reference.left - row.textLeft) < 1, 'Reference and conversation should share a left edge')
+        assert.ok(row.reference.bottom < row.authorTop, 'Reference should be separate from the conversation')
+        assert.ok(row.title.top >= row.reference.top && row.title.bottom <= row.reference.bottom, 'Reference title must fit its attachment')
+        if (row.media) {
+          assert.ok(row.media.top >= row.reference.top && row.media.bottom <= row.reference.bottom, 'Photo must fit the reference block')
+          assert.ok(row.media.right < row.title.left, 'Photo and title must not overlap')
+        }
+      }
       if (row.replyLeft !== undefined) assert.ok(Math.abs(row.replyLeft - row.textLeft) < 1, 'Replies should align with their comment text')
     }
 
@@ -298,6 +296,7 @@ try {
   await expect(ownerComments.getByText(critique, { exact: true })).toBeVisible()
   const suggestionPreview = await ownerComments.locator('.owner-comment-media').first().boundingBox()
   assert.ok(suggestionPreview.height <= 120, 'Suggestion preview should fit a compact review row')
+  await openThread(ownerPage, critique)
   const critiqueEntry = ownerComments.locator('article').filter({ hasText: critique })
   await expect(critiqueEntry.locator('.owner-comment-media')).toHaveCount(0)
   await checkCommentControls(ownerPage)
@@ -321,6 +320,12 @@ try {
   await expect(ownerComments.getByText(critique, { exact: true })).toHaveCount(0)
   await expect(ownerPage.getByRole('button', { name: 'Comments, 1 to review', exact: true })).toBeVisible()
   await ownerPage.setViewportSize({ width: 390, height: 844 })
+  await expect(ownerPage.getByRole('navigation', { name: 'Comment threads', exact: true })).toBeVisible()
+  await expect(ownerPage.getByRole('region', { name: 'Conversation', exact: true })).toBeHidden()
+  await openThread(ownerPage, 'Red and blue together')
+  await ownerPage.getByRole('region', { name: 'Conversation', exact: true }).getByRole('button', { name: 'Comments', exact: true }).click()
+  await expect(ownerPage.getByRole('navigation', { name: 'Comment threads', exact: true }).getByRole('button').first()).toBeFocused()
+  await openThread(ownerPage, 'Red and blue together')
   await checkCommentControls(ownerPage)
   await audit(ownerPage, '.owner-comments')
   const metaAlignment = await ownerComments.locator('.shared-feedback-content > header').first().evaluate((header) => ({ authorBottom: header.querySelector('strong').getBoundingClientRect().bottom, dateBottom: header.querySelector('time').getBoundingClientRect().bottom }))
@@ -342,6 +347,7 @@ try {
   // Headless pages may stay focused; explicitly simulate returning to the app.
   await ownerPage.evaluate(() => window.dispatchEvent(new Event('focus')))
   const returnedComment = ownerComments.locator('article').filter({ hasText: 'Could we try a summer outfit?' })
+  await openThread(ownerPage, 'Could we try a summer outfit?')
   await expect(returnedComment).toBeVisible()
   await expect(ownerPage.getByRole('button', { name: 'Comments, 2 to review', exact: true })).toBeVisible()
   await returnedComment.getByRole('button', { name: 'Comment options', exact: true }).click()
@@ -353,7 +359,8 @@ try {
   await expect(ownerComments.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   assert.ok(!(await (await owner.request.get(app.origin + '/api/outfits')).json()).outfits.some((outfit) => outfit.name === 'Red and blue together'))
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
-  await checkStatusMark(ownerPage, 'Declined')
+  await openThread(ownerPage, 'Red and blue together')
+  await checkReviewOutcome(ownerPage, 'Declined')
   await suggestionEntry.getByRole('button', { name: 'Comment options', exact: true }).click()
   await ownerPage.getByRole('menuitem', { name: 'Reopen', exact: true }).click()
   await expect(suggestionEntry).toHaveCount(0)
@@ -361,7 +368,8 @@ try {
   await suggestionEntry.getByRole('button', { name: 'Approve outfit', exact: true }).click()
   await expect(suggestionEntry).toHaveCount(0)
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
-  await checkStatusMark(ownerPage, 'Approved')
+  await openThread(ownerPage, 'Red and blue together')
+  await checkReviewOutcome(ownerPage, 'Added to outfits')
   const savedSuggestion = (await (await owner.request.get(app.origin + '/api/outfits')).json()).outfits.find((outfit) => outfit.name === 'Red and blue together')
   assert.ok(savedSuggestion)
   assert.deepEqual(savedSuggestion.items.map((item) => item.id).sort(), items.map((item) => item.id).sort())
@@ -369,7 +377,9 @@ try {
   await ownerPage.reload()
   await expect(ownerComments.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
-  await expect(suggestionEntry.getByRole('img', { name: 'Approved', exact: true })).toBeVisible()
+  await openThread(ownerPage, 'Red and blue together')
+  await expect(suggestionEntry.getByText('Added to outfits', { exact: true })).toBeVisible()
+  await openThread(ownerPage, critique)
   await expect(critiqueEntry.getByText('Resolved', { exact: true })).toBeVisible()
   await expect(ownerComments.getByRole('link', { name: 'View outfits', exact: true })).toHaveCount(0)
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
@@ -387,9 +397,11 @@ try {
   await darkComments.addInitScript(() => localStorage.setItem('sardrobe-theme-preference', 'dark'))
   await darkComments.goto(app.origin + '/app/#comments')
   await darkComments.getByRole('region', { name: 'Comments', exact: true }).getByRole('button', { name: 'Resolved', exact: true }).click()
+  await openThread(darkComments, critique)
   await expect(darkComments.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
   await checkCommentControls(darkComments)
-  await checkStatusMark(darkComments, 'Approved')
+  await openThread(darkComments, 'Red and blue together')
+  await checkReviewOutcome(darkComments, 'Added to outfits')
   await audit(darkComments, '.owner-comments')
   await darkComments.getByRole('button', { name: /^Open account menu for / }).click()
   await darkComments.getByRole('menuitem', { name: 'Share your Sardrobe', exact: true }).click()
@@ -406,6 +418,7 @@ try {
   await audit(ownerPage, '.owner-comments')
   await ownerPage.screenshot({ path: join(output, 'mobile-owner-comments.png'), fullPage: true })
   await ownerPage.setViewportSize({ width: 1280, height: 900 })
+  await openThread(ownerPage, critique)
   await critiqueEntry.getByRole('button', { name: 'Comment options', exact: true }).click()
   await ownerPage.getByRole('menuitem', { name: 'Reopen', exact: true }).click()
   await expect(critiqueEntry).toHaveCount(0)

@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
+import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu } from '@sardrobe/react-components'
 import { Check, Ellipsis, MessageSquare, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
@@ -6,15 +6,6 @@ import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 import { sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
 import { FeedbackMedia } from './FeedbackMedia'
 import { PieceImage, SharedLookImage } from './SharedImages'
-
-function SuggestionStatus({ entry, owner }: { entry: VisitorFeedback; owner: boolean }) {
-  if (entry.reviewStatus !== 'approved' && entry.reviewStatus !== 'declined') return null
-  const approved = entry.reviewStatus === 'approved'
-  const label = approved ? owner && !entry.approvedOutfitId ? 'Approved; saved outfit removed' : 'Approved' : 'Declined'
-  return <Tooltip><TooltipTrigger render={<span role="img" tabIndex={0} aria-label={label} className={'shared-feedback-status-mark shared-feedback-status-mark--' + entry.reviewStatus} />}>
-    {approved ? <Check size={16} strokeWidth={1.8} aria-hidden="true" /> : <X size={16} strokeWidth={1.8} aria-hidden="true" />}
-  </TooltipTrigger><TooltipPortal><TooltipPositioner side="top" sideOffset={5}><TooltipPopup>{label}</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
-}
 
 export function FeedbackEntries({ entries, owner = false, onDelete, onReview, busyId, confirming, onConfirm }: {
   entries: VisitorFeedback[]; owner?: boolean; onDelete?: (id: string) => void
@@ -24,9 +15,9 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
   const [editingId, setEditingId] = useState<string | null>(null)
   const [reply, setReply] = useState('')
   return <div className="shared-feedback-list">{entries.filter(entry => owner || entry.reviewStatus === 'pending').map((entry) => <article className="shared-feedback-entry" key={entry.id}>
-    {owner && (entry.suggestion || entry.context) ? <FeedbackMedia entry={entry} /> : null}
+    {owner ? entry.suggestion || entry.context || entry.targetName ? <FeedbackMedia entry={entry} /> : <h3 className="owner-comment-general-title">General comment</h3> : null}
     <div className="shared-feedback-content">
-    <header><div className="shared-feedback-author"><strong>{entry.authorName}</strong>{owner ? <span className="shared-feedback-target">{entry.targetName ?? (entry.suggestion ? 'Outfit suggestion' : 'General comment')}</span> : null}</div><div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+    <header><div className="shared-feedback-author"><strong>{entry.authorName}</strong></div><div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
       {owner ? <Menu.Root><Menu.Trigger render={<Button size="icon" type="button" variant="ghost" color="neutral" className="owner-comment-icon" aria-label="Comment options" title="Comment options" disabled={Boolean(busyId)} />}><Ellipsis size={16} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="owner-comment-options-positioner" side="bottom" align="end" sideOffset={5}><Menu.Popup className="owner-comment-options">
         {entry.reviewStatus === 'pending' && !entry.suggestion ? <Menu.Item onClick={() => void onReview?.(entry, 'resolve')}><Check size={14} strokeWidth={1.3} aria-hidden="true" />Mark resolved</Menu.Item> : null}
         {entry.ownerReply ? <Menu.Item onClick={() => { setEditingId(entry.id); setReply(entry.ownerReply!) }}><Pencil size={14} aria-hidden="true" />Edit reply</Menu.Item> : null}
@@ -35,9 +26,10 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
         <Menu.Item onClick={() => onConfirm?.(entry.id)}><Trash2 size={14} aria-hidden="true" />{entry.suggestion ? 'Remove suggestion' : 'Remove comment'}</Menu.Item>
       </Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
     </div></header>
-    {entry.suggestion ? owner ? <div className="owner-comment-suggestion"><div className="shared-feedback-suggestion-heading"><h3>{entry.suggestion.name}</h3><SuggestionStatus entry={entry} owner={owner} /></div><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div> : <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><div className="shared-feedback-suggestion-heading"><h3>{entry.suggestion.name}</h3><SuggestionStatus entry={entry} owner={owner} /></div><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div></div> : <p className="shared-feedback-body">{entry.body}</p>}
-    {owner && (entry.reviewStatus === 'resolved' || entry.reviewStatus === 'pending' && entry.suggestion || entry.reviewStatus === 'approved' && !entry.approvedOutfitId) ? <p className="shared-feedback-status">{entry.reviewStatus === 'resolved' ? 'Resolved' : entry.reviewStatus === 'approved' ? 'Saved outfit removed' : owner ? 'To review' : 'Awaiting review'}</p> : null}
-    {entry.ownerReply ? <div className="shared-feedback-reply"><strong>Owner reply</strong><p>{entry.ownerReply}</p></div> : null}
+    {entry.suggestion && !owner ? <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><h3>{entry.suggestion.name}</h3><p>{entry.body}</p></div></div> : <p className="shared-feedback-body">{entry.body}</p>}
+    {entry.suggestion?.unavailableItems ? <p className="shared-feedback-status">{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}
+    {owner && !entry.suggestion && !entry.context && !entry.targetName && entry.reviewStatus === 'resolved' ? <p className="shared-feedback-status">Resolved</p> : null}
+    {entry.ownerReply ? <div className="shared-feedback-reply"><strong>{owner ? 'You' : 'Owner reply'}</strong><p>{entry.ownerReply}</p></div> : null}
     {owner ? <>
       {entry.reviewStatus === 'pending' && entry.suggestion || !entry.ownerReply ? <div className="shared-feedback-actions">
         {entry.reviewStatus === 'pending' && entry.suggestion ? <Button size="xs" type="button" variant="outline" color="neutral" aria-label="Approve outfit" disabled={Boolean(busyId) || Boolean(entry.suggestion.unavailableItems)} onClick={() => void onReview?.(entry, 'approve')}><Check size={14} strokeWidth={1.3} aria-hidden="true" />Approve</Button> : null}

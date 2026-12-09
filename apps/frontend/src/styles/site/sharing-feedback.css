@@ -54,15 +54,6 @@
 
 .shared-feedback-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-block-start: .8rem; }
 .shared-feedback-status { margin: .65rem 0 0; font: 500 .78rem/1.5 var(--sardrobe-font-family-data); color: var(--landing-muted); }
-/* Status marks share the title row and are informational, not action buttons. */
-.shared-feedback-suggestion-heading { display: flex; align-items: center; gap: .3rem; }
-.shared-feedback-suggestion-heading h3 { min-inline-size: 0; }
-.owner-comment-suggestion .shared-feedback-suggestion-heading { margin-block-start: .35rem; }
-.owner-comment-suggestion .shared-feedback-suggestion-heading h3 { margin: 0; }
-.shared-feedback-status-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; inline-size: 1.5rem; block-size: 1.5rem; border-radius: var(--sardrobe-border-radius-sm); cursor: help; }
-.shared-feedback-status-mark--approved { color: var(--sardrobe-success-seed); }
-.shared-feedback-status-mark--declined { color: var(--sardrobe-destructive-text-colorful); }
-.shared-feedback-status-mark:focus-visible { outline: var(--sardrobe-focus-width) solid var(--landing-ink); outline-offset: 2px; }
 .shared-feedback-reply { border-inline-start: 2px solid var(--landing-line); padding-inline-start: .8rem; margin-block-start: 1rem; }
 .shared-feedback-reply strong { font: 500 .8rem/1.5 var(--sardrobe-font-family-data); }
 .shared-feedback-reply p { margin: .3rem 0 0; font-size: .85rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }

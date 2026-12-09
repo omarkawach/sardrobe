@@ -93,6 +93,7 @@ try {
 
   await page.reload()
   assert.ok((await call(page, 'sharing_feedback', { action: 'read' })).feedback.some(entry => entry.id === comment.feedbackId))
+  await page.getByRole('navigation', { name: 'Comment threads', exact: true }).getByRole('button').filter({ hasText: 'Stylist work outfit' }).click()
   const thumbnail = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Stylist work outfit', exact: true }) }).locator('.owner-comment-media')
   await expect(thumbnail.locator('img')).toHaveCount(3)
   await expect.poll(() => thumbnail.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0))).toBe(true)
@@ -113,6 +114,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 })
   const thread = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
   assert.equal(thread.feedback.context.id, pieces[0].id)
+  await page.getByRole('navigation', { name: 'Comment threads', exact: true }).getByRole('button').filter({ hasText: critique.body }).click()
   const referencedPiece = page.getByRole('button', { name: 'View Cotton top', exact: true })
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
@@ -141,6 +143,7 @@ try {
   await expect(page.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   assert.equal((await call(page, 'sharing_feedback', { action: 'read', status: 'completed' })).feedback.length, 2)
   await page.getByRole('button', { name: 'Resolved', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Comment threads', exact: true }).getByRole('button').filter({ hasText: critique.body }).click()
   await expect(page.getByText('Thanks, I will try that.', { exact: true })).toBeVisible()
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.length, 0)
   await stylist.bringToFront()

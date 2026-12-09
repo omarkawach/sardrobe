@@ -1,7 +1,7 @@
 import { Button } from '@sardrobe/react-components'
 import { ClosetPanel, ClosetSectionHeader } from '../../components/closet/ClosetPrimitives'
 import { useEffect, useState } from 'react'
-import { FeedbackEntries } from './FeedbackPanel'
+import { FeedbackInbox } from './FeedbackInbox'
 import { sharingRequest, type FeedbackPage, type ReviewAction, type VisitorFeedback } from './domain'
 
 import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
@@ -90,7 +90,7 @@ export function OwnerCommentsView() {
     <div className="owner-comments__body">
     {error ? <p className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></p> : null}
     <p className="share-message" role="status">{message}</p>
-    <FeedbackEntries entries={entries} owner onDelete={(id) => void remove(id)} onReview={review} busyId={busyId || (loading ? 'loading' : '')} confirming={confirming} onConfirm={setConfirming} />
+    <FeedbackInbox key={filter} entries={entries} owner onDelete={(id) => void remove(id)} onReview={review} busyId={busyId || (loading ? 'loading' : '')} confirming={confirming} onConfirm={setConfirming} />
     {loading ? <p role="status">Loading comments…</p> : !entries.length && !error ? <p className="shared-feedback-disclosure">{filter === 'pending' ? 'Nothing waiting for review.' : 'No resolved comments or reviewed suggestions yet.'}</p> : null}
     {cursor ? <Button type="button" variant="ghost" color="neutral" disabled={loading || Boolean(busyId)} onClick={() => void loadOlder()}>Load older comments</Button> : null}
     </div>

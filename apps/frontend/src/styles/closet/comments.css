@@ -2,30 +2,34 @@
   grid-template-rows: auto minmax(0, 1fr);
   color: var(--landing-ink);
   background: var(--landing-surface);
+  container: comments / inline-size;
 }
 .owner-comments__header { display: flex; align-items: center; min-block-size: 2.7rem; }
 .owner-comments__header h1 { display: block; }
 .owner-comments__header .shared-tabs { flex-shrink: 0; }
 .owner-comments__header .shared-tabs button { min-block-size: 2.25rem; padding: .4rem .65rem; font-size: .8rem; }
-.owner-comments__body { margin: -.35rem; padding: .35rem; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.owner-comments .shared-feedback-entry { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); align-items: start; gap: .85rem; padding-block: .85rem; }
-.owner-comments .shared-feedback-content { grid-column: 2; grid-row: 1; min-inline-size: 0; }
-.owner-comment-media { display: block; grid-column: 1; grid-row: 1; align-self: start; padding: 0; aspect-ratio: 4/5; cursor: pointer; color: inherit; inline-size: 100%; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 7px; overflow: hidden; background: var(--landing-background); }
-.owner-comment-media--item > img { display: block; inline-size: 100%; block-size: 100%; padding: .35rem; object-fit: contain; }
+.owner-comments__body { display: flex; flex-direction: column; margin: -.35rem; padding: .35rem; min-block-size: 0; }
+.owner-comments .shared-feedback-entry { display: flex; flex-direction: column; align-items: stretch; gap: .65rem; padding: 0; border: 0; }
+.owner-comments .shared-feedback-content { min-inline-size: 0; }
+.owner-comment-reference { display: flex; align-items: center; gap: .65rem; inline-size: 100%; padding-block-end: 1rem; border-block-end: var(--closet-hairline) solid var(--closet-rule); }
+.owner-comment-reference__details { min-inline-size: 0; }
+.owner-comment-reference h3 { margin: 0; font: 500 .95rem/1.4 var(--sardrobe-font-family-data); overflow-wrap: anywhere; }
+.owner-comment-reference p { margin: .2rem 0 0; color: var(--landing-muted); font: 400 .72rem/1.5 var(--sardrobe-font-family-data); }
+.owner-comment-reference .owner-comment-decision { color: var(--landing-ink); margin-block-start: .35rem; }
+.owner-comment-media { display: block; flex: 0 0 5rem; inline-size: 5rem; aspect-ratio: 4/5; padding: 0; cursor: pointer; color: inherit; border: 0; border-radius: 4px; background: transparent; }
+.owner-comment-media--item > img { display: block; inline-size: 100%; block-size: 100%; padding: .15rem; object-fit: contain; }
 .owner-comment-media:focus-visible { outline: max(2px, var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: var(--sardrobe-focus-offset); }
 .owner-comment-preview { inline-size: min(32rem, calc(100vw - 2rem)); }
 .owner-comment-preview__image { display: grid; place-items: center; margin-block-start: .75rem; }
 .owner-comment-preview__image > img { display: block; max-inline-size: 100%; max-block-size: 65dvh; object-fit: contain; }
 .owner-comment-preview__image > .shared-outfit-image { inline-size: min(100%, 52dvh); }
-.owner-comments .shared-feedback-content > header { align-items: start; gap: .75rem; font-size: .78rem; line-height: 1.4; }
+.owner-comments .shared-feedback-content > header { align-items: center; gap: .75rem; font-size: .78rem; line-height: 1.4; }
 .owner-comments .shared-feedback-content time { flex-shrink: 0; white-space: nowrap; font-size: .72rem; }
-.owner-comments .shared-feedback-target { margin: 0; font-size: .72rem; }
 .owner-comments .shared-feedback-author strong { font: 500 .78rem/1.4 var(--sardrobe-font-family-data); }
-.owner-comment-suggestion h3 { margin: .35rem 0 0; font: 500 .85rem/1.4 var(--sardrobe-font-family-data); }
-.owner-comments .shared-feedback-body, .owner-comment-suggestion p { margin: .35rem 0 0; font-size: .8rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.owner-comments .shared-feedback-body { margin: .35rem 0 0; font-size: .8rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .owner-comments .shared-feedback-status { margin-block-start: .4rem; font-size: .72rem; }
 .owner-comments .shared-feedback-actions { margin-block-start: .5rem; gap: .35rem; }
-.owner-comments .shared-feedback-reply { margin-block-start: .6rem; padding: .5rem .65rem; background: var(--landing-background); }
+.owner-comments .shared-feedback-reply { margin-block-start: .6rem; padding: .1rem 0 .1rem .65rem; background: transparent; max-inline-size: 80ch; }
 .owner-comments .shared-feedback-reply strong { font-size: .75rem; }
 .owner-comments .shared-feedback-reply p { font-size: .8rem; line-height: 1.5; }
 .owner-comments .shared-feedback-reply-form { margin-block-start: .65rem; }
@@ -33,11 +37,10 @@
 .owner-comments .share-message:empty { display: none; }
 @media (max-width: 42rem) {
   .owner-comment-preview { inline-size: 100%; }
-  .owner-comments .shared-feedback-entry { grid-template-columns: 4rem minmax(0, 1fr); gap: .65rem; }
   .owner-comments .shared-feedback-author { gap: .2rem .4rem; }
 }
 
-.owner-comments .owner-comment-header-actions { block-size: 1.1rem; display: flex; align-items: center; gap: .2rem; flex-shrink: 0; }
+.owner-comments .owner-comment-header-actions { display: flex; align-items: center; gap: .2rem; flex-shrink: 0; }
 .owner-comments .owner-comment-header-actions time { margin-inline-end: .4rem; }
 .owner-comments .owner-comment-icon { inline-size: 1.875rem; block-size: 1.875rem; min-inline-size: 1.875rem; padding: 0; border: 0; border-radius: var(--sardrobe-border-radius-lg); background: transparent; color: var(--landing-muted); }
 .owner-comments .owner-comment-icon:hover { color: var(--landing-ink); background: var(--landing-surface-strong); }
@@ -60,4 +63,30 @@
   .owner-comments .shared-feedback-actions .button,
   .owner-comments .shared-feedback-confirm .button,
   .owner-comments .owner-comment-icon { min-block-size: 2rem; }
+}
+
+.owner-comment-inbox { display: grid; grid-template-columns: 15rem minmax(0, 1fr); flex: 1; min-block-size: 0; }
+.owner-comment-threads { display: flex; flex-direction: column; gap: .25rem; min-block-size: 0; overflow-y: auto; padding: .35rem .75rem .35rem .35rem; overscroll-behavior: contain; }
+.owner-comment-thread { display: flex; align-items: start; gap: .6rem; flex: none; inline-size: 100%; min-inline-size: 0; padding: .65rem; border: var(--closet-hairline) solid transparent; border-radius: 7px; color: var(--landing-ink); background: transparent; text-align: start; cursor: pointer; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); }
+.owner-comment-thread:hover { background: var(--landing-background); }
+.owner-comment-thread[aria-current] { border-color: var(--closet-rule); background: var(--landing-background); }
+.owner-comment-thread:focus-visible { outline: max(2px, var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: 2px; }
+.owner-comment-thread__image { display: block; flex: 0 0 2.5rem; inline-size: 2.5rem; aspect-ratio: 4/5; }
+.owner-comment-thread__image > img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
+.owner-comment-thread__text { display: flex; flex-direction: column; gap: .2rem; min-inline-size: 0; }
+.owner-comment-thread__name { font-weight: 400; overflow-wrap: anywhere; }
+.owner-comment-thread__author { color: var(--landing-muted); font-size: .7rem; }
+.owner-comment-thread__snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2; overflow: clip; overflow-wrap: anywhere; }
+.owner-comment-conversation { min-inline-size: 0; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: .35rem .5rem .5rem 1.25rem; border-inline-start: var(--closet-hairline) solid var(--closet-rule); }
+.owner-comment-conversation:focus { outline: none; }
+.owner-comment-conversation > .shared-feedback-list { max-inline-size: 44rem; }
+.owner-comments .owner-comment-back { display: none; min-block-size: 1.875rem; margin-block-end: 1rem; font: 400 .75rem/1.3 var(--sardrobe-font-family-data); }
+.owner-comment-general-title { margin: 0 0 .4rem; font: 500 .95rem/1.4 var(--sardrobe-font-family-data); }
+@container comments (max-width: 40rem) {
+  .owner-comment-inbox { grid-template-columns: minmax(0, 1fr); }
+  .owner-comment-threads { padding: .35rem; }
+  .owner-comment-conversation { display: none; border: 0; padding: .35rem; }
+  .owner-comment-inbox[data-thread-open='true'] > .owner-comment-threads { display: none; }
+  .owner-comment-inbox[data-thread-open='true'] > .owner-comment-conversation { display: block; }
+  .owner-comments .owner-comment-back { display: inline-flex; }
 }
