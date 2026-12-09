@@ -279,7 +279,7 @@ body {
 .closet-nav-item,
 .closet-mobile-nav__item {
   color: var(--landing-ink);
-  font-weight: 520;
+  font-weight: 400;
   transition:
     background-color var(--closet-transition-duration) var(--closet-transition-easing),
     border-color var(--closet-transition-duration) var(--closet-transition-easing),
@@ -319,18 +319,18 @@ body {
 }
 
 .closet-filters-drawer .closet-field > span {
-  font-weight: 460;
+  font-weight: 400;
 }
 
 .closet-filters-drawer__section-label {
   font-family: var(--sardrobe-font-family-data);
   font-stretch: 108%;
-  font-weight: 520;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
 .closet-filters-drawer__actions .button {
-  font-weight: 520;
+  font-weight: 400;
 }
 
 .closet-library,
@@ -488,7 +488,7 @@ body {
 }
 
 .closet-draft-filter {
-  font-weight: 540;
+  font-weight: 400;
   transition:
     background-color var(--closet-transition-duration) var(--closet-transition-easing),
     border-color var(--closet-transition-duration) var(--closet-transition-easing),

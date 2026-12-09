@@ -131,7 +131,7 @@
 }
 
 .combobox__item[data-selected] {
-  font-weight: var(--sardrobe-font-weight-semibold);
+  font-weight: 400;
 }
 
 .combobox__item[data-disabled] {

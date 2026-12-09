@@ -276,7 +276,7 @@
   cursor: pointer;
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 850;
+  font-weight: 400;
 }
 
 .closet-draft-filter > span:last-child {
@@ -560,7 +560,7 @@
 .closet-field > span {
   color: var(--landing-muted);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .closet-field select,
@@ -1098,7 +1098,7 @@
     color: var(--landing-muted);
     cursor: pointer;
     font: inherit;
-    font-weight: 850;
+    font-weight: 400;
   }
 
   .closet-import-mobile-switch__button--active {

@@ -52,7 +52,7 @@ body {
   border-radius: 0 0 0.8rem 0.8rem;
   background: var(--landing-accent);
   color: var(--landing-button-text);
-  font-weight: 700;
+  font-weight: 400;
   text-decoration: none;
   transition: transform 160ms ease;
 }

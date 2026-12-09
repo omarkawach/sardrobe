@@ -20,6 +20,14 @@ try {
   await owner.addCookies([app.cookie])
   ownerPage = await owner.newPage()
   const guestPage = await guest.newPage()
+  async function checkRegularControls(page, selector) {
+    const weights = await page.locator(selector).evaluateAll(controls => controls.map(control => ({
+      text: control.textContent?.trim() || control.getAttribute('aria-label') || control.getAttribute('placeholder'),
+      weight: getComputedStyle(control).fontWeight
+    })))
+    assert.ok(weights.length > 0, 'Expected rendered controls to check')
+    for (const control of weights) assert.equal(control.weight, '400', 'Control labels should use regular weight: ' + control.text)
+  }
   async function openSharing() {
     await ownerPage.getByRole('button', { name: /^Open account menu for / }).click()
     await expect(ownerPage.getByRole('menuitem', { name: 'Comments', exact: true })).toHaveCount(0)
@@ -31,6 +39,9 @@ try {
   for (const page of [ownerPage, guestPage]) page.on('pageerror', (error) => errors.push(error.message))
   await ownerPage.goto(app.origin + '/app/#wardrobe')
   await expect(ownerPage.getByRole('heading', { name: 'Wardrobe', exact: true })).toBeVisible()
+  await checkRegularControls(ownerPage, '.closet-nav-item, .closet-library__actions .button, .closet-search .input')
+  await guestPage.goto(app.origin + '/')
+  await checkRegularControls(guestPage, '.button, .hero__demo-link, .guide-step__link, .guide-step__copy')
   const wardrobePanel = await ownerPage.locator('.closet-library__panel').boundingBox()
   const photos = await ownerPage.evaluate(() => ['#d02020', '#2020d0'].map((color) => {
     const canvas = document.createElement('canvas')
@@ -85,6 +96,7 @@ try {
   await sharing.getByRole('button', { name: 'Create link', exact: true }).click()
   const linkInput = sharing.getByRole('textbox', { name: 'Shareable link' })
   await expect(linkInput).toBeVisible()
+  await checkRegularControls(ownerPage, '.share-dialog .button')
   const originalUrl = await linkInput.inputValue()
   assert.match(new URL(originalUrl).pathname, /^\/s\/[a-f0-9]{64}$/)
   await audit(ownerPage, '.share-dialog')
@@ -122,6 +134,7 @@ try {
   await expect(guestPage.getByRole('heading', { name: "Alex's Sardrobe", exact: true })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toBeVisible()
   await expect(guestPage.getByText(itemDescription, { exact: true })).toBeVisible()
+  await checkRegularControls(guestPage, '.shared-header .button, .shared-search > .input, .shared-filterbar .select__trigger')
   async function chooseSeason(value) {
     await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
     await guestPage.getByRole('option', { name: value, exact: true }).click()

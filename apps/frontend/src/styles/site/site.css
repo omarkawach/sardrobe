@@ -146,6 +146,10 @@
   font-weight: 700;
 }
 
+.site-user-menu__trigger .site-user-menu__name {
+  font-weight: 400;
+}
+
 .site-user-menu__email {
   color: var(--landing-muted);
   font-size: 0.82rem;
@@ -385,7 +389,7 @@
   background: transparent;
   color: var(--landing-ink);
   font-size: 0.94rem;
-  font-weight: 800;
+  font-weight: 400;
   text-decoration: none;
 }
 
@@ -643,7 +647,7 @@
   border-radius: 0.5rem;
   font: inherit;
   font-size: 0.94rem;
-  font-weight: 800;
+  font-weight: 400;
   text-decoration: none;
 }
 
@@ -748,7 +752,7 @@
   border-radius: 0.85rem;
   background: var(--landing-accent);
   color: var(--landing-button-text);
-  font-weight: 700;
+  font-weight: 400;
   text-decoration: none;
   box-shadow:
     0 0.55rem 1.15rem rgb(53 34 8 / 0.1),

@@ -175,7 +175,7 @@
   padding-inline: 1rem;
   font-family: var(--sardrobe-font-family);
   font-size: 0.875rem;
-  font-weight: var(--sardrobe-font-weight-semibold);
+  font-weight: 400;
   color: var(--sardrobe-text-body);
   background-color: var(--sardrobe-neutral-fill-softer);
   border: none;

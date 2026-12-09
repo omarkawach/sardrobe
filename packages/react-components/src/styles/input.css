@@ -4,6 +4,7 @@
   height: var(--sardrobe-form-control-height-md);
   padding-block: 0.5rem;
   padding-inline: 0.75rem;
+  font-weight: 400;
   font-family: var(--sardrobe-font-family);
   font-size: var(--sardrobe-form-control-font-size-md);
   line-height: 1.25;
