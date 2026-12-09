@@ -1,6 +1,6 @@
 import { Button } from '@sardrobe/react-components'
 import { ClosetPanel, ClosetSectionHeader } from '../../components/closet/ClosetPrimitives'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FeedbackInbox } from './FeedbackInbox'
 import { sharingRequest, type FeedbackPage, type ReviewAction, type VisitorFeedback } from './domain'
 
@@ -27,6 +27,7 @@ export function usePendingCommentCount() {
 }
 
 export function OwnerCommentsView() {
+  const loadedPath = useRef<string | null>(null)
   const [entries, setEntries] = useState<VisitorFeedback[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [filter, setFilter] = useState<'pending' | 'completed'>('pending')
@@ -39,20 +40,24 @@ export function OwnerCommentsView() {
   useSharingRefresh(COMMENTS_CHANGED_EVENT, () => setReload(value => value + 1))
   const path = '/api/share-feedback?status=' + filter
   useEffect(() => {
-    const refresh = () => setReload((value) => value + 1)
+    const refresh = () => { if (!document.hidden) setReload((value) => value + 1) }
     const onVisible = () => { if (!document.hidden) refresh() }
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', onVisible)
-    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onVisible) }
+    const interval = window.setInterval(refresh, 10000)
+    return () => { window.clearInterval(interval); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true); setError(''); setConfirming(null)
+    const foreground = loadedPath.current !== path
+    if (foreground) { setLoading(true); setConfirming(null) }
+    setError('')
     void sharingRequest<FeedbackPage>(path, 'GET', undefined, controller.signal).then((page) => {
       if (controller.signal.aborted) return
+      loadedPath.current = path
       setEntries(page.feedback); setCursor(page.nextCursor)
     }).catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : 'Could not load comments.') })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted && foreground) setLoading(false) })
     return () => controller.abort()
   }, [path, reload])
   async function loadOlder() {

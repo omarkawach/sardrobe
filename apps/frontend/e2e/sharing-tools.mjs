@@ -138,6 +138,14 @@ try {
   const conversation = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
   assert.equal(conversation.feedback.replies.length, 1, 'Retrying Send must not duplicate a message')
   assert.equal(conversation.feedback.replies[0].body, messageRequest.reply)
+  const visitorReplyRequest = { action: 'reply', feedbackId: comment.feedbackId, requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'Try the jacket open, then compare the silhouette.' }
+  await call(stylist, 'sharing_feedback', visitorReplyRequest)
+  await call(stylist, 'sharing_feedback', visitorReplyRequest)
+  const exchange = await call(page, 'sharing_feedback', { action: 'read', feedbackId: comment.feedbackId })
+  assert.equal(exchange.feedback.replies.length, 2, 'A visitor reply must stay in the original thread and be safe to retry')
+  assert.equal(exchange.feedback.replies[1].author, 'visitor')
+  assert.equal(exchange.feedback.replies[1].authorName, 'Test stylist')
+
   await assert.rejects(call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, reply: 'Replace the sent reply' }), { name: 'OperationError' })
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback[0].replies[0].body, messageRequest.reply)
   const resolved = await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, reply: 'Thanks, I will try that.', requestId: crypto.randomUUID(), decision: 'resolve' })

@@ -109,7 +109,7 @@ function feedbackView(row: Feedback, content: Collection, owner = false) {
   const target = row.targetType === 'item' ? pieces.get(row.targetId!) : content.outfits.find((look) => look.id === row.targetId)
   return {
     id: row.id, authorName: row.authorName, body: row.body, createdAt: row.createdAt,
-    replies: [...(row.ownerReply ? [{ id: 'legacy-' + row.id, body: row.ownerReply, createdAt: row.repliedAt?.toISOString() ?? row.createdAt.toISOString() }] : []), ...row.replyMessages],
+    replies: [...(row.ownerReply ? [{ id: 'legacy-' + row.id, body: row.ownerReply, author: 'owner' as const, createdAt: row.repliedAt?.toISOString() ?? row.createdAt.toISOString() }] : []), ...row.replyMessages.map(message => ({ ...message, author: message.author ?? 'owner' }))],
     reviewStatus: row.reviewStatus, ownerReply: row.ownerReply, repliedAt: row.repliedAt, reviewedAt: row.reviewedAt,
     ...(owner ? { approvedOutfitId: row.approvedOutfitId } : {}),
     targetType: row.targetType, targetId: row.targetId, targetName: row.targetType === 'gallery' ? null : target?.name ?? 'Removed ' + (row.targetType === 'item' ? 'item' : 'outfit'),
@@ -123,6 +123,12 @@ function feedbackView(row: Feedback, content: Collection, owner = false) {
     } : null,
   }
 }
+function visibleFeedback(row: Feedback, content: Collection) {
+  const pieces = collectionPieces(content)
+  return row.reviewStatus === 'pending'
+    && (row.targetType === 'gallery' || (row.targetType === 'item' ? pieces.has(row.targetId!) : content.outfits.some(look => look.id === row.targetId)))
+    && (!row.suggestionItems || row.suggestionItems.every(item => pieces.has(item.itemId)))
+}
 async function feedbackPage(db: Database, ownerId: string, linkId: string | null, before: string | undefined, target?: { type: 'gallery' | 'item' | 'outfit'; id?: string }, status?: Feedback['reviewStatus'] | 'completed') {
   const boundary = and(linkId ? eq(shareFeedback.shareLinkId, linkId) : eq(shareFeedback.userId, ownerId),
     target ? eq(shareFeedback.targetType, target.type) : undefined, target?.id ? eq(shareFeedback.targetId, target.id) : undefined, status === 'completed' ? ne(shareFeedback.reviewStatus, 'pending') : status ? eq(shareFeedback.reviewStatus, status) : undefined)
@@ -135,7 +141,7 @@ async function feedbackPage(db: Database, ownerId: string, linkId: string | null
 }
 
 // One transaction and a stable outfit ID make approval safe to retry, including concurrent requests.
-async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, message?: { id: string; body: string; createdAt: string }) {
+async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, message?: { id: string; body: string; createdAt: string; author: 'owner' }) {
   const now = Date.now()
   await binding.batch([
     binding.prepare(`INSERT INTO outfits (id,user_id,name,description,status,created_at,updated_at)
@@ -175,6 +181,15 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
   router.use('/share-links', privateHeaders)
   router.use('/share-links/*', privateHeaders)
   router.use('/shared/*', privateHeaders)
+  router.use('/shared/*', async (c, next) => {
+    if (c.req.method === 'POST') {
+      if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) return c.json({ error: 'Send feedback as JSON.' }, 415)
+      const forwardedHost = c.req.header('x-forwarded-host')
+      const publicOrigin = forwardedHost ? (c.req.header('x-forwarded-proto') ?? 'https') + '://' + forwardedHost : new URL(c.req.url).origin
+      if (c.req.header('origin') && c.req.header('origin') !== publicOrigin) return c.json({ error: 'Submit feedback from the shared gallery.' }, 403)
+    }
+    await next()
+  })
   router.use('/share-feedback', privateHeaders)
   router.use('/share-feedback/*', privateHeaders)
 
@@ -214,12 +229,12 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const row = await db.select().from(shareFeedback).where(condition).get()
     if (!row) return c.json({ error: 'Comment not found' }, 404)
     const action = parsed.data.action
-    const message = parsed.data.reply && parsed.data.requestId ? { id: parsed.data.requestId, body: parsed.data.reply, createdAt: new Date().toISOString() } : undefined
+    const message = parsed.data.reply && parsed.data.requestId ? { id: parsed.data.requestId, body: parsed.data.reply, author: 'owner' as const, createdAt: new Date().toISOString() } : undefined
     const previousMessage = message ? row.replyMessages.find(value => value.id === message.id) : undefined
-    if (previousMessage && previousMessage.body !== message?.body) return c.json({ error: 'Sent replies cannot be edited. Send a new message instead.' }, 409)
+    if (previousMessage && (previousMessage.body !== message?.body || (previousMessage.author ?? 'owner') !== 'owner')) return c.json({ error: 'Sent replies cannot be edited. Send a new message instead.' }, 409)
     const replyFields = message ? { replyMessages: sql`CASE WHEN EXISTS (SELECT 1 FROM json_each(${shareFeedback.replyMessages}) WHERE json_extract(value, '$.id') = ${message.id}) THEN ${shareFeedback.replyMessages} ELSE json_insert(${shareFeedback.replyMessages}, '$[#]', json(${JSON.stringify(message)})) END` } : {}
     if (action === 'send') {
-      const message = { id: parsed.data.requestId, body: parsed.data.reply, createdAt: new Date().toISOString() }
+      const message = { id: parsed.data.requestId, body: parsed.data.reply, author: 'owner' as const, createdAt: new Date().toISOString() }
       // Append and deduplicate in one statement so retries and concurrent sends keep the full history.
       await db.update(shareFeedback).set({ replyMessages: sql`json_insert(${shareFeedback.replyMessages}, '$[#]', json(${JSON.stringify(message)}))` })
         .where(and(condition, sql`NOT EXISTS (SELECT 1 FROM json_each(${shareFeedback.replyMessages}) WHERE json_extract(value, '$.id') = ${message.id})`))
@@ -260,20 +275,37 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const link = await findLink(db, c.req.param('token'))
     if (!link) return c.json({ error: 'This link is no longer available.' }, 404)
     const content = await publicCollection(db, link)
-    const pieces = collectionPieces(content)
     const targetType = z.enum(['gallery', 'item', 'outfit']).optional().safeParse(c.req.query('targetType'))
     const targetId = c.req.query('targetId')
     if (!targetType.success || (targetType.data && targetType.data !== 'gallery' && !targetId) || targetId && !targetType.data) return c.json({ error: 'Choose a shared item or outfit.' }, 400)
     const page = await feedbackPage(db, link.userId, link.id, c.req.query('before'), targetType.data ? { type: targetType.data, ...(targetType.data !== 'gallery' ? { id: targetId } : {}) } : undefined, 'pending')
-    const visible = page.rows.filter((row) => (row.targetType === 'gallery' || (row.targetType === 'item' ? pieces.has(row.targetId!) : content.outfits.some((look) => look.id === row.targetId)))
-      && (!row.suggestionItems || row.suggestionItems.every((item) => pieces.has(item.itemId))))
+    const visible = page.rows.filter(row => visibleFeedback(row, content))
     return c.json({ feedback: visible.map((row) => feedbackView(row, content)), nextCursor: page.nextCursor, feedbackEnabled: link.feedbackEnabled })
   })
+  router.post('/shared/:token/feedback/:id/replies', bodyLimit({ maxSize: 8192 }), async (c) => {
+    const db = drizzle(c.env.DB)
+    const link = await findLink(db, c.req.param('token'))
+    if (!link) return c.json({ error: 'This link is no longer available.' }, 404)
+    if (!link.feedbackEnabled) return c.json({ error: 'The owner has closed visitor feedback.' }, 403)
+    const parsed = z.object({ requestId: z.uuid(), authorName: z.string().trim().min(1).max(60), body: z.string().trim().min(1).max(2000) }).strict().safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: 'Add your name and a reply of up to 2000 characters.' }, 400)
+    const condition = and(eq(shareFeedback.id, c.req.param('id')), eq(shareFeedback.shareLinkId, link.id), eq(shareFeedback.userId, link.userId))
+    const row = await db.select().from(shareFeedback).where(condition).get()
+    const content = await publicCollection(db, link)
+    if (!row || !visibleFeedback(row, content)) return c.json({ error: 'This conversation is no longer available.' }, 404)
+    const message = { id: parsed.data.requestId, body: parsed.data.body, author: 'visitor' as const, authorName: parsed.data.authorName, createdAt: new Date().toISOString() }
+    await db.update(shareFeedback).set({ replyMessages: sql`json_insert(${shareFeedback.replyMessages}, '$[#]', json(${JSON.stringify(message)}))` })
+      .where(and(condition, eq(shareFeedback.reviewStatus, 'pending'),
+        sql`EXISTS (SELECT 1 FROM share_links WHERE id=${link.id} AND token=${link.token} AND feedback_enabled=1 AND updated_at=${link.updatedAt.getTime()} AND scope=${link.scope})`,
+        sql`NOT EXISTS (SELECT 1 FROM json_each(${shareFeedback.replyMessages}) WHERE json_extract(value, '$.id') = ${message.id})`))
+    const updated = await db.select().from(shareFeedback).where(condition).get()
+    if (!updated || updated.reviewStatus !== 'pending') return c.json({ error: 'This conversation is no longer available.' }, 404)
+    const saved = updated.replyMessages.find(value => value.id === message.id)
+    if (!saved) return c.json({ error: 'Sharing settings changed. Refresh before replying.' }, 409)
+    if (saved.body !== message.body || saved.author !== 'visitor' || saved.authorName !== message.authorName) return c.json({ error: 'This message ID was already used. Send a new reply.' }, 409)
+    return c.json({ feedback: feedbackView(updated, content) }, 201)
+  })
   router.post('/shared/:token/feedback', bodyLimit({ maxSize: 8192 }), async (c) => {
-    if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) return c.json({ error: 'Send feedback as JSON.' }, 415)
-    const forwardedHost = c.req.header('x-forwarded-host')
-    const publicOrigin = forwardedHost ? (c.req.header('x-forwarded-proto') ?? 'https') + '://' + forwardedHost : new URL(c.req.url).origin
-    if (c.req.header('origin') && c.req.header('origin') !== publicOrigin) return c.json({ error: 'Submit feedback from the shared gallery.' }, 403)
     const db = drizzle(c.env.DB)
     const link = await findLink(db, c.req.param('token'))
     if (!link) return c.json({ error: 'This link is no longer available.' }, 404)

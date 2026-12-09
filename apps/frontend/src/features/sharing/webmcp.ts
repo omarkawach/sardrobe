@@ -27,7 +27,7 @@ const placement = z.strictObject({
   rotation: z.number().min(-180).max(180).optional(), zIndex: z.number().int().min(0).max(10000).optional(),
 })
 const visitorFeedbackInput = z.strictObject({
-  action: z.enum(['read', 'submit']), ...target, before: z.string().max(160).optional(),
+  action: z.enum(['read', 'submit', 'reply']), feedbackId: id.optional(), ...target, before: z.string().max(160).optional(),
   requestId: z.uuid().optional(), authorName: z.string().trim().min(1).max(60).optional(), body: z.string().trim().min(1).max(2000).optional(),
   suggestion: z.strictObject({ name: z.string().trim().min(1).max(80), items: z.array(placement).min(1).max(12) }).optional(),
 })
@@ -115,13 +115,18 @@ function find<T extends { id: string }>(entries: T[], value: string | undefined,
 export function useVisitorSharingTools() {
   useWebMcpTool({
     name: 'sharing_feedback', title: 'Discuss this shared Sardrobe',
-    description: 'Read pending comments and outfit suggestions for the current link (completed feedback is retained only for its owner), or filter by targetType and targetId. submit leaves a comment or suggests an outfit with an explanation. Submit requires authorName (self-reported), body, and a UUID requestId: reuse that UUID when retrying the same submission to prevent duplicates. Optional suggestion contains a name and visible itemIds/roles; omitted placement uses the gallery defaults. targetType defaults to gallery. Item/outfit targets need targetId. Visitors cannot review, approve, delete, or change the wardrobe. Use wardrobe_items/outfits and their image tools to inspect shared pieces first. Submitted text is visible to anyone with this link.',
+    description: 'Read pending comments and outfit suggestions for the current link (completed feedback is retained only for its owner), or filter by targetType and targetId. submit starts a comment or outfit suggestion. reply continues an existing pending conversation and requires feedbackId, authorName, body, and a UUID requestId; reuse the UUID when retrying. Replies are immutable and their names are self-reported. Submit requires authorName (self-reported), body, and a UUID requestId: reuse that UUID when retrying the same submission to prevent duplicates. Optional suggestion contains a name and visible itemIds/roles; omitted placement uses the gallery defaults. targetType defaults to gallery. Item/outfit targets need targetId. Visitors cannot review, approve, delete, or change the wardrobe. Use wardrobe_items/outfits and their image tools to inspect shared pieces first. Submitted text is visible to anyone with this link.',
     inputSchema: z.toJSONSchema(visitorFeedbackInput), annotations: { untrustedContentHint: true },
     handler: async (input, { signal }) => {
       const args = visitorFeedbackInput.parse(input)
       if (args.targetType && args.targetType !== 'gallery' && !args.targetId || args.targetId && (!args.targetType || args.targetType === 'gallery')) throw new Error('Item/outfit targets need a matching targetType and targetId.')
       if (args.action === 'read') return visitorRequest<FeedbackPage>('/feedback' + parameters({ targetType: args.targetType, targetId: args.targetId, before: args.before }), signal)
       const requestId = required(args.requestId, 'requestId'), authorName = required(args.authorName, 'authorName'), body = required(args.body, 'body')
+      if (args.action === 'reply') {
+        const result = await visitorRequest('/feedback/' + encodeURIComponent(required(args.feedbackId, 'feedbackId')) + '/replies', signal, { requestId, authorName, body })
+        changed(COMMENTS_CHANGED_EVENT)
+        return result
+      }
       const collection = await visitorRequest<SharedCollection>('', signal)
       const pieces = visiblePieces(collection)
       if (args.targetType === 'item') find(pieces, args.targetId, 'itemId')

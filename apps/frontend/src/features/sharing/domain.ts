@@ -55,7 +55,7 @@ export type FeedbackTarget = { type: 'gallery' | 'item' | 'outfit'; id?: string;
 export type ReviewAction = 'approve' | 'decline' | 'resolve' | 'reopen' | 'send'
 export type VisitorFeedback = {
   reviewStatus: 'pending' | 'approved' | 'declined' | 'resolved'
-  replies?: Array<{ id: string; body: string; createdAt: string }>
+  replies?: Array<{ id: string; body: string; createdAt: string; author?: 'owner' | 'visitor'; authorName?: string }>
   ownerReply: string | null; repliedAt: string | null; reviewedAt: string | null; approvedOutfitId?: string | null
   id: string; authorName: string; body: string; createdAt: string
   targetType: FeedbackTarget['type']; targetId: string | null; targetName: string | null

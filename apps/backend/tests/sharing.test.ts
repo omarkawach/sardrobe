@@ -345,6 +345,49 @@ async function submitForReview(fields: Record<string, unknown> = {}) {
 }
 const review = (id: string, action: string, fields: Record<string, unknown> = {}) => request('/api/share-feedback/' + id, 'PATCH', { action, ...fields, ...(typeof fields.reply === 'string' && action !== 'reply' && !fields.requestId ? { requestId: crypto.randomUUID() } : {}) })
 
+describe('visitor conversation replies', () => {
+  it('keeps visitor and owner replies in one immutable thread and deduplicates retries', async () => {
+    const entry = await submitForReview({ targetType: 'item', targetId: 'top' })
+    const path = entry.path + '/' + entry.id + '/replies'
+    const message = { requestId: crypto.randomUUID(), authorName: 'Stylist', body: 'Would you wear it with the jacket open?' }
+    currentUser = null
+    const responses = await Promise.all([request(path, 'POST', message), request(path, 'POST', message)])
+    expect(responses.map(response => response.status)).toEqual([201, 201])
+    expect((await request(path, 'POST', { ...message, body: 'Changed text' })).status).toBe(409)
+    expect((await request(path, 'POST', { ...message, requestId: crypto.randomUUID(), author: 'owner' })).status).toBe(400)
+    currentUser = owner
+    await review(entry.id, 'send', { requestId: crypto.randomUUID(), reply: 'Yes, I will try that.' })
+    currentUser = null
+    await request(path, 'POST', { ...message, requestId: crypto.randomUUID(), body: 'Then compare it with the long skirt.' })
+    const page = await (await request(entry.path)).json() as { feedback: Array<{ id: string; replies: Array<{ author: string; authorName?: string; body: string }> }> }
+    expect(page.feedback).toHaveLength(1)
+    expect(page.feedback[0].id).toBe(entry.id)
+    expect(page.feedback[0].replies.map(reply => reply.author)).toEqual(['visitor', 'owner', 'visitor'])
+    expect(page.feedback[0].replies[0]).toMatchObject({ authorName: 'Stylist', body: message.body })
+    expect(page.feedback[0].replies[1].body).toBe('Yes, I will try that.')
+  })
+
+  it('enforces the current link, scope, feedback setting, origin and review state for every reply', async () => {
+    const entry = await submitForReview({ targetType: 'item', targetId: 'coat' })
+    const path = entry.path + '/' + entry.id + '/replies'
+    const payload = () => ({ requestId: crypto.randomUUID(), authorName: 'Stylist', body: 'Another thought.' })
+    const otherLink = await create('outfit', 'look')
+    expect((await request(publicPath(otherLink.path) + '/feedback/' + entry.id + '/replies', 'POST', payload())).status).toBe(404)
+    expect((await app.fetch(new Request('http://sardrobe.test' + path, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://other.test' }, body: JSON.stringify(payload()) }), bindings)).status).toBe(403)
+    await request('/api/share-links/' + entry.link.id, 'PATCH', { feedbackEnabled: false })
+    expect((await request(path, 'POST', payload())).status).toBe(403)
+    await request('/api/share-links/' + entry.link.id, 'PATCH', { feedbackEnabled: true, scope: 'outfits' })
+    expect((await request(path, 'POST', payload())).status).toBe(404)
+    await request('/api/share-links/' + entry.link.id, 'PATCH', { scope: 'closet' })
+    await review(entry.id, 'resolve')
+    expect((await request(path, 'POST', payload())).status).toBe(404)
+    await review(entry.id, 'reopen')
+    expect((await request(path, 'POST', payload())).status).toBe(201)
+    await request('/api/share-links/' + entry.link.id, 'PATCH', { rotate: true })
+    expect((await request(path, 'POST', payload())).status).toBe(404)
+  })
+})
+
 describe('owner comment review', () => {
   it('restricts replies and review actions to the owner and validates the action for each entry', async () => {
     const entry = await submitForReview()
