@@ -223,8 +223,8 @@ try {
       }
     }
 
-    await expect(page.locator('.owner-comments .owner-comment-composer button, .owner-comments .owner-comment-header-actions > button').first()).toBeEnabled()
-    const controls = await page.locator('.owner-comments .owner-comment-composer button, .owner-comments .owner-comment-header-actions > button').evaluateAll((buttons) => {
+    await expect(page.locator('.owner-comments .owner-comment-composer button, .owner-comments .owner-comment-header-actions > button, .owner-comments .owner-comment-decisions > button').first()).toBeEnabled()
+    const controls = await page.locator('.owner-comments .owner-comment-composer button, .owner-comments .owner-comment-header-actions > button, .owner-comments .owner-comment-decisions > button').evaluateAll((buttons) => {
       // Resolve browser-supported colors (including OKLab) and composite alpha before measuring.
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 1
@@ -311,7 +311,7 @@ try {
   await checkCommentControls(ownerPage)
   await critiqueEntry.getByRole('button', { name: 'Comment options', exact: true }).press('Enter')
   await expect(ownerPage.getByRole('menuitem', { name: 'Mark resolved', exact: true })).toBeVisible()
-  await expect(ownerPage.getByRole('menuitem', { name: 'Remove comment', exact: true })).toBeVisible()
+  await expect(ownerPage.getByRole('menuitem', { name: 'Delete conversation', exact: true })).toBeVisible()
   await audit(ownerPage, '.owner-comment-options')
   await ownerPage.keyboard.press('Escape')
   await critiqueEntry.getByRole('button', { name: 'Comment options', exact: true }).press('Tab')
@@ -364,7 +364,7 @@ try {
   await checkCommentControls(ownerPage)
   await audit(ownerPage, '.owner-comments')
   await expect(ownerComments.locator('.owner-comment-topbar time')).toBeVisible()
-  await expect(ownerComments.locator('.owner-comment-topbar').getByRole('button', { name: 'Comment options', exact: true })).toBeVisible()
+  await expect(ownerComments.locator('.owner-comment-decisions').getByRole('button', { name: 'Decline', exact: true })).toBeVisible()
   await expect(ownerComments.locator('.shared-feedback-content time, .shared-feedback-content .owner-comment-header-actions')).toHaveCount(0)
   const mobileCommentsLabel = ownerPage.getByRole('navigation', { name: 'Mobile primary' }).getByText('Comments', { exact: true })
   await expect(mobileCommentsLabel).toBeVisible()
@@ -390,8 +390,8 @@ try {
   await ownerPage.getByRole('menuitem', { name: 'Mark resolved', exact: true }).click()
   await expect(returnedComment).toHaveCount(0)
   const suggestionEntry = ownerComments.locator('article').filter({ has: ownerPage.getByRole('heading', { name: 'Red and blue together', exact: true }) })
-  await suggestionEntry.getByRole('button', { name: 'Comment options', exact: true }).click()
-  await ownerPage.getByRole('menuitem', { name: 'Decline', exact: true }).click()
+  await expect(suggestionEntry.getByRole('button', { name: 'Comment options', exact: true })).toHaveCount(0)
+  await suggestionEntry.getByRole('button', { name: 'Decline', exact: true }).click()
   await expect(ownerComments.getByText('Nothing waiting for review.', { exact: true })).toBeVisible()
   assert.ok(!(await (await owner.request.get(app.origin + '/api/outfits')).json()).outfits.some((outfit) => outfit.name === 'Red and blue together'))
   await ownerComments.getByRole('button', { name: 'Resolved', exact: true }).click()
@@ -479,8 +479,8 @@ try {
   await expect(critiqueEntry.getByRole('button', { name: 'Mark resolved', exact: true })).toHaveCount(0)
   await expect(critiqueEntry.getByRole('button', { name: 'Comment options', exact: true })).toBeVisible()
   await critiqueEntry.getByRole('button', { name: 'Comment options', exact: true }).click()
-  await ownerPage.getByRole('menuitem', { name: 'Remove comment', exact: true }).click()
-  await critiqueEntry.getByRole('group', { name: 'Remove comment' }).getByRole('button', { name: 'Remove', exact: true }).click()
+  await ownerPage.getByRole('menuitem', { name: 'Delete conversation', exact: true }).click()
+  await critiqueEntry.getByRole('group', { name: 'Delete conversation' }).getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(ownerComments.getByText(critique, { exact: true })).toHaveCount(0)
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   await expect(feedbackDialog.getByRole('img', { name: 'Approved', exact: true })).toHaveCount(0)

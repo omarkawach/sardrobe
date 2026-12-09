@@ -106,4 +106,5 @@
 .owner-comment-composer__actions { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; }
 .owner-comments .owner-comment-send { inline-size: 2rem; min-inline-size: 2rem; block-size: 2rem; padding: 0; border-radius: 50%; background: var(--landing-ink); color: var(--landing-surface); }
 .owner-comments .owner-comment-send:disabled { opacity: .45; }
-.owner-comments .owner-comment-header-actions .button--xs { font-size: .75rem; }
+.owner-comment-decisions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-start: .5rem; }
+.owner-comment-decisions > .button { min-block-size: 1.875rem; font-size: .75rem; }

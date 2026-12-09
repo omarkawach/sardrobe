@@ -1,4 +1,4 @@
-import { Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle } from '@sardrobe/react-components'
+import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle } from '@sardrobe/react-components'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import type { SharedLook, VisitorFeedback } from './domain'
@@ -22,7 +22,7 @@ export function FeedbackThumbnail({ entry }: { entry: VisitorFeedback }) {
   return look ? <SharedLookImage look={look} decorative /> : item ? <PieceImage item={item} decorative /> : null
 }
 
-export function FeedbackMedia({ entry }: { entry: VisitorFeedback }) {
+export function FeedbackMedia({ entry, onApprove, onDecline, busy = false }: { entry: VisitorFeedback; onApprove?: () => void; onDecline?: () => void; busy?: boolean }) {
   const [open, setOpen] = useState(false)
   const { look, item, name, kind, status } = referenceFor(entry)
   if (!name) return null
@@ -31,7 +31,7 @@ export function FeedbackMedia({ entry }: { entry: VisitorFeedback }) {
     {look || item ? <button type="button" className={'owner-comment-media' + (look ? '' : ' owner-comment-media--item')} aria-label={'View ' + name} onClick={() => setOpen(true)}>
       <FeedbackThumbnail entry={entry} />
     </button> : null}
-    <div className="owner-comment-reference__details"><h3>{name}</h3><p>{kind}</p>{status ? <p className="owner-comment-decision">{status}</p> : null}</div>
+    <div className="owner-comment-reference__details"><h3>{name}</h3><p>{kind}</p>{status ? <p className="owner-comment-decision">{status}</p> : null}{onApprove && entry.reviewStatus === 'pending' && entry.suggestion ? <div className="owner-comment-decisions"><Button size="xs" type="button" variant="outline" color="neutral" aria-label="Approve outfit" disabled={busy || Boolean(entry.suggestion.unavailableItems)} onClick={onApprove}>Approve</Button><Button size="xs" type="button" variant="outline" color="neutral" disabled={busy} onClick={onDecline}>Decline</Button></div> : null}</div>
     </div>
     <Dialog open={open} onOpenChange={setOpen}><DialogPortal><DialogBackdrop /><DialogPopup className="shared-feedback-dialog owner-comment-preview">
       <div className="share-dialog__heading"><DialogTitle>{name}</DialogTitle><button type="button" className="shared-icon-button" aria-label="Close preview" onClick={() => setOpen(false)}><X size={20} strokeWidth={1.3} aria-hidden="true" /></button></div>
