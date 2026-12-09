@@ -44,7 +44,7 @@ try {
     const response = await owner.request.post(app.origin + '/api/wardrobe/items', { multipart: {
       name: index ? 'Blue trousers' : 'Red top', category: index ? 'Bottoms' : 'Tops', color: index ? 'Blue' : 'Red',
       description: index ? 'Wide-leg trousers, worn with flat shoes.' : 'A cotton top with a round neckline.',
-      notes: 'PRIVATE ITEM NOTES', status: 'owned',
+      notes: 'PRIVATE ITEM NOTES', season: index ? 'Winter' : 'Spring,Summer', status: 'owned',
       cutout: { name: 'fixture.webp', mimeType: 'image/webp', buffer: Buffer.from(photo, 'base64') },
     } })
     assert.equal(response.status(), 201)
@@ -54,7 +54,7 @@ try {
   for (const [index, item] of items.entries()) {
     const response = await owner.request.post(app.origin + '/api/outfits', { data: {
       name: index ? 'Blue outfit' : 'Red outfit', description: index ? 'An outfit for a weekend walk.' : 'An outfit for work.',
-      notes: 'PRIVATE OUTFIT NOTES', source: 'PRIVATE SOURCE',
+      notes: 'PRIVATE OUTFIT NOTES', source: 'PRIVATE SOURCE', season: index ? 'Winter' : 'Summer',
       items: [{ itemId: item.id, role: index ? 'bottom' : 'top' }],
     } })
     assert.equal(response.status(), 201)
@@ -122,6 +122,28 @@ try {
   await expect(guestPage.getByRole('heading', { name: "Alex's Sardrobe", exact: true })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toBeVisible()
   await expect(guestPage.getByText(itemDescription, { exact: true })).toBeVisible()
+  async function chooseSeason(value) {
+    await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
+    await guestPage.getByRole('option', { name: value, exact: true }).click()
+  }
+  await chooseSeason('Summer')
+  await expect(guestPage.getByRole('button', { name: /^Red top/ })).toBeVisible()
+  await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toHaveCount(0)
+  await guestPage.getByRole('button', { name: /^Outfits 2/ }).click()
+  await expect(guestPage.getByRole('button', { name: /^Red outfit/ })).toBeVisible()
+  await expect(guestPage.getByRole('button', { name: /^Blue outfit/ })).toHaveCount(0)
+  await chooseSeason('Spring')
+  await expect(guestPage.getByText('No matches', { exact: true })).toBeVisible()
+  await guestPage.getByRole('button', { name: 'Clear filters', exact: true }).click()
+  await guestPage.getByRole('button', { name: /^Wardrobe 2/ }).click()
+  await guestPage.setViewportSize({ width: 390, height: 844 })
+  await chooseSeason('Winter')
+  await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()
+  await expect(guestPage.getByRole('button', { name: /^Red top/ })).toHaveCount(0)
+  assert.ok(await guestPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  await chooseSeason('All seasons')
+  await guestPage.setViewportSize({ width: 1280, height: 900 })
+
   const payload = await (await guest.request.get(app.origin + apiPath)).json()
   assert.equal(payload.items.length, 2); assert.equal(payload.outfits.length, 2)
   assert.doesNotMatch(JSON.stringify(payload), /PRIVATE|email|userId|objectKey|packing/)
@@ -208,14 +230,28 @@ try {
   }
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   const feedbackDialog = guestPage.getByRole('dialog', { name: 'Leave a comment', exact: true })
+  await expect(feedbackDialog.getByRole('textbox', { name: 'Your name', exact: true })).toHaveAttribute('required', '')
+  await expect(feedbackDialog.getByRole('textbox', { name: 'Comment', exact: true })).toHaveAttribute('required', '')
+  await expect(feedbackDialog.locator('label .shared-required')).toHaveCount(2)
+  await expect(feedbackDialog.getByRole('button', { name: 'Post comment', exact: true })).toBeDisabled()
+
   await feedbackDialog.getByRole('textbox', { name: 'Your name', exact: true }).fill('Sam')
   const critique = 'The red and blue pieces work well together. <img src=x onerror=alert(1)>'
   await feedbackDialog.getByRole('textbox', { name: 'Comment', exact: true }).fill(critique)
   await feedbackDialog.getByRole('button', { name: 'Post comment', exact: true }).click()
   await expect(feedbackDialog.getByText(critique, { exact: true })).toBeVisible()
+  const formGap = await feedbackDialog.evaluate(dialog => {
+    const submit = dialog.querySelector('.shared-feedback-submit').getBoundingClientRect()
+    const comments = dialog.querySelector('.shared-visitor-comments').getBoundingClientRect()
+    return comments.top - submit.bottom
+  })
+  assert.ok(formGap >= 16, 'The post button must have clear spacing before the comments list')
+
   assert.equal(await feedbackDialog.locator('img[src="x"]').count(), 0)
   await audit(guestPage, '.shared-feedback-dialog')
   await feedbackDialog.getByRole('button', { name: 'Suggest outfit', exact: true }).click()
+  await expect(feedbackDialog.locator('label .shared-required')).toHaveCount(3)
+  await expect(feedbackDialog.locator('.shared-feedback-piece-label .shared-required')).toHaveCount(1)
   await feedbackDialog.getByRole('textbox', { name: 'Outfit name', exact: true }).fill('Red and blue together')
   await feedbackDialog.getByRole('group', { name: 'Choose outfit pieces' }).getByRole('button', { name: 'Red top', exact: true }).click()
   await feedbackDialog.getByRole('group', { name: 'Choose outfit pieces' }).getByRole('button', { name: 'Blue trousers', exact: true }).click()
@@ -274,8 +310,8 @@ try {
   await expect(ownerPage.getByRole('navigation', { name: 'Mobile primary' }).getByRole('button', { name: 'Comments, 1 to review', exact: true })).toHaveAttribute('aria-current', 'page')
   await ownerPage.setViewportSize({ width: 1280, height: 900 })
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
-  await expect(feedbackDialog.getByText('Thanks. I will try these pieces together.', { exact: true })).toBeVisible()
-  await expect(feedbackDialog.getByText('Resolved', { exact: true })).toBeVisible()
+  await expect(feedbackDialog.getByText('Thanks. I will try these pieces together.', { exact: true })).toHaveCount(0)
+  await expect(feedbackDialog.getByText('Resolved', { exact: true })).toHaveCount(0)
   await guestPage.bringToFront()
   await feedbackDialog.getByRole('textbox', { name: 'Comment', exact: true }).fill('Could we try a summer outfit?')
   await feedbackDialog.getByRole('button', { name: 'Post comment', exact: true }).click()
@@ -360,7 +396,8 @@ try {
   await critiqueEntry.getByRole('group', { name: 'Remove comment' }).getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(ownerComments.getByText(critique, { exact: true })).toHaveCount(0)
   await guestPage.getByRole('button', { name: 'Leave a comment', exact: true }).click()
-  await expect(feedbackDialog.getByRole('img', { name: 'Approved', exact: true })).toBeVisible()
+  await expect(feedbackDialog.getByRole('img', { name: 'Approved', exact: true })).toHaveCount(0)
+  await expect(feedbackDialog.getByRole('heading', { name: 'Red and blue together', exact: true })).toHaveCount(0)
   await expect(feedbackDialog.getByText(critique, { exact: true })).toHaveCount(0)
   await feedbackDialog.getByRole('button', { name: 'Close feedback', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Wardrobe', exact: true }).click()
@@ -386,7 +423,7 @@ try {
   await expect(feedbackDialog.getByText('The owner has closed visitor feedback.', { exact: true })).toBeVisible()
   await expect(feedbackDialog.getByRole('button', { name: 'Post comment', exact: true })).toHaveCount(0)
   await expect(feedbackDialog.getByText(critique, { exact: true })).toHaveCount(0)
-  await expect(feedbackDialog.getByRole('heading', { name: 'Red and blue together', exact: true })).toBeVisible()
+  await expect(feedbackDialog.getByRole('heading', { name: 'Red and blue together', exact: true })).toHaveCount(0)
   await feedbackDialog.getByRole('button', { name: 'Close feedback', exact: true }).click()
   await sharing.getByRole('checkbox', { name: 'Allow visitor comments and outfit suggestions', exact: true }).check()
   await sharing.getByRole('button', { name: 'Save changes', exact: true }).click()

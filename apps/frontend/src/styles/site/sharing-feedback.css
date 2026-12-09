@@ -9,7 +9,10 @@
 .shared-feedback-form label { display: flex; flex-direction: column; gap: .4rem; font: 400 .8rem/1.5 var(--sardrobe-font-family-data); }
 .shared-feedback-form input { inline-size: 100%; }
 .shared-feedback-form textarea { inline-size: 100%; resize: vertical; border: .5px solid var(--landing-line); border-radius: 7px; padding: .6rem; color: inherit; background: var(--landing-surface); font: 400 .85rem/1.5 var(--sardrobe-font-family); }
-.shared-feedback-submit { display: flex; justify-content: flex-end; }
+.shared-feedback-submit { display: flex; justify-content: flex-end; padding-block-end: .5rem; }
+.shared-visitor-comments { margin-block-start: 1rem; }
+.shared-required { color: var(--sardrobe-destructive-text-colorful); }
+.shared-feedback-piece-label { font: 400 .8rem/1.5 var(--sardrobe-font-family-data); }
 .shared-feedback-picker { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6rem; max-block-size: 19rem; overflow-y: auto; padding: .25rem; }
 .shared-feedback-picker button { display: flex; flex-direction: column; text-align: start; min-inline-size: 0; padding: .5rem; border: 1px solid var(--landing-line); border-radius: 7px; background: var(--landing-surface); color: inherit; cursor: pointer; }
 .shared-feedback-picker button[aria-pressed='true'] { border-color: var(--landing-ink); background: var(--landing-background); }

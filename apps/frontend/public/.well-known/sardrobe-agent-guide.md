@@ -43,9 +43,9 @@ On `/app/#comments`, `sharing_feedback` reads pending discussions with their ref
 
 `sharing` reads existing links and changes scope, anonymity, or visitor commenting. Writes require `confirm: true` after user approval. Read the existing link first and use its `linkId` for updates. Replacing or revoking a link invalidates its previous URL.
 
-On a visitor page, `wardrobe_items`, `wardrobe_item_image`, `outfits`, and `outfit_image` read only content visible through that page’s link, without sign-in. No owner mutation, import, account, or packing tools are exposed. No tool accepts a share token or an external destination.
+On a visitor page, `wardrobe_items`, `wardrobe_item_image`, `outfits`, and `outfit_image` read only content visible through that page’s link, without sign-in. The read tools support saved season filters. No owner mutation, import, account, or packing tools are exposed. No tool accepts a share token or an external destination.
 
-Visitor `sharing_feedback` reads visible discussions or submits a comment and optional outfit suggestion together. Use `authorName` for self-reported attribution, `body` for the comment, and a UUID `requestId` reused for retries of the same submission. Do not invent an author identity. Suggestions use visible `itemId` and `role` pairs; omitted placement uses the gallery defaults. Visitors cannot approve suggestions or alter saved clothes/outfits. Anonymous sharing omits account identity, not user-authored text within clothes, outfits, or comments.
+Visitor `sharing_feedback` reads pending discussions (completed feedback remains with the owner) or submits a comment and optional outfit suggestion together. Use `authorName` for self-reported attribution, `body` for the comment, and a UUID `requestId` reused for retries of the same submission. Do not invent an author identity. Suggestions use visible `itemId` and `role` pairs; omitted placement uses the gallery defaults. Visitors cannot approve suggestions or alter saved clothes/outfits. Anonymous sharing omits account identity, not user-authored text within clothes, outfits, or comments.
 
 ## Controlled values
 

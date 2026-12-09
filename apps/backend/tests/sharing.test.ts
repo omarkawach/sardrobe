@@ -70,6 +70,7 @@ describe('private share links', () => {
 
   it('exposes only the chosen collection and public metadata, never account or private fields', async () => {
     const link = await create('wardrobe')
+    await bindings.DB.prepare('UPDATE wardrobe_items SET season = ? WHERE id = ?').bind('Spring,Summer', 'top').run()
     currentUser = null
     const response = await request(publicPath(link.path))
     expect(response.status).toBe(200)
@@ -80,7 +81,8 @@ describe('private share links', () => {
     expect(body.items.map((item) => item.id).sort()).toEqual(['coat', 'top'])
     expect(body.outfits).toEqual([])
     expect(body.items[0].description).toBe('Saved item description')
-    expect(Object.keys(body.items[0]).sort()).toEqual(['category', 'color', 'description', 'id', 'media', 'name', 'subcategory'])
+    expect(body.items.find(item => item.id === 'top')?.season).toBe('Spring,Summer')
+    expect(Object.keys(body.items[0]).sort()).toEqual(['category', 'color', 'description', 'id', 'media', 'name', 'season', 'subcategory'])
     expect(JSON.stringify(body)).not.toMatch(/private|email|userId|notes|packing|objectKey|createdAt/)
     expect((await request('/api/wardrobe/items')).status).toBe(401)
     expect((await request('/api/shared/' + owner.id)).status).toBe(404)
@@ -371,12 +373,13 @@ describe('owner comment review', () => {
     expect((await (await request('/api/share-feedback?status=pending')).json() as { feedback: unknown[] }).feedback).toEqual([])
     currentUser = null
     const page = await (await request(entry.path)).json() as { feedback: Array<{ ownerReply: string; reviewStatus: string; repliedAt: string; reviewedAt: string; approvedOutfitId?: string }> }
-    expect(page.feedback[0].ownerReply).toBe('Thanks. I will try the jacket.')
-    expect(page.feedback[0].reviewStatus).toBe('resolved')
-    expect(page.feedback[0].repliedAt).toBeTruthy()
-    expect(page.feedback[0].reviewedAt).toBeTruthy()
-    expect(page.feedback[0]).not.toHaveProperty('approvedOutfitId')
+    expect(page.feedback).toEqual([])
     currentUser = owner
+    const archived = await (await request('/api/share-feedback/' + entry.id)).json() as { feedback: { ownerReply: string; reviewStatus: string; repliedAt: string; reviewedAt: string } }
+    expect(archived.feedback.ownerReply).toBe('Thanks. I will try the jacket.')
+    expect(archived.feedback.reviewStatus).toBe('resolved')
+    expect(archived.feedback.repliedAt).toBeTruthy()
+    expect(archived.feedback.reviewedAt).toBeTruthy()
     await request('/api/share-links/' + entry.link.id, 'DELETE')
     expect((await review(entry.id, 'reopen')).status).toBe(200)
     expect((await review(entry.id, 'reply', { reply: '' })).status).toBe(200)
@@ -470,6 +473,11 @@ it('keeps pending review separate from all completed comments and suggestions', 
   await review(declined, 'decline')
   const completedPage = await (await request('/api/share-feedback?status=completed')).json() as { feedback: Array<{ id: string; reviewStatus: string }> }
   expect(completedPage.feedback.map((entry) => entry.id).sort()).toEqual([resolved, approved, declined].sort())
+  currentUser = null
+  const visitorPage = await (await request(publicPath(link.path) + '/feedback')).json() as { feedback: Array<{ id: string }> }
+  expect(visitorPage.feedback.map(entry => entry.id)).toEqual([pending])
+  currentUser = owner
+
   expect(completedPage.feedback.map((entry) => entry.reviewStatus).sort()).toEqual(['approved', 'declined', 'resolved'])
   const pendingPage = await (await request('/api/share-feedback?status=pending')).json() as { feedback: Array<{ id: string }> }
   expect(pendingPage.feedback.map((entry) => entry.id)).toEqual([pending])

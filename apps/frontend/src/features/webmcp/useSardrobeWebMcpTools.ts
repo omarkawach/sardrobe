@@ -19,7 +19,7 @@ import {
 } from '../wardrobe/domain'
 import { draftImageUrl } from '../wardrobe/import-processing'
 import { createOutfit, deleteOutfit, listOutfits, updateOutfit } from '../outfits/api'
-import { clampUnit, legacyPositionFor, wardrobeCategoryToRole, type CreateOutfitItemPayload, type CreateOutfitPayload, type Outfit, type OutfitItem, type OutfitRole } from '../outfits/domain'
+import { clampUnit, defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole, type CreateOutfitItemPayload, type CreateOutfitPayload, type Outfit, type OutfitItem, type OutfitRole } from '../outfits/domain'
 import {
   addPackingItems,
   addPackingOutfits,
@@ -58,16 +58,6 @@ type UseSardrobeWebMcpToolsOptions = {
 
 const outfitRoles: readonly OutfitRole[] = ['top', 'bottom', 'outerwear', 'shoes', 'bag', 'belt', 'accessories']
 const packingStatuses: readonly PackingPlanStatus[] = ['planning', 'packed']
-
-const agentOutfitZIndex: Record<OutfitRole, number> = {
-  bag: 0,
-  bottom: 100,
-  shoes: 200,
-  outerwear: 250,
-  top: 300,
-  belt: 500,
-  accessories: 600,
-}
 
 const itemUpdateKeys = ['name', 'category', 'subcategory', 'color', 'description', 'occasion', 'season', 'notes'] as const
 
@@ -1111,7 +1101,7 @@ function buildOutfitPayload(args: Record<string, unknown>): CreateOutfitPayload 
       y: optionalNumber(entry.y) ?? defaultPosition.y,
       scale: optionalNumber(entry.scale) ?? 1,
       rotation: optionalNumber(entry.rotation) ?? 0,
-      zIndex: optionalNumber(entry.zIndex) ?? defaultAgentOutfitZIndex(outfitRole, roleOffset, index),
+      zIndex: optionalNumber(entry.zIndex) ?? defaultZIndexForPlacement(outfitRole, []) + roleOffset,
     }
   })
 
@@ -1134,10 +1124,6 @@ function defaultAgentOutfitPosition(role: OutfitRole, roleOffset: number) {
 
   const offsetX = ((roleOffset % 3) - 1) * 0.05
   return { x: clampUnit(position.x + offsetX), y: position.y }
-}
-
-function defaultAgentOutfitZIndex(role: OutfitRole, roleOffset: number, fallback: number) {
-  return (agentOutfitZIndex[role] ?? fallback * 100) + roleOffset
 }
 
 function buildPackingForm(args: Record<string, unknown>, requireName: boolean): PackingPlanFormState {

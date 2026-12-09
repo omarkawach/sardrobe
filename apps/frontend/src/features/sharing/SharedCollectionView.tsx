@@ -1,6 +1,7 @@
-import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
-import { ArrowLeft, ArrowRight, Check, Copy, Grid2X2, MessageSquare, Search, X } from 'lucide-react'
+import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Grid2X2, MessageSquare, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { SEASONS, csvToArray } from '../wardrobe/domain'
 import type { FeedbackTarget, SharedCollection, SharedLook, SharedPiece } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
 import { useVisitorSharingTools } from './webmcp'
@@ -15,6 +16,7 @@ export function SharedCollectionView() {
   const [reload, setReload] = useState(0)
   const [tab, setTab] = useState<'wardrobe' | 'outfits'>('wardrobe')
   const [category, setCategory] = useState('All')
+  const [season, setSeason] = useState('All')
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement | null>(null)
@@ -50,10 +52,10 @@ export function SharedCollectionView() {
   const single = collection?.scope === 'outfit'
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))].sort(), [items])
   const filteredItems = useMemo(() => items.filter((item) =>
-    (category === 'All' || item.category === category) && (!query.trim()
-      || [item.name, item.description, item.category, item.subcategory, item.color].join(' ').toLowerCase().includes(query.trim().toLowerCase()))), [items, category, query])
-  const filteredLooks = useMemo(() => looks.filter((look) => !query.trim()
-    || [look.name, look.description, look.occasion, look.season].join(' ').toLowerCase().includes(query.trim().toLowerCase())), [looks, query])
+    (category === 'All' || item.category === category) && (season === 'All' || csvToArray(item.season ?? '').includes(season)) && (!query.trim()
+      || [item.name, item.description, item.category, item.subcategory, item.color].join(' ').toLowerCase().includes(query.trim().toLowerCase()))), [items, category, season, query])
+  const filteredLooks = useMemo(() => looks.filter((look) => (season === 'All' || csvToArray(look.season ?? '').includes(season)) && (!query.trim()
+    || [look.name, look.description, look.occasion, look.season].join(' ').toLowerCase().includes(query.trim().toLowerCase()))), [looks, season, query])
   const piecePool = single ? looks[0]?.items ?? emptyPieces : filteredItems
   const currentPiece = viewing?.kind === 'piece' ? piecePool[viewing.index] : undefined
   const currentLook = viewing?.kind === 'look' ? filteredLooks[viewing.index] : undefined
@@ -114,7 +116,13 @@ export function SharedCollectionView() {
           </div>
           {searchControl}
         </div> : null}
-        {!single && tab === 'wardrobe' && items.length > 0 ? <div className="shared-filters" role="group" aria-label="Category">{['All', ...categories].map((label) => <button type="button" key={label} aria-pressed={category === label} onClick={() => setCategory(label)}>{label}</button>)}</div> : null}
+        {!single && (items.length > 0 || looks.length > 0) ? <div className="shared-filterbar">
+          {tab === 'wardrobe' && items.length > 0 ? <div className="shared-filters" role="group" aria-label="Category">{['All', ...categories].map((label) => <button type="button" key={label} aria-pressed={category === label} onClick={() => setCategory(label)}>{label}</button>)}</div> : null}
+          <div className="shared-season-filter"><Select value={season} onValueChange={(value) => { if (typeof value === 'string' && (value === 'All' || SEASONS.includes(value as typeof SEASONS[number]))) { setSeason(value); setViewing(null) } }}>
+            <SelectTrigger aria-label="Season"><SelectValue>{season === 'All' ? 'All seasons' : season}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger>
+            <SelectPortal><SelectPositioner><SelectPopup><SelectList>{['All', ...SEASONS].map(value => <SelectOption key={value} value={value}>{value === 'All' ? 'All seasons' : value}</SelectOption>)}</SelectList></SelectPopup></SelectPositioner></SelectPortal>
+          </Select></div>
+        </div> : null}
 
         {single && looks[0] ? <section className="shared-single" aria-label={looks[0].name}>
           <div className="shared-single__photo"><SharedLookImage look={looks[0]} eager /></div>
@@ -126,7 +134,7 @@ export function SharedCollectionView() {
             <span className="shared-card__photo"><SharedLookImage look={look} decorative /></span><span className="shared-card__caption"><strong>{look.name}</strong>{look.description ? <span>{look.description}</span> : <span>{look.items.length} pieces{look.occasion ? ' · ' + look.occasion : ''}</span>}</span>
           </button>)}
         </section>}
-        {!single && shown === 0 ? <div className="shared-empty"><Grid2X2 size={24} strokeWidth={1} aria-hidden="true" /><p>{query || (tab === 'wardrobe' && category !== 'All') ? 'No matches' : tab === 'wardrobe' ? 'No wardrobe items yet' : 'No saved outfits yet'}</p>{query || category !== 'All' ? <Button variant="ghost" color="neutral" type="button" onClick={() => { setQuery(''); setCategory('All') }}>Clear filters</Button> : null}</div> : null}
+        {!single && shown === 0 ? <div className="shared-empty"><Grid2X2 size={24} strokeWidth={1} aria-hidden="true" /><p>{query || season !== 'All' || (tab === 'wardrobe' && category !== 'All') ? 'No matches' : tab === 'wardrobe' ? 'No wardrobe items yet' : 'No saved outfits yet'}</p>{query || category !== 'All' || season !== 'All' ? <Button variant="ghost" color="neutral" type="button" onClick={() => { setQuery(''); setCategory('All'); setSeason('All') }}>Clear filters</Button> : null}</div> : null}
       </>}
 
     <Dialog open={Boolean(viewing)} onOpenChange={(open) => { if (!open) setViewing(null) }}>

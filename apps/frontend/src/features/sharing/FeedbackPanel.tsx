@@ -1,6 +1,6 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
 import { Check, Ellipsis, MessageSquare, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
 import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
 import { sharingRequest, type ReviewAction, type FeedbackPage, type FeedbackTarget, type SharedCollection, type SharedLook, type VisitorFeedback } from './domain'
@@ -23,7 +23,7 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [reply, setReply] = useState('')
-  return <div className="shared-feedback-list">{entries.map((entry) => <article className="shared-feedback-entry" key={entry.id}>
+  return <div className="shared-feedback-list">{entries.filter(entry => owner || entry.reviewStatus === 'pending').map((entry) => <article className="shared-feedback-entry" key={entry.id}>
     {owner && (entry.suggestion || entry.context) ? <FeedbackMedia entry={entry} /> : null}
     <div className="shared-feedback-content">
     <header><div className="shared-feedback-author"><strong>{entry.authorName}</strong>{owner ? <span className="shared-feedback-target">{entry.targetName ?? (entry.suggestion ? 'Outfit suggestion' : 'General comment')}</span> : null}</div><div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
@@ -36,7 +36,7 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
       </Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
     </div></header>
     {entry.suggestion ? owner ? <div className="owner-comment-suggestion"><div className="shared-feedback-suggestion-heading"><h3>{entry.suggestion.name}</h3><SuggestionStatus entry={entry} owner={owner} /></div><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div> : <div className="shared-feedback-suggestion"><SharedLookImage look={{ id: entry.id, name: entry.suggestion.name, description: entry.body, occasion: null, season: null, items: entry.suggestion.items }} /><div><div className="shared-feedback-suggestion-heading"><h3>{entry.suggestion.name}</h3><SuggestionStatus entry={entry} owner={owner} /></div><p>{entry.body}</p>{entry.suggestion.unavailableItems ? <p>{entry.suggestion.unavailableItems} pieces are no longer available.</p> : null}</div></div> : <p className="shared-feedback-body">{entry.body}</p>}
-    {entry.reviewStatus === 'resolved' || entry.reviewStatus === 'pending' && entry.suggestion || owner && entry.reviewStatus === 'approved' && !entry.approvedOutfitId ? <p className="shared-feedback-status">{entry.reviewStatus === 'resolved' ? 'Resolved' : entry.reviewStatus === 'approved' ? 'Saved outfit removed' : owner ? 'To review' : 'Awaiting review'}</p> : null}
+    {owner && (entry.reviewStatus === 'resolved' || entry.reviewStatus === 'pending' && entry.suggestion || entry.reviewStatus === 'approved' && !entry.approvedOutfitId) ? <p className="shared-feedback-status">{entry.reviewStatus === 'resolved' ? 'Resolved' : entry.reviewStatus === 'approved' ? 'Saved outfit removed' : owner ? 'To review' : 'Awaiting review'}</p> : null}
     {entry.ownerReply ? <div className="shared-feedback-reply"><strong>Owner reply</strong><p>{entry.ownerReply}</p></div> : null}
     {owner ? <>
       {entry.reviewStatus === 'pending' && entry.suggestion || !entry.ownerReply ? <div className="shared-feedback-actions">
@@ -58,6 +58,7 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
   const token = window.location.pathname.split('/').filter(Boolean)[1]
   const path = '/api/shared/' + token + '/feedback'
   const [mode, setMode] = useState<'comment' | 'suggestion'>('comment')
+  const pieceRequirementId = useId()
   const [entries, setEntries] = useState<VisitorFeedback[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -79,7 +80,15 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
   const [reload, setReload] = useState(0)
   useSharingRefresh(COMMENTS_CHANGED_EVENT, () => setReload(value => value + 1))
   const requestId = useRef<string | null>(null)
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) setReload(value => value + 1) }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    const interval = window.setInterval(refresh, 30000)
+    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); window.clearInterval(interval) }
+  }, [])
   const pieces = useMemo(() => [...new Map([...collection.items, ...collection.outfits.flatMap((look) => look.items)].map((item) => [item.id, item])).values()], [collection])
+  const visibleEntries = entries.filter(entry => entry.reviewStatus === 'pending')
   const candidates = pieces.filter((piece) => [piece.name, piece.category, piece.color].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const targetQuery = '?targetType=' + target.type + (target.id ? '&targetId=' + encodeURIComponent(target.id) : '')
   useEffect(() => {
@@ -126,22 +135,24 @@ export function VisitorFeedbackDialog({ collection, target, onClose }: { collect
     {enabled ? <>
       <div className="shared-tabs" role="group" aria-label="Feedback type"><button type="button" aria-pressed={mode === 'comment'} onClick={() => { setMode('comment'); requestId.current = null }}>Comment</button>{pieces.length ? <button type="button" aria-pressed={mode === 'suggestion'} onClick={() => { setMode('suggestion'); requestId.current = null }}>Suggest outfit</button> : null}</div>
       <form className="shared-feedback-form" data-mode={mode} onSubmit={(event) => void submit(event)}>
-        <label>Your name<Input required maxLength={60} value={author} disabled={busy} onChange={(event) => { setAuthor(event.target.value); requestId.current = null }} autoComplete="name" /></label>
+        <label><span>Your name <span className="shared-required" aria-hidden="true">*</span></span><Input required maxLength={60} value={author} disabled={busy} onChange={(event) => { setAuthor(event.target.value); requestId.current = null }} autoComplete="name" /></label>
         {mode === 'suggestion' ? <>
-          <label>Outfit name<Input required maxLength={80} value={name} disabled={busy} onChange={(event) => { setName(event.target.value); requestId.current = null }} /></label>
+          <label><span>Outfit name <span className="shared-required" aria-hidden="true">*</span></span><Input required maxLength={80} value={name} disabled={busy} onChange={(event) => { setName(event.target.value); requestId.current = null }} /></label>
           <label>Find pieces<Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shared pieces" /></label>
-          <div className="shared-feedback-picker" role="group" aria-label="Choose outfit pieces">{candidates.map((piece) => <button type="button" key={piece.id} aria-pressed={selected.some((item) => item.id === piece.id)} disabled={busy} onClick={() => toggle(piece)}><span><PieceImage item={piece} decorative />{selected.some((item) => item.id === piece.id) ? <Check size={16} /> : null}</span><strong>{piece.name}</strong></button>)}</div>
+          <div className="shared-feedback-piece-label">Choose pieces <span className="shared-required" aria-hidden="true">*</span></div>
+          <span className="sr-only" id={pieceRequirementId}>Choose at least one piece.</span>
+          <div className="shared-feedback-picker" role="group" aria-label="Choose outfit pieces" aria-describedby={pieceRequirementId}>{candidates.map((piece) => <button type="button" key={piece.id} aria-pressed={selected.some((item) => item.id === piece.id)} disabled={busy} onClick={() => toggle(piece)}><span><PieceImage item={piece} decorative />{selected.some((item) => item.id === piece.id) ? <Check size={16} /> : null}</span><strong>{piece.name}</strong></button>)}</div>
           {!candidates.length ? <p>No matching pieces.</p> : null}
           {selected.length ? <div className="shared-feedback-preview"><SharedLookImage look={{ id: 'suggestion', name: name || 'Outfit preview', description: body, occasion: null, season: null, items: selected }} /><ul>{selected.map((piece) => <li key={piece.id}>{piece.name}<button type="button" disabled={busy} aria-label={'Remove ' + piece.name} onClick={() => toggle(piece)}><X size={14} /></button></li>)}</ul></div> : null}
         </> : null}
-        <label>{mode === 'suggestion' ? 'Why these pieces?' : 'Comment'}<textarea required maxLength={2000} rows={3} value={body} disabled={busy} onChange={(event) => { setBody(event.target.value); requestId.current = null }} /></label>
+        <label><span>{mode === 'suggestion' ? 'Why these pieces?' : 'Comment'} <span className="shared-required" aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={3} value={body} disabled={busy} onChange={(event) => { setBody(event.target.value); requestId.current = null }} /></label>
         <div className="shared-feedback-submit"><Button color="primary" type="submit" disabled={busy || loading || !author.trim() || !body.trim() || (mode === 'suggestion' && (!name.trim() || !selected.length))}>{busy ? 'Sending…' : mode === 'suggestion' ? 'Send suggestion' : 'Post comment'}</Button></div>
       </form>
     </> : <p className="shared-feedback-disclosure">The owner has closed visitor feedback.</p>}
     {error ? <p className="share-error" role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Try again</button></p> : null}
     <p className="share-message" role="status">{message}</p>
-    <FeedbackEntries entries={entries} />
-    {loading ? <p role="status">Loading comments…</p> : !entries.length ? <p className="shared-feedback-disclosure">No comments yet.</p> : null}
+    <div className="shared-visitor-comments"><FeedbackEntries entries={visibleEntries} /></div>
+    {loading ? <p role="status">Loading comments…</p> : !visibleEntries.length ? <p className="shared-feedback-disclosure">No comments yet.</p> : null}
     {cursor ? <Button type="button" variant="ghost" color="neutral" disabled={loading} onClick={() => void loadOlder()}>Load older comments</Button> : null}
   </DialogPopup></DialogPortal></Dialog>
 }

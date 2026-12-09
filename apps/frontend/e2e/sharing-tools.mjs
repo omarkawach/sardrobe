@@ -33,9 +33,9 @@ try {
     return canvas.toDataURL('image/webp').split(',')[1]
   })
   const pieces = []
-  for (const name of ['Cotton top', 'Wide trousers', 'Unshared coat', 'Ankle boots']) {
+  for (const name of ['Cotton top', 'Wide trousers', 'Unshared coat', 'Ankle boots', 'Cropped jacket']) {
     const response = await owner.request.post(app.origin + '/api/wardrobe/items', { multipart: {
-      name, category: name === 'Ankle boots' ? 'Shoes' : name === 'Wide trousers' ? 'Bottoms' : 'Tops', color: 'Red', description: 'Saved description', notes: 'PRIVATE ITEM NOTES', status: 'owned',
+      name, category: name === 'Ankle boots' ? 'Shoes' : name === 'Wide trousers' ? 'Bottoms' : name === 'Unshared coat' || name === 'Cropped jacket' ? 'Outerwear' : 'Tops', color: 'Red', description: 'Saved description', notes: 'PRIVATE ITEM NOTES', season: name === 'Ankle boots' ? 'Winter' : 'Spring,Summer', status: 'owned',
       cutout: { name: 'fixture.webp', mimeType: 'image/webp', buffer: Buffer.from(pixels, 'base64') },
     } })
     assert.equal(response.status(), 201, await response.text()); pieces.push((await response.json()).item)
@@ -44,6 +44,14 @@ try {
     name: 'Everyday outfit', description: 'Saved outfit description', notes: 'PRIVATE OUTFIT NOTES', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }, { itemId: pieces[3].id, role: 'shoes' }],
   } })
   const look = (await outfitResponse.json()).outfit
+  const layered = await call(page, 'outfit_mutate', { action: 'create', name: 'Layering regression', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[4].id, role: 'outerwear' }] })
+  assert.ok(layered.outfit.items.find(piece => piece.role.value === 'outerwear').placement.zIndex > layered.outfit.items.find(piece => piece.role.value === 'top').placement.zIndex, 'WebMCP defaults must put the jacket over the top')
+  const custom = await call(page, 'outfit_mutate', { action: 'create', name: 'Custom layers', items: [{ itemId: pieces[0].id, role: 'top', zIndex: 800 }, { itemId: pieces[4].id, role: 'outerwear', zIndex: 10 }] })
+  assert.equal(custom.outfit.items.find(piece => piece.role.value === 'top').placement.zIndex, 800)
+  await expect(page.getByRole('heading', { name: 'Custom layers', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Close builder', exact: true }).click()
+  await page.getByRole('button', { name: /^Comments/ }).click()
+
   await assert.rejects(call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id }), { name: 'OperationError' })
   assert.equal((await call(page, 'sharing', { action: 'read' })).links.length, 0)
   const { link } = await call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id, anonymous: true, confirm: true })
@@ -54,6 +62,7 @@ try {
   assert.deepEqual(await names(stylist), ['outfit_image', 'outfits', 'sharing_feedback', 'wardrobe_item_image', 'wardrobe_items'])
   const visible = await call(stylist, 'wardrobe_items', { action: 'list' })
   assert.deepEqual(visible.items.map(item => item.id).sort(), [pieces[0], pieces[1], pieces[3]].map(item => item.id).sort())
+  assert.deepEqual((await call(stylist, 'wardrobe_items', { action: 'list', season: 'Winter' })).items.map(item => item.id), [pieces[3].id])
   assert.doesNotMatch(JSON.stringify(visible), /PRIVATE|email|userId|notes|webmcp-e2e@example/)
   await assert.rejects(call(stylist, 'wardrobe_items', { action: 'get', itemId: pieces[2].id }), { name: 'OperationError' })
   await assert.rejects(call(stylist, 'wardrobe_item_image', { itemId: pieces[2].id }), { name: 'OperationError' })
@@ -77,6 +86,11 @@ try {
   const suggestion = await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'A simple combination for work.', suggestion: { name: 'Stylist work outfit', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }, { itemId: pieces[3].id, role: 'shoes' }] } })
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.length, 2)
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback.length, 1)
+  await stylist.getByRole('button', { name: 'Leave a comment', exact: true }).click()
+  const openVisitorComments = stylist.getByRole('dialog', { name: 'Leave a comment', exact: true })
+  await expect(openVisitorComments.getByRole('heading', { name: 'Stylist work outfit', exact: true })).toBeVisible()
+  await openVisitorComments.getByRole('textbox', { name: 'Comment', exact: true }).fill('An unsent follow-up note.')
+
   await page.reload()
   assert.ok((await call(page, 'sharing_feedback', { action: 'read' })).feedback.some(entry => entry.id === comment.feedbackId))
   const thumbnail = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Stylist work outfit', exact: true }) }).locator('.owner-comment-media')
@@ -128,10 +142,17 @@ try {
   assert.equal((await call(page, 'sharing_feedback', { action: 'read', status: 'completed' })).feedback.length, 2)
   await page.getByRole('button', { name: 'Resolved', exact: true }).click()
   await expect(page.getByText('Thanks, I will try that.', { exact: true })).toBeVisible()
-  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.find(entry => entry.id === comment.feedbackId).ownerReply, 'Thanks, I will try that.')
+  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.length, 0)
+  await stylist.bringToFront()
+  await stylist.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(openVisitorComments.getByRole('heading', { name: 'Stylist work outfit', exact: true })).toHaveCount(0)
+  await expect(openVisitorComments.getByRole('textbox', { name: 'Comment', exact: true })).toHaveValue('An unsent follow-up note.')
+  await openVisitorComments.getByRole('button', { name: 'Close feedback', exact: true }).click()
+
   await assert.rejects(call(page, 'sharing_feedback', { action: 'remove', feedbackId: comment.feedbackId }), { name: 'OperationError' })
   await call(page, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, decision: 'reopen' })
   assert.equal((await call(page, 'sharing_feedback', { action: 'read' })).feedback.length, 1)
+  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback[0].id, comment.feedbackId)
   await call(page, 'sharing_feedback', { action: 'remove', feedbackId: comment.feedbackId, confirm: true })
   await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'Compare this complete outfit with a lighter layer.', targetType: 'outfit', targetId: look.id })
   await page.getByRole('button', { name: 'To review', exact: true }).click()

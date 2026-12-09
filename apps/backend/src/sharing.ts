@@ -42,13 +42,13 @@ async function findLink(db: Database, token: string) {
 }
 const itemSelection = {
   id: wardrobeItems.id, name: wardrobeItems.name, category: wardrobeItems.category,
-  subcategory: wardrobeItems.subcategory, color: wardrobeItems.color, description: wardrobeItems.description,
+  subcategory: wardrobeItems.subcategory, color: wardrobeItems.color, description: wardrobeItems.description, season: wardrobeItems.season,
   mediaId: wardrobeItemMedia.id, width: wardrobeItemMedia.width, height: wardrobeItemMedia.height,
 }
-type PublicItemRow = { id: string; name: string; category: string; subcategory: string | null; color: string | null; description: string | null; mediaId: string | null; width: number | null; height: number | null }
+type PublicItemRow = { id: string; name: string; category: string; subcategory: string | null; color: string | null; description: string | null; season: string | null; mediaId: string | null; width: number | null; height: number | null }
 function publicItem(row: PublicItemRow, token: string | null) {
   return {
-    id: row.id, name: row.name, category: row.category, subcategory: row.subcategory, color: row.color, description: row.description,
+    id: row.id, name: row.name, category: row.category, subcategory: row.subcategory, color: row.color, description: row.description, season: row.season,
     media: row.mediaId ? { url: token ? '/api/shared/' + token + '/media/' + row.mediaId : '/api/wardrobe/media/' + row.mediaId, width: row.width, height: row.height } : null,
   }
 }
@@ -255,7 +255,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const targetType = z.enum(['gallery', 'item', 'outfit']).optional().safeParse(c.req.query('targetType'))
     const targetId = c.req.query('targetId')
     if (!targetType.success || (targetType.data && targetType.data !== 'gallery' && !targetId) || targetId && !targetType.data) return c.json({ error: 'Choose a shared item or outfit.' }, 400)
-    const page = await feedbackPage(db, link.userId, link.id, c.req.query('before'), targetType.data ? { type: targetType.data, ...(targetType.data !== 'gallery' ? { id: targetId } : {}) } : undefined)
+    const page = await feedbackPage(db, link.userId, link.id, c.req.query('before'), targetType.data ? { type: targetType.data, ...(targetType.data !== 'gallery' ? { id: targetId } : {}) } : undefined, 'pending')
     const visible = page.rows.filter((row) => (row.targetType === 'gallery' || (row.targetType === 'item' ? pieces.has(row.targetId!) : content.outfits.some((look) => look.id === row.targetId)))
       && (!row.suggestionItems || row.suggestionItems.every((item) => pieces.has(item.itemId))))
     return c.json({ feedback: visible.map((row) => feedbackView(row, content)), nextCursor: page.nextCursor, feedbackEnabled: link.feedbackEnabled })

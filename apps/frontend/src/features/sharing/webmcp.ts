@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { SEASONS, csvToArray } from '../wardrobe/domain'
 import { z } from 'zod'
 import { useWebMcpTool } from '../webmcp/useWebMcpTool'
 import { downscaleImage, blobToBase64 } from '../webmcp/imageEncoding'
@@ -30,7 +31,7 @@ const visitorFeedbackInput = z.strictObject({
   requestId: z.uuid().optional(), authorName: z.string().trim().min(1).max(60).optional(), body: z.string().trim().min(1).max(2000).optional(),
   suggestion: z.strictObject({ name: z.string().trim().min(1).max(80), items: z.array(placement).min(1).max(12) }).optional(),
 })
-const readInput = z.strictObject({ action: z.enum(['list', 'get']), itemId: id.optional(), outfitId: id.optional(), query: z.string().max(500).optional(), limit: z.number().int().min(1).max(500).optional() })
+const readInput = z.strictObject({ action: z.enum(['list', 'get']), itemId: id.optional(), outfitId: id.optional(), query: z.string().max(500).optional(), season: z.enum(SEASONS).optional(), limit: z.number().int().min(1).max(500).optional() })
 const imageInput = z.strictObject({ itemId: id.optional(), outfitId: id.optional(), maxWidth: z.number().int().min(1).max(2048).optional(), format: z.enum(['image/webp', 'image/jpeg', 'image/png']).optional() })
 function required<T>(value: T | undefined, name: string): T { if (value === undefined) throw new Error(name + ' is required.'); return value }
 function confirmed(value: boolean | undefined) { if (value !== true) throw new Error('This action requires confirm: true after user approval.') }
@@ -113,7 +114,7 @@ function find<T extends { id: string }>(entries: T[], value: string | undefined,
 export function useVisitorSharingTools() {
   useWebMcpTool({
     name: 'sharing_feedback', title: 'Discuss this shared Sardrobe',
-    description: 'Read all visible comments and outfit suggestions for the current link, or filter by targetType and targetId. submit leaves a comment or suggests an outfit with an explanation. Submit requires authorName (self-reported), body, and a UUID requestId: reuse that UUID when retrying the same submission to prevent duplicates. Optional suggestion contains a name and visible itemIds/roles; omitted placement uses the gallery defaults. targetType defaults to gallery. Item/outfit targets need targetId. Visitors cannot review, approve, delete, or change the wardrobe. Use wardrobe_items/outfits and their image tools to inspect shared pieces first. Submitted text is visible to anyone with this link.',
+    description: 'Read pending comments and outfit suggestions for the current link (completed feedback is retained only for its owner), or filter by targetType and targetId. submit leaves a comment or suggests an outfit with an explanation. Submit requires authorName (self-reported), body, and a UUID requestId: reuse that UUID when retrying the same submission to prevent duplicates. Optional suggestion contains a name and visible itemIds/roles; omitted placement uses the gallery defaults. targetType defaults to gallery. Item/outfit targets need targetId. Visitors cannot review, approve, delete, or change the wardrobe. Use wardrobe_items/outfits and their image tools to inspect shared pieces first. Submitted text is visible to anyone with this link.',
     inputSchema: z.toJSONSchema(visitorFeedbackInput), annotations: { untrustedContentHint: true },
     handler: async (input, { signal }) => {
       const args = visitorFeedbackInput.parse(input)
@@ -136,23 +137,23 @@ export function useVisitorSharingTools() {
   })
   useWebMcpTool({
     name: 'wardrobe_items', title: 'Read shared wardrobe items',
-    description: 'Read only pieces visible through this page’s share link, including pieces in shared outfits. action list supports query and limit; get needs itemId. Returns names, descriptions, categories, colors and scoped image URLs. No private notes or account data. Inspect wardrobe_item_image before styling. Access is rechecked on every call.',
+    description: 'Read only pieces visible through this page’s share link, including pieces in shared outfits. action list supports query, season and limit; get needs itemId. Returns names, descriptions, categories, colors and scoped image URLs. No private notes or account data. Inspect wardrobe_item_image before styling. Access is rechecked on every call.',
     inputSchema: z.toJSONSchema(readInput.omit({ outfitId: true })), annotations: { readOnlyHint: true, untrustedContentHint: true },
     handler: async (input, { signal }) => {
       const args = readInput.omit({ outfitId: true }).parse(input), collection = await visitorRequest<SharedCollection>('', signal)
       const items = visiblePieces(collection)
       if (args.action === 'get') return { item: find(items, args.itemId, 'itemId') }
-      const filtered = items.filter(item => !args.query || [item.name, item.description, item.category, item.color, item.subcategory].join(' ').toLowerCase().includes(args.query.toLowerCase())).slice(0, args.limit ?? 100)
+      const filtered = items.filter(item => (!args.season || csvToArray(item.season ?? '').includes(args.season)) && (!args.query || [item.name, item.description, item.category, item.color, item.subcategory, item.season].join(' ').toLowerCase().includes(args.query.toLowerCase()))).slice(0, args.limit ?? 100)
       return { count: filtered.length, items: filtered }
     },
   })
   useWebMcpTool({
-    name: 'outfits', title: 'Read shared outfits', description: 'Read only saved outfits visible through this page’s share link. list returns their pieces and placements; get needs outfitId. Use outfit_image to inspect the composition. No private outfit notes or account data.',
+    name: 'outfits', title: 'Read shared outfits', description: 'Read only saved outfits visible through this page’s share link. list supports query and season and returns their pieces and placements; get needs outfitId. Use outfit_image to inspect the composition. No private outfit notes or account data.',
     inputSchema: z.toJSONSchema(readInput.omit({ itemId: true })), annotations: { readOnlyHint: true, untrustedContentHint: true },
     handler: async (input, { signal }) => {
       const args = readInput.omit({ itemId: true }).parse(input), collection = await visitorRequest<SharedCollection>('', signal)
       if (args.action === 'get') return { outfit: find(collection.outfits, args.outfitId, 'outfitId') }
-      const outfits = collection.outfits.filter(look => !args.query || [look.name, look.description, look.occasion, look.season].join(' ').toLowerCase().includes(args.query.toLowerCase())).slice(0, args.limit ?? 100)
+      const outfits = collection.outfits.filter(look => (!args.season || csvToArray(look.season ?? '').includes(args.season)) && (!args.query || [look.name, look.description, look.occasion, look.season].join(' ').toLowerCase().includes(args.query.toLowerCase()))).slice(0, args.limit ?? 100)
       return { count: outfits.length, outfits }
     },
   })

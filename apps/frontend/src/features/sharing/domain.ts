@@ -17,6 +17,7 @@ export type SharedPiece = {
   category: string
   description: string | null
   subcategory: string | null
+  season: string | null
   color: string | null
   media: { url: string; width: number | null; height: number | null } | null
 }
