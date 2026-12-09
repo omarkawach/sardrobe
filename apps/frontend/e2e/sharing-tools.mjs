@@ -125,8 +125,9 @@ try {
     await expect(preview.getByText('Saved description', { exact: true })).toBeVisible()
     const bounds = await preview.boundingBox()
     // Classic scrollbars reserve space under scrollbar-gutter: stable (Linux CI),
-    // while overlay scrollbars do not (macOS). The dialog fills the layout viewport.
-    const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth)
+    // while overlay scrollbars do not (macOS). clientWidth can include a reserved
+    // gutter while scroll-locked, so use the rendered root layout box instead.
+    const layoutWidth = await page.evaluate(() => document.documentElement.getBoundingClientRect().width)
     assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= layoutWidth && bounds.y + bounds.height <= 844)
     if (width === 390) {
       assert.equal(Math.round(bounds.x), 0, 'The mobile preview should start at the layout viewport edge')
