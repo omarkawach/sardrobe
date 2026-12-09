@@ -1,5 +1,5 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Menu } from '@sardrobe/react-components'
-import { ArrowUp, Check, Ellipsis, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, Ellipsis, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import { defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole } from '../outfits/domain'
 import { COMMENTS_CHANGED_EVENT, useSharingRefresh } from './webmcp'
@@ -12,7 +12,6 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
   onReview?: (entry: VisitorFeedback, action: ReviewAction, reply?: string, requestId?: string) => Promise<boolean>
   busyId?: string; confirming?: string | null; onConfirm?: (id: string | null) => void
 }) {
-  const [editingId, setEditingId] = useState<string | null>(null)
   const [sentId, setSentId] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const requestIds = useRef(new Map<string, string>())
@@ -36,23 +35,20 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
   }
   async function send(entry: VisitorFeedback) {
     const reply = (drafts[entry.id] ?? '').trim()
-    const editing = editingId === entry.id
-    if (sending.current || busyId || (!reply && !editing)) return
+    if (sending.current || busyId || !reply) return
     sending.current = true
     if (!requestIds.current.has(entry.id)) requestIds.current.set(entry.id, crypto.randomUUID())
     try {
-      if (await onReview?.(entry, editing ? 'reply' : 'send', reply, editing ? undefined : requestIds.current.get(entry.id))) {
+      if (await onReview?.(entry, 'send', reply, requestIds.current.get(entry.id))) {
         changeDraft(entry.id, '')
-        setEditingId(null)
         setSentId(entry.id)
       }
     } finally { sending.current = false }
   }
   return <div className="shared-feedback-list">{entries.filter(entry => owner || entry.reviewStatus === 'pending').map((entry) => <article className="shared-feedback-entry" key={entry.id}>
     {owner ? <header className="owner-comment-topbar">{entry.suggestion || entry.context || entry.targetName ? <FeedbackMedia entry={entry} busy={Boolean(busyId)} onApprove={() => void onReview?.(entry, 'approve')} onDecline={() => void onReview?.(entry, 'decline')} /> : <div><h3 className="owner-comment-general-title">General comment</h3>{entry.reviewStatus === 'resolved' ? <p className="shared-feedback-status">Resolved</p> : null}</div>}<div className="owner-comment-header-actions"><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
-      {owner && (!entry.suggestion || entry.reviewStatus !== 'pending' || entry.ownerReply) ? <Menu.Root><Menu.Trigger render={<Button size="icon" type="button" variant="ghost" color="neutral" className="owner-comment-icon" aria-label="Comment options" title="Comment options" disabled={Boolean(busyId)} />}><Ellipsis size={16} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="owner-comment-options-positioner" side="bottom" align="end" sideOffset={5}><Menu.Popup className="owner-comment-options">
+      {owner && (!entry.suggestion || entry.reviewStatus !== 'pending') ? <Menu.Root><Menu.Trigger render={<Button size="icon" type="button" variant="ghost" color="neutral" className="owner-comment-icon" aria-label="Comment options" title="Comment options" disabled={Boolean(busyId)} />}><Ellipsis size={16} aria-hidden="true" /></Menu.Trigger><Menu.Portal><Menu.Positioner className="owner-comment-options-positioner" side="bottom" align="end" sideOffset={5}><Menu.Popup className="owner-comment-options">
         {entry.reviewStatus === 'pending' && !entry.suggestion ? <Menu.Item onClick={() => void onReview?.(entry, 'resolve')}><Check size={14} strokeWidth={1.3} aria-hidden="true" />Mark resolved</Menu.Item> : null}
-        {entry.ownerReply ? <Menu.Item onClick={() => { setEditingId(entry.id); changeDraft(entry.id, entry.ownerReply!); requestAnimationFrame(() => composer.current?.focus()) }}><Pencil size={14} aria-hidden="true" />Edit reply</Menu.Item> : null}
         {entry.reviewStatus === 'resolved' || entry.reviewStatus === 'declined' ? <Menu.Item onClick={() => void onReview?.(entry, 'reopen')}><RotateCcw size={14} aria-hidden="true" />Reopen</Menu.Item> : null}
         {!entry.suggestion || entry.reviewStatus !== 'pending' ? <Menu.Item onClick={() => onConfirm?.(entry.id)}><Trash2 size={14} aria-hidden="true" />Delete conversation</Menu.Item> : null}
       </Menu.Popup></Menu.Positioner></Menu.Portal></Menu.Root> : null}
@@ -67,7 +63,7 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
     </div>
     {owner ? <>
       <form className="owner-comment-composer" aria-label="Reply composer" onSubmit={event => { event.preventDefault(); void send(entry) }}>
-        <label className="sr-only" htmlFor={'reply-' + entry.id}>{editingId === entry.id ? 'Edit reply' : 'Reply'}</label>
+        <label className="sr-only" htmlFor={'reply-' + entry.id}>Reply</label>
         <textarea id={'reply-' + entry.id} ref={composer} maxLength={2000} rows={2} placeholder="Write a reply…" value={drafts[entry.id] ?? ''} readOnly={Boolean(busyId)}
           onChange={event => changeDraft(entry.id, event.target.value)} onCompositionEnd={event => { compositionEndedAt.current = event.timeStamp }} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && (compositionEndedAt.current === null || Math.abs(event.timeStamp - compositionEndedAt.current) >= 50)) {
@@ -75,8 +71,7 @@ export function FeedbackEntries({ entries, owner = false, onDelete, onReview, bu
             }
           }} />
         <div className="owner-comment-composer__actions">
-          {editingId === entry.id ? <Button size="xs" type="button" variant="outline" color="neutral" onClick={() => { setEditingId(null); changeDraft(entry.id, '') }}>Cancel edit</Button> : null}
-          <Button size="icon" type="submit" color="primary" className="owner-comment-send" aria-label={editingId === entry.id ? 'Save reply' : 'Send reply'} title={editingId === entry.id ? 'Save reply' : 'Send reply'} disabled={Boolean(busyId) || (!drafts[entry.id]?.trim() && editingId !== entry.id)}><ArrowUp size={16} aria-hidden="true" /></Button>
+          <Button size="icon" type="submit" color="primary" className="owner-comment-send" aria-label="Send reply" title="Send reply" disabled={Boolean(busyId) || !drafts[entry.id]?.trim()}><ArrowUp size={16} aria-hidden="true" /></Button>
         </div>
       </form>
       {confirming === entry.id ? <div className="shared-feedback-confirm" role="group" aria-label="Delete conversation"><span>Delete this conversation and its replies?</span><Button size="sm" type="button" variant="outline" color="neutral" onClick={() => onConfirm?.(null)}>Cancel</Button><Button size="sm" type="button" variant="outline" color="destructive" disabled={Boolean(busyId)} onClick={() => onDelete?.(entry.id)}>Delete</Button></div> : null}

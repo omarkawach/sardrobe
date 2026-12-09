@@ -135,7 +135,7 @@ async function feedbackPage(db: Database, ownerId: string, linkId: string | null
 }
 
 // One transaction and a stable outfit ID make approval safe to retry, including concurrent requests.
-async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, reply?: string) {
+async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, message?: { id: string; body: string; createdAt: string }) {
   const now = Date.now()
   await binding.batch([
     binding.prepare(`INSERT INTO outfits (id,user_id,name,description,status,created_at,updated_at)
@@ -153,15 +153,14 @@ async function approveSuggestion(binding: BackendBindings['DB'], row: Feedback, 
       WHERE feedback.id=? AND feedback.user_id=? AND feedback.review_status='pending'
       ON CONFLICT(outfit_id,item_id) DO NOTHING`).bind(now, row.id, row.userId),
     binding.prepare(`UPDATE share_feedback SET review_status='approved',approved_outfit_id=id,reviewed_at=?,
-      owner_reply=CASE WHEN ? THEN ? ELSE owner_reply END,replied_at=CASE WHEN ? THEN ? ELSE replied_at END
+      reply_messages=CASE WHEN ? AND NOT EXISTS (SELECT 1 FROM json_each(reply_messages) WHERE json_extract(value,'$.id')=?) THEN json_insert(reply_messages,'$[#]',json(?)) ELSE reply_messages END
       WHERE id=? AND user_id=? AND review_status='pending'
-      AND EXISTS (SELECT 1 FROM outfits WHERE outfits.id=share_feedback.id AND outfits.user_id=share_feedback.user_id)`).bind(now, Number(reply !== undefined), reply || null, Number(reply !== undefined), reply ? now : null, row.id, row.userId),
+      AND EXISTS (SELECT 1 FROM outfits WHERE outfits.id=share_feedback.id AND outfits.user_id=share_feedback.user_id)`).bind(now, Number(Boolean(message)), message?.id ?? '', JSON.stringify(message ?? null), row.id, row.userId),
   ])
 }
 
 const reviewSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['approve', 'decline', 'resolve', 'reopen']), reply: z.string().trim().max(2000).optional() }).strict(),
-  z.object({ action: z.literal('reply'), reply: z.string().trim().max(2000) }).strict(),
+  z.object({ action: z.enum(['approve', 'decline', 'resolve', 'reopen']), reply: z.string().trim().min(1).max(2000).optional(), requestId: z.uuid().optional() }).strict().refine(value => !value.reply || Boolean(value.requestId)),
   z.object({ action: z.literal('send'), reply: z.string().trim().min(1).max(2000), requestId: z.uuid() }).strict(),
 ])
 
@@ -215,7 +214,10 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
     const row = await db.select().from(shareFeedback).where(condition).get()
     if (!row) return c.json({ error: 'Comment not found' }, 404)
     const action = parsed.data.action
-    const replyFields = parsed.data.reply !== undefined ? { ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null } : {}
+    const message = parsed.data.reply && parsed.data.requestId ? { id: parsed.data.requestId, body: parsed.data.reply, createdAt: new Date().toISOString() } : undefined
+    const previousMessage = message ? row.replyMessages.find(value => value.id === message.id) : undefined
+    if (previousMessage && previousMessage.body !== message?.body) return c.json({ error: 'Sent replies cannot be edited. Send a new message instead.' }, 409)
+    const replyFields = message ? { replyMessages: sql`CASE WHEN EXISTS (SELECT 1 FROM json_each(${shareFeedback.replyMessages}) WHERE json_extract(value, '$.id') = ${message.id}) THEN ${shareFeedback.replyMessages} ELSE json_insert(${shareFeedback.replyMessages}, '$[#]', json(${JSON.stringify(message)})) END` } : {}
     if (action === 'send') {
       const message = { id: parsed.data.requestId, body: parsed.data.reply, createdAt: new Date().toISOString() }
       // Append and deduplicate in one statement so retries and concurrent sends keep the full history.
@@ -223,8 +225,6 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
         .where(and(condition, sql`NOT EXISTS (SELECT 1 FROM json_each(${shareFeedback.replyMessages}) WHERE json_extract(value, '$.id') = ${message.id})`))
       const saved = await db.select().from(shareFeedback).where(condition).get()
       if (saved?.replyMessages.find(value => value.id === message.id)?.body !== message.body) return c.json({ error: 'This message ID was already used. Please send again.' }, 409)
-    } else if (action === 'reply') {
-      await db.update(shareFeedback).set({ ownerReply: parsed.data.reply || null, repliedAt: parsed.data.reply ? new Date() : null }).where(condition)
     } else {
       if ((action === 'approve' || action === 'decline') && !row.suggestionItems || action === 'resolve' && row.suggestionItems) return c.json({ error: 'Choose the appropriate action for this comment or suggestion.' }, 400)
       const desired = action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : action === 'resolve' ? 'resolved' : 'pending'
@@ -233,7 +233,7 @@ export function createSharingRoutes(resolveUser: NonNullable<BackendAppOptions['
         if (action === 'approve') {
           const content = await publicCollection(db, { userId: user.id, scope: 'closet', outfitId: null, token: null })
           if (feedbackView(row, content).suggestion?.unavailableItems) return c.json({ error: 'Some suggested pieces have been removed. This outfit cannot be approved.' }, 409)
-          await approveSuggestion(c.env.DB, row, parsed.data.reply)
+          await approveSuggestion(c.env.DB, row, message)
         } else {
           await db.update(shareFeedback).set({ reviewStatus: desired, reviewedAt: action === 'reopen' ? null : new Date(), ...replyFields })
             .where(and(condition, eq(shareFeedback.reviewStatus, row.reviewStatus)))
