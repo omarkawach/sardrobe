@@ -116,13 +116,16 @@ export function SharedCollectionView() {
           </div>
           {searchControl}
         </div> : null}
-        {!single && (items.length > 0 || looks.length > 0) ? <div className="shared-filterbar">
-          {tab === 'wardrobe' && items.length > 0 ? <div className="shared-filters" role="group" aria-label="Category">{['All', ...categories].map((label) => <button type="button" key={label} aria-pressed={category === label} onClick={() => setCategory(label)}>{label}</button>)}</div> : null}
+        {!single && (items.length > 0 || looks.length > 0) ? <search className="shared-filterbar" aria-label="Gallery filters">
+          {tab === 'wardrobe' && items.length > 0 ? <div className="shared-category-filter"><Select value={category} onValueChange={(value) => { if (typeof value === 'string' && (value === 'All' || categories.includes(value))) { setCategory(value); setViewing(null) } }}>
+            <SelectTrigger aria-label="Category"><SelectValue>{category === 'All' ? 'All categories' : category}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger>
+            <SelectPortal><SelectPositioner><SelectPopup><SelectList>{['All', ...categories].map(value => <SelectOption key={value} value={value}>{value === 'All' ? 'All categories' : value}</SelectOption>)}</SelectList></SelectPopup></SelectPositioner></SelectPortal>
+          </Select></div> : null}
           <div className="shared-season-filter"><Select value={season} onValueChange={(value) => { if (typeof value === 'string' && (value === 'All' || SEASONS.includes(value as typeof SEASONS[number]))) { setSeason(value); setViewing(null) } }}>
             <SelectTrigger aria-label="Season"><SelectValue>{season === 'All' ? 'All seasons' : season}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger>
             <SelectPortal><SelectPositioner><SelectPopup><SelectList>{['All', ...SEASONS].map(value => <SelectOption key={value} value={value}>{value === 'All' ? 'All seasons' : value}</SelectOption>)}</SelectList></SelectPopup></SelectPositioner></SelectPortal>
           </Select></div>
-        </div> : null}
+        </search> : null}
 
         {single && looks[0] ? <section className="shared-single" aria-label={looks[0].name}>
           <div className="shared-single__photo"><SharedLookImage look={looks[0]} eager /></div>

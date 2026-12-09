@@ -126,11 +126,12 @@ try {
     await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
     await guestPage.getByRole('option', { name: value, exact: true }).click()
     const placement = await guestPage.locator('.shared-filterbar').evaluate(bar => {
-      const category = bar.querySelector('.shared-filters')?.getBoundingClientRect()
+      const category = bar.querySelector('.shared-category-filter')?.getBoundingClientRect()
       const season = bar.querySelector('.shared-season-filter').getBoundingClientRect()
-      return { gap: season.left - (category?.right ?? bar.getBoundingClientRect().left), hasCategories: Boolean(category) }
+      return { gap: season.left - (category?.right ?? bar.getBoundingClientRect().left), hasCategories: Boolean(category), heightDifference: category ? Math.abs(category.height - season.height) : 0, height: season.height }
     })
     assert.ok(placement.gap >= -.5 && placement.gap <= (placement.hasCategories ? 12 : 1), 'Season should sit beside the categories, or at the left edge for outfits')
+    assert.ok(placement.heightDifference < 1 && placement.height <= 34, 'Category and season should be matching compact dropdowns')
 
   }
   await chooseSeason('Summer')
@@ -450,10 +451,12 @@ try {
   await expect(darkPage.getByRole('textbox', { name: 'Your name', exact: true })).toBeVisible()
   await audit(darkPage, '.shared-feedback-dialog')
   await darkPage.close()
-  await guestPage.getByRole('button', { name: 'Bottoms', exact: true }).click()
+  await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
+  await guestPage.getByRole('option', { name: 'Bottoms', exact: true }).press('Enter')
   await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toHaveCount(0)
-  await guestPage.getByRole('button', { name: 'All', exact: true }).click()
+  await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
+  await guestPage.getByRole('option', { name: 'All categories', exact: true }).click()
   await guestPage.getByRole('textbox', { name: 'Search wardrobe' }).fill('round neckline')
   await expect(guestPage.locator('.shared-card')).toHaveCount(1)
   await guestPage.getByRole('button', { name: /^Red top/ }).click()
