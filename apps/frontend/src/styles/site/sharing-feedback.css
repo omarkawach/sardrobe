@@ -1,5 +1,8 @@
 .shared-header__actions { display: flex; align-items: center; gap: .5rem; }
-.shared-comment-button { margin-block: 1rem .25rem; }
+.shared-comment-button.button { margin-block: 1rem .25rem; gap: .5rem; color: var(--landing-ink); background: var(--landing-background); border: var(--sardrobe-border-width) solid var(--landing-line); }
+.shared-comment-button.button:hover { background: var(--landing-surface-strong); }
+.shared-comment-button > svg { flex-shrink: 0; }
+.shared-single__pieces > .shared-comment-button { margin-block: 0 1rem; }
 .shared-single__pieces > .button { margin-block-end: 1rem; }
 .shared-feedback-dialog { inline-size: min(44rem,calc(100vw - 2rem)); max-inline-size: min(44rem,calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem; border: .5px solid var(--landing-line); border-radius: 10px; color: var(--landing-ink); background: var(--landing-surface); }
 .shared-feedback-dialog .dialog__title { margin: 0; font: 400 1.6rem/1.3 var(--sardrobe-font-family-heading); letter-spacing: 0; overflow-wrap: anywhere; }
