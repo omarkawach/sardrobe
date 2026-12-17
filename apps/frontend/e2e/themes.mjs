@@ -63,6 +63,8 @@ export async function checkThemes(browser, app, galleryUrl, audit) {
     await page.getByRole('link', { name: 'Privacy', exact: true }).click()
     await expect(page).toHaveURL(app.origin + '/privacy/')
     await scheme(page, 'dark', 'dark')
+    await expect(trigger).toHaveValue('dark')
+    await expect(page.locator('footer astro-island')).toHaveCount(0)
 
     const gallery = await context.newPage()
     await gallery.goto(galleryUrl)

@@ -252,7 +252,7 @@ export function UserMenu({
               <Menu.Separator />
             </>
           ) : null}
-          <ThemeMenu embedded />
+          <ThemeMenu />
           <Menu.Separator />
           {onAiSettingChange ? (
             <>

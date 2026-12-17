@@ -1,5 +1,5 @@
 import { Menu } from '@sardrobe/react-components'
-import { Check, ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
+import { Check, ChevronDown, Monitor, Moon, Sun, SunMoon } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
 const options = {
@@ -18,22 +18,25 @@ function subscribe(update: () => void) {
   return () => document.removeEventListener('sardrobe:theme-updated', update)
 }
 
-export function ThemeMenu({ embedded = false }: { embedded?: boolean }) {
-  const selected = useSyncExternalStore(subscribe, preference, () => 'system' as const)
-  const { Icon } = options[selected]
-  const change = (value: string) => document.dispatchEvent(new CustomEvent('sardrobe:theme', { detail: value }))
+// The footer renders this as static HTML. Shared galleries mount it in React.
+// BaseLayout handles changes and keeps native selectors in sync across tabs.
+export function ThemeSelect() {
+  return (
+    <label className="theme-trigger">
+      <SunMoon size={17} strokeWidth={1.5} aria-hidden="true" />
+      <select aria-label="Theme" data-theme-select="" ref={element => {
+        if (element) element.value = preference()
+      }}>
+        {Object.entries(options).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </label>
+  )
+}
 
-  if (!embedded) {
-    return (
-      <label className="theme-trigger">
-        <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
-        <select aria-label="Theme" value={selected} onChange={event => change(event.target.value)}>
-          {Object.entries(options).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        <ChevronDown size={14} aria-hidden="true" />
-      </label>
-    )
-  }
+export function ThemeMenu() {
+  const selected = useSyncExternalStore(subscribe, preference, () => 'system' as const)
+  const change = (value: string) => document.dispatchEvent(new CustomEvent('sardrobe:theme', { detail: value }))
 
   return (
     <Menu.Group>

@@ -103,22 +103,33 @@ const structuredData = {
           doc.querySelector('meta[name="color-scheme"]').content = preference === 'system' ? 'light dark' : theme
         }
 
+        function syncSelect() {
+          const select = document.querySelector('[data-theme-select]')
+          if (select) select.value = preference
+        }
+
         function update(value) {
           preference = normalize(value)
           apply()
+          syncSelect()
           document.dispatchEvent(new Event('sardrobe:theme-updated'))
         }
 
         apply()
         system.addEventListener('change', () => apply())
         document.addEventListener('astro:before-swap', event => apply(event.newDocument))
-        document.addEventListener('sardrobe:theme', event => {
-          update(event.detail)
+        document.addEventListener('astro:page-load', syncSelect)
+        document.addEventListener('change', event => {
+          if (event.target.matches('[data-theme-select]')) choose(event.target.value)
+        })
+        document.addEventListener('sardrobe:theme', event => choose(event.detail))
+        function choose(value) {
+          update(value)
           try {
             if (preference === 'system') storage?.removeItem(key)
             else storage?.setItem(key, preference)
           } catch { /* Keep the choice for this tab when storage is blocked. */ }
-        })
+        }
         window.addEventListener('storage', event => {
           if (event.storageArea === storage && (event.key === key || event.key === null)) {
             update(event.newValue)
