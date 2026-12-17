@@ -16,7 +16,7 @@ export function ClosetStatus({
   tone: ClosetStatusTone
 }) {
   const hasSummary = summary !== 'No import drafts.'
-  const showSummary = hasSummary && summary !== message
+  const showSummary = hasSummary && Boolean(message) && summary !== message
   const hasContent = Boolean(message || hasSummary)
   const className = [
     'closet-process-status',
@@ -35,14 +35,10 @@ export function ClosetStatus({
       aria-atomic="true"
     >
       {hasContent ? (
-        <div className="closet-process-status__row">
-          <span className="closet-process-status__dot" aria-hidden="true" />
-          <span className="closet-process-status__copy">
-            <span className="closet-process-status__label">Queue status</span>
-            {message ? <span>{message}</span> : null}
-            {showSummary ? <span className="closet-process-status__summary">{summary}</span> : null}
-            {!message && hasSummary ? <span>{summary}</span> : null}
-          </span>
+        <div className="closet-process-status__copy">
+          <span className="closet-process-status__label">Queue status</span>
+          <span>{message || summary}</span>
+          {showSummary && <span className="closet-process-status__summary">{summary}</span>}
         </div>
       ) : null}
       {hasContent && busy ? (

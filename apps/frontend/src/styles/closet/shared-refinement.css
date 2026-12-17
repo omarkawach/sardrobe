@@ -484,7 +484,7 @@ body {
 .closet-draft-card__name {
   font-family: var(--sardrobe-font-family-data);
   font-size: 0.74rem;
-  font-weight: 560;
+  font-weight: 400;
   letter-spacing: 0;
 }
 

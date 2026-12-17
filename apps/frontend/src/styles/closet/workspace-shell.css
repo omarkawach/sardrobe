@@ -476,81 +476,6 @@
   clip: rect(0 0 0 0);
 }
 
-.closet-process-status {
-  display: grid;
-  gap: 0.55rem;
-  margin: 0;
-  padding: 0.72rem 0.78rem;
-  border: 1px solid color-mix(in oklab, var(--closet-rule), var(--landing-ink) 20%);
-  border-radius: 8px;
-  background: var(--landing-surface);
-  color: var(--landing-muted);
-  font-size: 0.9rem;
-  font-weight: 800;
-}
-
-.closet-process-status--empty {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  border: 0;
-  white-space: nowrap;
-}
-
-.closet-process-status__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.closet-process-status__dot {
-  flex: 0 0 auto;
-  inline-size: 0.64rem;
-  block-size: 0.64rem;
-  margin-block-start: 0.25rem;
-  border-radius: 999px;
-  background: var(--closet-accent);
-  box-shadow: 0 0 0 0.28rem color-mix(in oklab, var(--closet-accent), transparent 82%);
-}
-
-.closet-process-status__copy {
-  display: grid;
-  gap: 0.12rem;
-}
-
-.closet-process-status__label {
-  color: var(--landing-muted);
-  font-size: 0.7rem;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.closet-process-status__summary {
-  font-size: 0.82rem;
-}
-
-.closet-process-status--processing .closet-process-status__dot,
-.closet-process-status--saving .closet-process-status__dot {
-  animation: closet-status-pulse 1.2s ease-in-out infinite;
-}
-
-.closet-process-status--ready {
-  color: var(--landing-ink);
-}
-
-.closet-process-status--error {
-  border-color: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--closet-rule) 35%);
-  color: var(--sardrobe-destructive-text-colorful);
-}
-
-.closet-process-status__progress .progress__track {
-  block-size: 0.32rem;
-}
-
 .closet-draft-filters {
   display: flex;
   flex-wrap: wrap;
@@ -700,7 +625,7 @@
 .closet-draft-card__name {
   color: var(--landing-ink);
   font-size: 0.84rem;
-  font-weight: 850;
+  font-weight: 400;
 }
 
 .closet-draft-card__meta {
@@ -874,10 +799,6 @@
   .closet-draft-card:hover,
   .closet-item-card:hover {
     transform: none;
-  }
-
-  .closet-process-status__dot {
-    animation: none;
   }
 }
 

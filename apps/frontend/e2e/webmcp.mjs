@@ -191,12 +191,28 @@ try {
     await small.press('Escape')
     await page.getByRole('tab', { name: 'Review ' + drafts.length }).click()
     const editor = page.locator('.closet-draft-editor')
+    const queue = page.locator('#import-status')
+    await expect(queue).toContainText('Queue status')
+    await expect(queue.locator('.closet-process-status__dot')).toHaveCount(0)
+    const checkReviewText = async () => {
+      const labels = editor.locator('.closet-draft-editor__status, figcaption')
+      await expect(labels).toHaveCount(3)
+      for (const label of await labels.all()) await expect(label).toHaveCSS('font-weight', '400')
+    }
+    await expect(queue).toHaveCSS('font-weight', '400')
+    await expect(queue.getByText('Queue status')).toHaveCSS('text-transform', 'none')
+    for (const label of await queue.locator('.closet-process-status__copy > span').all()) {
+      await expect(label).toHaveCSS('font-weight', '400')
+    }
+    await expect(page.locator('.closet-draft-card__name').first()).toHaveCSS('font-weight', '400')
+    await checkReviewText()
     await expect(editor.getByRole('textbox', { name: 'Private notes' })).toHaveCount(0)
     await editor.getByRole('button', { name: 'Autofill from photo' }).click()
     const undo = editor.getByRole('button', { name: 'Undo', exact: true })
     await expect(undo).toBeVisible()
     await page.setViewportSize({ width: 320, height: 820 })
     await page.getByRole('tab', { name: 'Review', exact: true }).click()
+    await checkReviewText()
     const filled = editor.getByRole('status').filter({ hasText: 'Details autofilled' })
     const messageBox = await filled.boundingBox(), undoBox = await undo.boundingBox()
     assert.ok(Math.abs(messageBox.y + messageBox.height / 2 - undoBox.y - undoBox.height / 2) < 2)
