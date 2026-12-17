@@ -2,6 +2,11 @@ import { relations, sql } from 'drizzle-orm'
 import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { user } from './auth-schema'
 
+export const styleProfiles = sqliteTable('style_profiles', {
+  userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  description: text('description').notNull(),
+})
+
 export const wardrobeItems = sqliteTable(
   'wardrobe_items',
   {

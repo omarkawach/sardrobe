@@ -367,6 +367,32 @@ beforeEach(async () => {
 })
 
 describe('wardrobe item API authentication', () => {
+  it('keeps the style preference private, including for an empty wardrobe, and deletes it with the user', async () => {
+    const put = (body: unknown) => appRequest('/api/me/style', {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const list = async () => (await appRequest('/api/wardrobe/items')).json()
+    activeUser = null
+    expect((await put({ stylePreference: 'Hello' })).status).toBe(401)
+    activeUser = userA
+    for (const body of [{}, { stylePreference: 3 }, { stylePreference: 'x'.repeat(301) },
+      { stylePreference: 'Casual', userId: userB.id }]) {
+      expect((await put(body)).status).toBe(400)
+    }
+    expect((await put({ stylePreference: '  Casual chic  ' })).status).toBe(200)
+    expect(await list()).toEqual({ items: [], stylePreference: 'Casual chic' })
+    activeUser = userB
+    expect(await list()).toEqual({ items: [] })
+    activeUser = userA
+    await put({ stylePreference: 'Minimal' })
+    expect(await list()).toMatchObject({ stylePreference: 'Minimal' })
+    await put({ stylePreference: '   ' })
+    expect(await list()).toEqual({ items: [] })
+    await put({ stylePreference: 'Casual chic' })
+    await testEnv().DB.prepare('DELETE FROM user WHERE id = ?').bind(userA.id).run()
+    expect(await testEnv().DB.prepare('SELECT * FROM style_profiles').first()).toBeNull()
+  })
+
   it('reports anonymous sessions without an unauthorized response', async () => {
     const response = await appRequest('/api/me')
 

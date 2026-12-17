@@ -12,11 +12,12 @@ import {
   packingPlanItems,
   packingPlanOutfits,
   packingPlans,
+  styleProfiles,
   wardrobeItemMedia,
   wardrobeItems,
 } from '@sardrobe/data-ops'
 import * as Sentry from '@sentry/cloudflare'
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
@@ -1252,6 +1253,28 @@ app.get('/api/me', async (c) => {
   })
 })
 
+app.put('/api/me/style', async (c) => {
+  const user = await resolveUser(c)
+  if (!user) return c.json({ error: 'Authentication required' }, 401)
+
+  const body = await getPatchBody(c.req)
+  if (!body || Object.keys(body).length !== 1) {
+    return c.json({ error: 'Provide a style preference.' }, 400)
+  }
+  const field = readOptionalPatchText(body, 'stylePreference', 'Style preference', 300)
+  if (!field.present) return c.json({ error: 'Provide a style preference.' }, 400)
+  if (field.error) return c.json({ error: field.error }, 400)
+
+  const db = getDb()
+  if (field.value) {
+    await db.insert(styleProfiles).values({ userId: user.id, description: field.value })
+      .onConflictDoUpdate({ target: styleProfiles.userId, set: { description: field.value } })
+  } else {
+    await db.delete(styleProfiles).where(eq(styleProfiles.userId, user.id))
+  }
+  return c.json({ stylePreference: field.value }, 200, { 'Cache-Control': 'private, no-store' })
+})
+
 app.get('/api/wardrobe/items', async (c) => {
   const user = await resolveUser(c)
 
@@ -1260,8 +1283,9 @@ app.get('/api/wardrobe/items', async (c) => {
   }
 
   const db = getDb()
-  const rows = await db
-    .select(getWardrobeItemSelection())
+  // D1 batch results are keyed by column name. Keep the two IDs distinct.
+  const wardrobe = db
+    .select({ ...getWardrobeItemSelection(), mediaId: sql<string | null>`${wardrobeItemMedia.id}`.as('media_id') })
     .from(wardrobeItems)
     .leftJoin(
       wardrobeItemMedia,
@@ -1273,9 +1297,15 @@ app.get('/api/wardrobe/items', async (c) => {
     .where(eq(wardrobeItems.userId, user.id))
     .orderBy(desc(wardrobeItems.createdAt))
 
+  const [rows, profiles] = await db.batch([
+    wardrobe,
+    db.select({ description: styleProfiles.description }).from(styleProfiles).where(eq(styleProfiles.userId, user.id)),
+  ])
+  const stylePreference = profiles[0]?.description
   return c.json({
     items: rows.map(serializeWardrobeItem),
-  })
+    ...(stylePreference && { stylePreference }),
+  }, 200, { 'Cache-Control': 'private, no-store' })
 })
 
 app.get('/api/outfits', async (c) => {
