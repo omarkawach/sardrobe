@@ -153,8 +153,21 @@ try {
   await expect(guestPage.getByText(itemDescription, { exact: true })).toBeVisible()
   await checkCards()
   await checkRegularControls(guestPage, '.shared-header .button, .shared-search > .input, .shared-filterbar .select__trigger')
+  async function openFilter(name) {
+    const trigger = guestPage.getByRole('combobox', { name, exact: true })
+    await trigger.click()
+    const popup = guestPage.locator('.shared-filter-popup')
+    await expect(popup).toBeVisible()
+    // Check the open state too. A selected option covering the trigger makes
+    // the two buttons look offset even when their closed heights match.
+    await expect.poll(async () => {
+      const [button, list] = await Promise.all([trigger.boundingBox(), popup.boundingBox()])
+      return Math.abs(list.x - button.x) <= 1 && Math.abs(list.width - button.width) <= 1 &&
+        (list.y >= button.y + button.height + 4 || list.y + list.height <= button.y - 4)
+    }).toBe(true)
+  }
   async function chooseSeason(value) {
-    await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
+    await openFilter('Season')
     await guestPage.getByRole('option', { name: value, exact: true }).click()
     const placement = await guestPage.locator('.shared-filterbar').evaluate(bar => {
       const category = bar.querySelector('.shared-category-filter')?.getBoundingClientRect()
@@ -619,11 +632,11 @@ try {
   await expect(darkPage.getByRole('textbox', { name: 'Your name', exact: true })).toBeVisible()
   await audit(darkPage, '.shared-feedback-dialog')
   await darkPage.close()
-  await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
+  await openFilter('Category')
   await guestPage.getByRole('option', { name: 'Bottoms', exact: true }).press('Enter')
   await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toHaveCount(0)
-  await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
+  await openFilter('Category')
   await guestPage.getByRole('option', { name: 'All categories', exact: true }).click()
   await guestPage.getByRole('textbox', { name: 'Search wardrobe' }).fill('fall')
   await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()

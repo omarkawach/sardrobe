@@ -65,7 +65,7 @@ The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the t
 
 ## Theme
 
-Use the sun or moon in the homepage header to switch between light and dark without signing in. The account menu, shared gallery header and other public page footers offer **System**, **Light** and **Dark**. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
+Use the sun or moon on the homepage or a shared gallery to switch between light and dark without signing in. The account menu and the legal page footers offer **System**, **Light** and **Dark**. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
 
 ## My style
 

@@ -18,15 +18,12 @@ function subscribe(update: () => void) {
   return () => document.removeEventListener('sardrobe:theme-updated', update)
 }
 
-// The footer renders this as static HTML. Shared galleries mount it in React.
-// BaseLayout handles changes and keeps native selectors in sync across tabs.
+// BaseLayout keeps the static footer selector in sync across tabs.
 export function ThemeSelect() {
   return (
     <label className="theme-trigger">
       <SunMoon size={17} strokeWidth={1.5} aria-hidden="true" />
-      <select aria-label="Theme" data-theme-select="" ref={element => {
-        if (element) element.value = preference()
-      }}>
+      <select aria-label="Theme" data-theme-select="">
         {Object.entries(options).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <ChevronDown size={14} aria-hidden="true" />
