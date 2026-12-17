@@ -36,6 +36,7 @@
 
 .site-header__cta {
   min-inline-size: 10.5rem;
+  min-block-size: 2.75rem;
 }
 
 .site-header__account {
@@ -43,7 +44,55 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.theme-toggle {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--landing-ink);
+  cursor: pointer;
+}
+
+.theme-toggle > span {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+}
+
+.theme-toggle:hover {
+  background: var(--landing-surface-strong);
+}
+
+[data-theme='dark'] .theme-toggle__dark,
+:root:not([data-theme='dark']) .theme-toggle__light,
+[data-theme-preference='system'] .theme-reset {
+  display: none;
+}
+
+.theme-reset {
+  min-block-size: 2.5rem;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.theme-reset:hover {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.site-header__account .site-user-menu__trigger {
+  min-inline-size: 0;
+  max-inline-size: 20rem;
 }
 
 .site-user-menu {
@@ -847,12 +896,37 @@
     inline-size: 100%;
   }
 
+  .site-header__inner,
   .site-header__account {
-    justify-content: flex-start;
+    gap: .5rem;
   }
 
-  .site-user-menu__copy {
-    text-align: left;
+  .site-header__account .site-user-menu__copy {
+    display: none;
+  }
+
+  .site-header__account .site-user-menu__trigger {
+    padding: .125rem;
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (max-width: 25rem) {
+  .site-header {
+    padding: 1rem .75rem 0;
+  }
+
+  .site-header .site-logo {
+    font-size: clamp(1.5rem, 7vw, 1.75rem);
+  }
+
+  .site-header__provider {
+    display: none;
+  }
+
+  .site-header__cta.button {
+    min-inline-size: 0;
+    padding-inline: .85rem;
   }
 }
 

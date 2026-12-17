@@ -34,9 +34,31 @@ export function ThemeSelect() {
   )
 }
 
+function change(value: string) {
+  document.dispatchEvent(new CustomEvent('sardrobe:theme', { detail: value }))
+}
+
+export function ThemeToggle() {
+  return (
+    <button
+      type="button"
+      className="theme-toggle"
+      onClick={() => change(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')}
+    >
+      <span className="theme-toggle__dark" title="Switch to dark theme">
+        <Moon size={19} strokeWidth={1.5} aria-hidden="true" />
+        <span className="sr-only">Switch to dark theme</span>
+      </span>
+      <span className="theme-toggle__light" title="Switch to light theme">
+        <Sun size={19} strokeWidth={1.5} aria-hidden="true" />
+        <span className="sr-only">Switch to light theme</span>
+      </span>
+    </button>
+  )
+}
+
 export function ThemeMenu() {
   const selected = useSyncExternalStore(subscribe, preference, () => 'system' as const)
-  const change = (value: string) => document.dispatchEvent(new CustomEvent('sardrobe:theme', { detail: value }))
 
   return (
     <Menu.Group>

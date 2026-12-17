@@ -65,7 +65,7 @@ The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the t
 
 ## Theme
 
-Choose **System**, **Light** or **Dark** in the account menu, the public site footer or the shared gallery header. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
+Use the sun or moon in the homepage header to switch between light and dark without signing in. Choose **Use system theme** in the homepage footer to follow the device again. The account menu, shared gallery header and other public page footers offer **System**, **Light** and **Dark**. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
 
 ## My style
 

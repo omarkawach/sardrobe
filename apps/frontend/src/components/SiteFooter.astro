@@ -52,7 +52,7 @@ import { ThemeSelect } from "./ThemeMenu";
       </a>
       <a href="/privacy/">Privacy</a>
       <a href="/terms/">Terms</a>
-      <ThemeSelect />
+      <slot name="theme"><ThemeSelect /></slot>
     </div>
   </nav>
 </footer>

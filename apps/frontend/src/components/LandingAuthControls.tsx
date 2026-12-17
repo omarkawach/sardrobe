@@ -3,6 +3,7 @@ import { navigate } from "astro:transitions/client";
 import { Button } from "@sardrobe/react-components";
 import { authClient } from "../scripts/auth-client";
 import { loadSession, type SessionPayload } from "../scripts/session";
+import { ThemeToggle } from "./ThemeMenu";
 import { UserMenu } from "./UserMenu";
 
 type LandingAuthControlsProps = {
@@ -59,20 +60,26 @@ export function LandingAuthControls({ placement }: LandingAuthControlsProps) {
   const user = session?.user;
 
   if (placement === "header") {
-    return user ? (
-      <UserMenu name={user.name} email={user.email} image={user.image} showOpenWardrobe showEmail />
-    ) : (
-      <Button
-        className="site-header__cta auth-action"
-        color="primary"
-        size="md"
-        type="button"
-        onClick={(event) => {
-          void startGoogleSignIn(event.currentTarget);
-        }}
-      >
-        Sign in with Google
-      </Button>
+    return (
+      <>
+        <ThemeToggle />
+        {user ? (
+          <UserMenu name={user.name} email={user.email} image={user.image} showOpenWardrobe showEmail />
+        ) : (
+          <Button
+            className="site-header__cta auth-action"
+            color="primary"
+            size="md"
+            type="button"
+            aria-label="Sign in with Google"
+            onClick={(event) => {
+              void startGoogleSignIn(event.currentTarget);
+            }}
+          >
+            <span>Sign in<span className="site-header__provider"> with Google</span></span>
+          </Button>
+        )}
+      </>
     );
   }
 

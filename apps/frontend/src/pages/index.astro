@@ -203,11 +203,17 @@ const guideSteps = [
       </section>
     </main>
 
-    <SiteFooter />
+    <SiteFooter>
+      <button slot="theme" class="theme-reset" type="button">Use system theme</button>
+    </SiteFooter>
   </div>
 
-  <script is:inline>
+  <script is:inline data-astro-rerun>
     (() => {
+      document.querySelector(".theme-reset")?.addEventListener("click", () => {
+        document.dispatchEvent(new CustomEvent("sardrobe:theme", { detail: "system" }));
+      });
+
       const link = document.querySelector("[data-agent-guide-link]");
       const button = document.querySelector("[data-agent-guide-copy]");
       const status = document.querySelector("[data-agent-guide-status]");
