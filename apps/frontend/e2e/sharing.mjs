@@ -4,6 +4,7 @@ import { resolve, join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { startApplication } from './application.mjs'
+import { checkThemes } from './themes.mjs'
 
 const output = resolve('test-results/sharing')
 await mkdir(output, { recursive: true })
@@ -111,6 +112,7 @@ try {
   await expect(linkInput).toBeVisible()
   await checkRegularControls(ownerPage, '.share-dialog .button')
   const originalUrl = await linkInput.inputValue()
+  await checkThemes(browser, app, originalUrl, audit)
   assert.match(new URL(originalUrl).pathname, /^\/s\/[a-f0-9]{64}$/)
   await audit(ownerPage, '.share-dialog')
   await sharing.getByRole('button', { name: 'Copy link', exact: true }).click()

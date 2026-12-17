@@ -14,8 +14,8 @@
 .closet-workspace,
 .closet-dialog {
   --closet-accent: var(--landing-accent);
-  --closet-panel: color-mix(in oklab, var(--landing-surface), white 58%);
-  --closet-panel-strong: color-mix(in oklab, var(--landing-surface), white 78%);
+  --closet-panel: var(--landing-surface);
+  --closet-panel-strong: var(--landing-surface);
   --closet-sidebar: color-mix(in oklab, var(--landing-accent), var(--landing-surface-strong) 38%);
   --closet-sidebar-deep: color-mix(in oklab, var(--landing-accent), black 14%);
   --closet-rule: color-mix(in oklab, var(--landing-line), var(--landing-ink) 18%);
@@ -248,7 +248,7 @@
   min-block-size: 0;
   block-size: 100dvh;
   overflow: hidden;
-  background: color-mix(in oklab, var(--landing-background), white 10%);
+  background: var(--landing-background);
 }
 
 .closet-library {
@@ -422,7 +422,7 @@
   justify-content: space-between;
   gap: 0.45rem;
   padding: 0.55rem 0.52rem;
-  background: color-mix(in oklab, var(--landing-surface), white 20%);
+  background: var(--landing-surface);
 }
 
 .closet-item-card__name {
@@ -505,7 +505,7 @@
   min-inline-size: 1.35rem;
   min-block-size: 1.35rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--landing-surface-strong), white 35%);
+  background: var(--landing-surface-strong);
   color: var(--landing-ink);
   font-size: 0.75rem;
 }
@@ -579,18 +579,7 @@
 .closet-preview--cutout img,
 .closet-item-card__media,
 .closet-dialog__media {
-  background:
-    linear-gradient(45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(-45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    var(--landing-surface);
-  background-size: 1.25rem 1.25rem;
-  background-position:
-    0 0,
-    0 0.625rem,
-    0.625rem -0.625rem,
-    -0.625rem 0;
+  background: var(--cutout-surface);
 }
 
 .closet-draft-card__media {
@@ -719,7 +708,7 @@
   gap: 1rem;
   padding: 1rem 1rem 0.85rem;
   border-block-end: 1px solid var(--closet-rule);
-  background: color-mix(in oklab, var(--landing-surface), white 72%);
+  background: var(--landing-surface);
 }
 
 .closet-dialog__title {
@@ -779,7 +768,7 @@
   padding: 0.75rem;
   border: 1px solid color-mix(in oklab, var(--sardrobe-destructive-fill-mid), transparent 35%);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), white 88%);
+  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--landing-surface) 88%);
 }
 
 .closet-delete-confirm > div,
@@ -857,7 +846,7 @@
     min-block-size: 4rem;
     padding: 0.8rem 1rem;
     color: var(--landing-ink);
-    background: color-mix(in oklab, var(--landing-background), white 22%);
+    background: var(--landing-background);
     border-block-end: 1px solid var(--closet-rule);
     z-index: 6;
   }

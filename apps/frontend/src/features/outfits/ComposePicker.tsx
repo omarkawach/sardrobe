@@ -77,7 +77,7 @@ export function ComposePicker({
           <span>No pieces match this view.</span>
         </div>
       ) : (
-        <div className="closet-builder__picker-grid" role="list">
+        <div className="closet-builder__picker-grid">
           {items.map((item) => {
             const placed = isItemPlaced(placement, item.id)
             const role = wardrobeCategoryToRole(item)
@@ -85,7 +85,6 @@ export function ComposePicker({
               <button
                 key={item.id}
                 type="button"
-                role="listitem"
                 className={
                   placed
                     ? 'closet-builder__picker-card closet-builder__picker-card--placed'

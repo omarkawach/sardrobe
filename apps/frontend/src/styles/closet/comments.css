@@ -71,7 +71,7 @@
 .owner-comment-threads { display: flex; flex-direction: column; gap: .5rem; min-block-size: 0; overflow-y: auto; padding: .35rem .75rem .35rem .35rem; overscroll-behavior: contain; }
 .owner-comment-thread { display: flex; align-items: start; gap: .6rem; flex: none; inline-size: 100%; min-inline-size: 0; padding: .65rem; border: var(--closet-hairline) solid var(--closet-rule); border-radius: 7px; color: var(--landing-ink); background: transparent; text-align: start; cursor: pointer; font: 400 .75rem/1.4 var(--sardrobe-font-family-data); }
 .owner-comment-thread:hover { background: var(--landing-background); }
-.owner-comment-thread[aria-current] { background: var(--landing-background); }
+.owner-comment-thread[aria-current] { background: var(--landing-surface-strong); border-color: var(--field-stroke); }
 .owner-comment-thread:focus-visible { outline: max(2px, var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: 2px; }
 .owner-comment-thread__image { display: block; flex: 0 0 2.5rem; inline-size: 2.5rem; aspect-ratio: 4/5; }
 .owner-comment-thread__image > img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
@@ -126,3 +126,8 @@
 }
 
 :is(.owner-comments, .visitor-conversation) .shared-feedback-content:focus-visible { outline: max(2px, var(--sardrobe-focus-width)) solid var(--landing-ink); outline-offset: -2px; }
+
+:is(.owner-comment-media, .owner-comment-preview__image, .owner-comment-thread__image):has(img) {
+  background: var(--cutout-surface);
+  border-radius: 4px;
+}

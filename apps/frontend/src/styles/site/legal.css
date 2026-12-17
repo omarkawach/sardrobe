@@ -133,11 +133,6 @@
     border-color 0.15s ease;
 }
 
-.sardrobe-dark .site-footer__bmc,
-[data-theme='dark'] .site-footer__bmc {
-  color: var(--palette-contrast);
-}
-
 .site-footer__bmc:hover {
   border-color: var(--landing-accent-hover);
   background: var(--landing-accent-hover);

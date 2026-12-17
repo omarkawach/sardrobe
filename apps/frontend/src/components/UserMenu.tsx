@@ -15,6 +15,7 @@ import { navigate } from "astro:transitions/client";
 import { authClient } from "../scripts/auth-client";
 import { localModels, type AiSetting } from "../features/local-ai/models";
 import { StyleContext } from "../features/wardrobe/styleContext";
+import { ThemeMenu } from "./ThemeMenu";
 import { SessionAvatar } from "./SessionAvatar";
 
 export interface UserMenuProps {
@@ -251,6 +252,8 @@ export function UserMenu({
               <Menu.Separator />
             </>
           ) : null}
+          <ThemeMenu embedded />
+          <Menu.Separator />
           {onAiSettingChange ? (
             <>
               <Menu.Group className="site-user-menu__ai">

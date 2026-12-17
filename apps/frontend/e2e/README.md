@@ -35,3 +35,5 @@ This builds the app and runs both Cloudflare Workers locally with generated imag
 ## Visitor WebMCP
 
 Run `pnpm --filter @sardrobe/frontend test:e2e:sharing-tools` for signed-out tool discovery, image comparisons, outfit suggestions, replies and link revocation. The test checks that shared pages make no model requests even if a model was selected on the device. The owner and visitor sessions use separate browser contexts.
+
+The sharing integration also exercises System, Light and Dark on public, shared and signed-in pages. It checks live system changes, explicit overrides, navigation, cross-tab updates, blocked storage, keyboard focus, forced colors, compact screens, and field contrast in the packing list and its picker.

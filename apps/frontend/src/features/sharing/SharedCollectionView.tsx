@@ -1,6 +1,7 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Grid2X2, MessageSquare, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { ThemeMenu } from '../../components/ThemeMenu'
 import { SEASONS, csvToArray } from '../wardrobe/domain'
 import { matchesSharedPieceSearch, type FeedbackTarget, type SharedCollection, type SharedLook, type SharedPiece } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
@@ -95,7 +96,8 @@ export function SharedCollectionView() {
       {collection ? <div className="shared-header__actions">
         <Tooltip><TooltipTrigger render={<Button type="button" variant="outline" color="neutral" aria-label="Leave a comment" onClick={() => setFeedbackTarget({ type: 'gallery' })} />}><MessageSquare size={15} strokeWidth={1.3} aria-hidden="true" /><span className="shared-header__action-label">Leave a comment</span></TooltipTrigger><TooltipPortal><TooltipPositioner side="bottom" align="end" sideOffset={6}><TooltipPopup>Leave a comment</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
         <Tooltip><TooltipTrigger render={<Button type="button" variant="outline" color="neutral" aria-label={copied ? 'Copied' : 'Copy link'} onClick={() => void copy()} />}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}<span className="shared-header__action-label">{copied ? 'Copied' : 'Copy link'}</span></TooltipTrigger><TooltipPortal><TooltipPositioner side="bottom" align="end" sideOffset={6}><TooltipPopup>{copied ? 'Copied' : 'Copy link'}</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
-      </div> : null}
+        <ThemeMenu />
+      </div> : <ThemeMenu />}
     </header>
     {state === 'loading' ? <section className="shared-loading" role="status" aria-label="Loading gallery"><p>Loading…</p><div>{[0, 1, 2, 3].map((index) => <span key={index} />)}</div></section>
       : state !== 'ready' || !collection ? <section className="shared-unavailable">

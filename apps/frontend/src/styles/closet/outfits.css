@@ -76,7 +76,7 @@
   display: block;
   container-type: inline-size;
   padding: 0.5rem;
-  background: var(--closet-paper);
+  background: var(--cutout-surface);
   border-block-end: 1px solid var(--closet-rule);
 }
 

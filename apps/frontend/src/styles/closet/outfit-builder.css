@@ -235,7 +235,7 @@
 }
 
 .closet-builder__picker-card--placed {
-  opacity: 0.55;
+  border-color: var(--landing-accent);
 }
 
 .closet-builder__picker-card--placed::after {
@@ -295,8 +295,7 @@
   isolation: isolate;
   container-type: size;
   aspect-ratio: 3 / 4;
-  aspect-ratio: 3 / 4;
-  background: var(--closet-card-flat);
+  background: var(--cutout-surface);
   border-radius: 8px;
   border: 1px solid var(--closet-rule);
   inline-size: 100%;
@@ -312,6 +311,7 @@
 }
 
 .closet-builder__canvas-empty {
+  background: var(--landing-surface);
   position: absolute;
   inset: 0;
   margin: 0;
@@ -413,7 +413,7 @@
 }
 
 .closet-builder__canvas-tool--destructive:disabled {
-  color: color-mix(in oklab, var(--landing-destructive, #b54a3a), transparent 62%);
+  color: color-mix(in oklab, var(--sardrobe-destructive-text-colorful), transparent 62%);
 }
 
 .closet-builder__canvas-tool:focus-visible {
@@ -422,7 +422,7 @@
 }
 
 .closet-builder__canvas-tool--destructive {
-  color: var(--landing-destructive, #b54a3a);
+  color: var(--sardrobe-destructive-text-colorful);
 }
 
 .closet-builder__canvas-toolbar-divider {
@@ -490,7 +490,7 @@
 
 .closet-builder__describe .closet-builder__canvas-wrap {
   padding: 1rem;
-  background: var(--closet-card-flat);
+  background: var(--cutout-surface);
 }
 
 .closet-builder__describe .closet-builder__canvas {
@@ -499,7 +499,7 @@
 }
 
 .closet-builder__validation {
-  color: var(--sardrobe-destructive-fill-mid);
+  color: var(--sardrobe-destructive-text-colorful);
   font-size: 0.85rem;
 }
 
@@ -723,27 +723,6 @@
   }
 }
 
-[data-theme='dark'] :is(.closet-workspace--outfits, .closet-builder-dialog, .closet-builder-drawer) {
-  --closet-card-flat: var(--landing-surface);
-  --closet-panel-flat: var(--landing-background);
-  --closet-panel: var(--landing-surface-strong);
-  --closet-panel-strong: var(--landing-surface);
-  --closet-sidebar-flat: var(--landing-surface);
-  --closet-sidebar-line: var(--landing-line);
-  --closet-rule: var(--landing-line);
-  --closet-rule-strong: color-mix(in oklab, var(--landing-ink) 28%, transparent);
-  --closet-button-outline: var(--closet-rule-strong);
-  --closet-button-outline-hover: var(--landing-muted);
-}
-
-[data-theme='dark'] .closet-builder :is(.button.button--outline, .input, textarea, .closet-multiselect__trigger, .closet-local-ai-inline__reference label) {
-  background: var(--landing-surface);
-}
-
-[data-theme='dark'] .closet-builder .button.button--outline:hover:not([data-disabled]) {
-  background: var(--landing-surface-strong);
-}
-
 .variations {
   flex: 1;
   overflow-y: auto;
@@ -799,6 +778,8 @@ button.variations__look {
 }
 
 .variations__pieces img {
+  background: var(--cutout-surface);
+  border-radius: 4px;
   inline-size: 2rem;
   block-size: 2rem;
   object-fit: contain;
@@ -848,7 +829,7 @@ button.variations__look:hover {
 .variations__look .closet-builder__canvas-wrap {
   padding: 0;
   inline-size: 100%;
-  background: transparent;
+  background: var(--cutout-surface);
 }
 
 .variations__look .closet-builder__canvas {

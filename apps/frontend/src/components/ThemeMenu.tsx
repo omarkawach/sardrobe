@@ -1,0 +1,68 @@
+import { Menu } from '@sardrobe/react-components'
+import { Check, ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
+
+const options = {
+  system: { label: 'System', Icon: Monitor },
+  light: { label: 'Light', Icon: Sun },
+  dark: { label: 'Dark', Icon: Moon },
+}
+
+function preference() {
+  const value = document.documentElement.dataset.themePreference
+  return value === 'light' || value === 'dark' ? value : 'system'
+}
+
+function subscribe(update: () => void) {
+  document.addEventListener('sardrobe:theme-updated', update)
+  return () => document.removeEventListener('sardrobe:theme-updated', update)
+}
+
+export function ThemeMenu({ embedded = false }: { embedded?: boolean }) {
+  const selected = useSyncExternalStore(subscribe, preference, () => 'system' as const)
+  const { Icon } = options[selected]
+  const change = (value: string) => document.dispatchEvent(new CustomEvent('sardrobe:theme', { detail: value }))
+
+  if (!embedded) {
+    return (
+      <label className="theme-trigger">
+        <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
+        <select aria-label="Theme" value={selected} onChange={event => change(event.target.value)}>
+          {Object.entries(options).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <ChevronDown size={14} aria-hidden="true" />
+      </label>
+    )
+  }
+
+  return (
+    <Menu.Group>
+      <Menu.GroupLabel>Theme</Menu.GroupLabel>
+      <Menu.RadioGroup
+        className="theme-options"
+        aria-label="Theme"
+        onKeyDown={event => {
+          // The account menu uses Up/Down. Also support this row's visual order.
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]'))
+          const index = items.indexOf(document.activeElement as HTMLElement)
+          if (index < 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          const step = event.key === 'ArrowRight' ? 1 : -1
+          items[(index + step + items.length) % items.length].focus()
+        }}
+        value={selected}
+        onValueChange={change}
+      >
+        {Object.entries(options).map(([value, { label, Icon }]) => (
+          <Menu.RadioItem key={value} value={value} closeOnClick={false}>
+            <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
+            {label}
+            {selected === value && <Check className="theme-options__check" size={13} aria-hidden="true" />}
+          </Menu.RadioItem>
+        ))}
+      </Menu.RadioGroup>
+    </Menu.Group>
+  )
+}

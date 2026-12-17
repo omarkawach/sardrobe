@@ -35,7 +35,7 @@
 .share-message { margin: .5rem 0; color: var(--landing-muted); font-size: .75rem; line-height: 1.5; }
 .share-message:empty { display: none; }
 .share-dialog .share-message { margin: 0; }
-.share-error { padding: .65rem 0; color: var(--sardrobe-danger-fill-loud,#a03524); font-size: .8rem; line-height: 1.5; }
+.share-error { padding: .65rem 0; color: var(--sardrobe-destructive-text-colorful); font-size: .8rem; line-height: 1.5; }
 .share-dialog .share-error { padding: 0; }
 .share-error button { padding: 0; background: transparent; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
 .share-dialog .button--outline { color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }
