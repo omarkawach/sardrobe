@@ -1183,7 +1183,6 @@
 }
 
 .theme-options .menu__radio-item {
-  position: relative;
   flex-direction: column;
   gap: .3rem;
   padding: .55rem .15rem;
@@ -1195,9 +1194,4 @@
 .theme-options .menu__radio-item[data-checked] {
   background: var(--landing-accent);
   color: var(--landing-button-text);
-}
-
-.theme-options__check {
-  position: absolute;
-  inset: .35rem .35rem auto auto;
 }

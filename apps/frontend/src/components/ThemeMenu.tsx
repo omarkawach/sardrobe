@@ -1,5 +1,5 @@
 import { Menu } from '@sardrobe/react-components'
-import { Check, ChevronDown, Monitor, Moon, Sun, SunMoon } from 'lucide-react'
+import { ChevronDown, Monitor, Moon, Sun, SunMoon } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
 const options = {
@@ -84,7 +84,6 @@ export function ThemeMenu() {
           <Menu.RadioItem key={value} value={value} closeOnClick={false}>
             <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
             {label}
-            {selected === value && <Check className="theme-options__check" size={13} aria-hidden="true" />}
           </Menu.RadioItem>
         ))}
       </Menu.RadioGroup>
