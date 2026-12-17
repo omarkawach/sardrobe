@@ -28,6 +28,11 @@ type WorkspaceNavigationProps = {
   user: WorkspaceUser
 }
 
+// Keep the label and badge separate words in both the visual and accessible names.
+function CommentsBadge({ count }: { count: number }) {
+  return count > 0 ? <span className="owner-comments-count" aria-hidden="true">{` ${count}`}</span> : null
+}
+
 export function WorkspaceSidebar({
   onShareWardrobe,
   pendingComments,
@@ -81,7 +86,7 @@ export function WorkspaceSidebar({
               <ClosetIcon name={navIconName(item.label)} />
             </span>
             <span className="closet-nav-item__label">{item.label}</span>
-            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count" aria-hidden="true">{pendingComments}</span> : null}
+            {item.section === 'comments' && <CommentsBadge count={pendingComments} />}
           </button>
         ))}
       </nav>
@@ -139,7 +144,7 @@ export function WorkspaceMobileHeader({
             </button>
             <button
               type="button"
-              aria-label="Open filters"
+              aria-label={activeFilterCount > 0 ? `Open filters, ${activeFilterCount} active` : 'Open filters'}
               className="closet-mobile-header__icon"
               onClick={onMobileFiltersOpen}
             >
@@ -192,9 +197,9 @@ export function WorkspaceMobileNav({
         >
           <span aria-hidden="true">
             <ClosetIcon name={navIconName(item.label)} />
-            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count">{pendingComments}</span> : null}
           </span>
-          <span>{item.label}</span>
+          <span className="closet-mobile-nav__label">{item.label}</span>
+          {item.section === 'comments' && <CommentsBadge count={pendingComments} />}
         </button>
       ))}
     </nav>

@@ -109,3 +109,7 @@ overrides:
   '@huggingface/transformers>sharp': '0.35.6'
   'onnxruntime-node>adm-zip': '0.6.1'
   'tsup>esbuild': '0.28.2'
+
+patchedDependencies:
+  # WebKit exposes these popup focus guards as buttons. Remove once Base UI names them.
+  '@base-ui/react@1.9.0': patches/@base-ui__react@1.9.0.patch

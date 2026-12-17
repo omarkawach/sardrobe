@@ -279,6 +279,9 @@ overrides:
   onnxruntime-node>adm-zip: 0.6.1
   tsup>esbuild: 0.28.2
 
+patchedDependencies:
+  '@base-ui/react@1.9.0': 534214e4f842153a99885cb13407d1ece03112eaa47e16fb1c1eebd085a9cdbb
+
 importers:
 
   .:
@@ -507,7 +510,7 @@ importers:
     dependencies:
       '@base-ui/react':
         specifier: 'catalog:'
-        version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.9.0(patch_hash=534214e4f842153a99885cb13407d1ece03112eaa47e16fb1c1eebd085a9cdbb)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sardrobe/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
@@ -5855,7 +5858,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@base-ui/react@1.9.0(patch_hash=534214e4f842153a99885cb13407d1ece03112eaa47e16fb1c1eebd085a9cdbb)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 8.1.5
       '@base-ui/utils': 0.5.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

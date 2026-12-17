@@ -886,7 +886,7 @@
     block-size: 1.5rem;
   }
 
-  .closet-mobile-nav__item > span:last-child {
+  .closet-mobile-nav__label {
     line-height: 1.1;
   }
 

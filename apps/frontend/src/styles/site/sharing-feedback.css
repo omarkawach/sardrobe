@@ -65,8 +65,8 @@
 
 .owner-comments-count { display: inline-grid; place-items: center; min-inline-size: 1.25rem; padding-inline: .25rem; block-size: 1.25rem; border-radius: 5px; background: var(--landing-surface-strong); color: var(--landing-ink); font: 500 .7rem/1 var(--sardrobe-font-family-data); }
 .closet-sidebar--collapsed .owner-comments-count { display: none; }
-.closet-mobile-nav__item > span:first-child { position: relative; }
-.closet-mobile-nav .owner-comments-count { position: absolute; inset-block-start: -.35rem; inset-inline-end: -.5rem; min-inline-size: 1rem; block-size: 1rem; font-size: .6rem; }
+.closet-mobile-nav__item { position: relative; }
+.closet-mobile-nav .owner-comments-count { position: absolute; inset-block-start: .1rem; inset-inline-start: calc(50% + .2rem); min-inline-size: 1rem; block-size: 1rem; font-size: .6rem; }
 @media (max-width:42rem) { .closet-mobile-nav__item { font-size: .74rem; padding-inline: .1rem; } }
 
 .owner-comments .button--outline, .shared-feedback-dialog .button--outline { color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }

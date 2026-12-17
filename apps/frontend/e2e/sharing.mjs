@@ -194,6 +194,13 @@ try {
       const animations = root.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
       await Promise.all(animations.map((animation) => animation.finished.catch(() => {})))
     })
+    // Some guards are outside the popup's subtree. Chromium hides them, but
+    // Safari exposes them as buttons, so check their names on every engine.
+    const guards = page.locator('[data-base-ui-focus-guard]')
+    if (selector === '.site-user-menu__popup') await expect(guards.first()).toBeAttached()
+    const labels = await guards.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')?.trim()))
+    assert.ok(labels.every(Boolean), 'Popup focus guards must have accessible names')
+
     const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     const result = await (selector ? builder.include(selector) : builder).analyze()
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
@@ -321,6 +328,7 @@ try {
   await expect(ownerPage.getByRole('dialog')).toHaveCount(0)
   await ownerPage.reload()
   await expect(ownerPage.getByRole('button', { name: 'Comments, 2 to review', exact: true })).toBeVisible()
+  await audit(ownerPage, '.closet-sidebar__nav')
   await ownerPage.getByRole('button', { name: 'Comments, 2 to review', exact: true }).click()
   const ownerComments = ownerPage.getByRole('region', { name: 'Comments', exact: true })
   const commentsPanel = await ownerPage.locator('.owner-comments').boundingBox()
@@ -434,6 +442,7 @@ try {
   await ownerPage.setViewportSize({ width: 390, height: 844 })
   await checkCommentControls(ownerPage)
   await audit(ownerPage, '.owner-comments')
+  await audit(ownerPage, '.closet-mobile-nav')
   await expect(ownerComments.locator('.owner-comment-topbar time')).toBeVisible()
   await expect(ownerComments.locator('.owner-comment-decisions').getByRole('button', { name: 'Decline', exact: true })).toBeVisible()
   await expect(ownerComments.locator('.shared-feedback-content time, .shared-feedback-content .owner-comment-header-actions')).toHaveCount(0)

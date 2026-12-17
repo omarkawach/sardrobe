@@ -537,7 +537,7 @@
     min-inline-size: 0;
   }
 
-  .closet-mobile-nav__item > span:last-child {
+  .closet-mobile-nav__label {
     max-inline-size: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
