@@ -16,7 +16,7 @@ import { authClient } from "../scripts/auth-client";
 import { localModels, type AiSetting } from "../features/local-ai/models";
 import { StyleContext } from "../features/wardrobe/styleContext";
 import { ThemeMenu } from "./ThemeMenu";
-import { SessionAvatar } from "./SessionAvatar";
+import { getInitials, SessionAvatar } from "./SessionAvatar";
 
 export interface UserMenuProps {
   name?: string | null;
@@ -202,6 +202,12 @@ export function UserMenu({
 }: UserMenuProps) {
   const style = useContext(StyleContext);
   const accountLabel = displayName(name, email);
+  const emailLabel = email || "No email on file";
+  const triggerLabel = [
+    !image && getInitials(name, email),
+    accountLabel,
+    showEmail && emailLabel,
+  ].filter(Boolean).join(", ");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const identity = (
@@ -214,10 +220,10 @@ export function UserMenu({
       />
       {compact ? null : (
         <span className="site-user-menu__copy">
-          <span className="site-user-menu__name">{accountLabel}</span>
+          <span className="site-user-menu__name">{` ${accountLabel}`}</span>
           {showEmail ? (
             <span className="site-user-menu__email">
-              {email || "No email on file"}
+              {` ${emailLabel}`}
             </span>
           ) : null}
         </span>
@@ -344,7 +350,7 @@ export function UserMenu({
       <Menu.Root>
         <Menu.Trigger
           className={`site-user-menu__trigger auth-action${compact ? " site-user-menu__trigger--compact" : ""}`}
-          aria-label={`Open account menu for ${accountLabel}`}
+          aria-label={`Open account menu for ${triggerLabel}`}
         >
           {identity}
         </Menu.Trigger>
