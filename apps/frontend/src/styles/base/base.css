@@ -1,4 +1,6 @@
 html {
+  /* Paint the viewport itself, including the area Safari exposes beyond the body. */
+  background-color: var(--landing-background);
   scroll-behavior: smooth;
   scrollbar-gutter: stable;
   scrollbar-width: thin;

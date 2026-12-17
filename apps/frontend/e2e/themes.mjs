@@ -168,6 +168,17 @@ export async function checkThemes(browser, app, galleryUrl, audit) {
       const rect = await option(label).boundingBox()
       assert.ok(rect.height >= 44 && rect.width >= 44)
     }
+    // Check the surfaces iOS Safari samples, including after a live switch.
+    const nav = page.locator('.closet-mobile-nav')
+    for (const theme of ['Dark', 'Light']) {
+      await option(theme).click()
+      await scheme(page, theme.toLowerCase(), theme.toLowerCase())
+      const canvas = await page.locator('body').evaluate(body => getComputedStyle(body).backgroundColor)
+      await expect(page.locator('html')).toHaveCSS('background-color', canvas)
+      await expect(nav).toHaveCSS('backdrop-filter', 'none')
+      await expect(nav).toHaveCSS('background-color', theme === 'Dark' ? 'rgb(34, 34, 32)' : 'rgb(255, 255, 255)')
+    }
+    await option('System').click()
     await page.emulateMedia({ forcedColors: 'active' })
     await expect(option('System')).toHaveCSS('outline-style', 'solid')
     await page.keyboard.press('Escape')

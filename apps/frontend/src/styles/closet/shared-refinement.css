@@ -159,8 +159,6 @@ body {
 }
 
 .closet-sidebar,
-.closet-mobile-nav,
-.closet-mobile-header,
 .closet-detail-drawer,
 .closet-dialog.dialog__popup,
 .closet-filters-drawer {
@@ -453,8 +451,6 @@ body {
 
 @media (prefers-reduced-transparency: reduce) {
   .closet-sidebar,
-  .closet-mobile-nav,
-  .closet-mobile-header,
   .closet-detail-drawer,
   .closet-dialog.dialog__popup,
   .closet-filters-drawer {
@@ -484,6 +480,8 @@ body {
 }
 
 @media (max-width: 62rem) {
+  /* Safari samples the opaque edge for its toolbar. A backdrop filter can
+     keep the previous theme's tint even after the navigation repaints. */
   .closet-mobile-header,
   .closet-mobile-nav {
     background: var(--closet-sidebar-flat);
