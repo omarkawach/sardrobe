@@ -1,3 +1,5 @@
+import { ItemLabels } from '../local-ai/ItemLabels'
+import type { LocalAiStatus } from '../local-ai/types'
 import { Button } from '@sardrobe/react-components'
 import type { RefObject } from 'react'
 import { EditableNameTitle } from '../../components/closet/EditableNameTitle'
@@ -22,6 +24,7 @@ import {
 import { draftImageLabel, draftImageUrl, draftStatusLabel } from './import-processing'
 
 type ImportViewProps = {
+  labelStatus?: LocalAiStatus
   atLimit: boolean
   limit: number
   itemCount: number
@@ -305,6 +308,15 @@ export function ImportView(props: ImportViewProps) {
               </div>
             ) : (
               <>
+                {props.labelStatus && selectedDraft.status === 'ready' && (
+                  <ItemLabels
+                    key={selectedDraft.id}
+                    target={{ draftId: selectedDraft.id }}
+                    status={props.labelStatus}
+                    form={selectedDraft.form}
+                    onChange={(key, value) => updateDraftForm(selectedDraft.id, key, value)}
+                  />
+                )}
                 <fieldset className="closet-details__fields" disabled={selectedDraft.status === 'saving'}>
                   <div className="closet-details__row">
                     <div className="closet-field">
@@ -370,10 +382,6 @@ export function ImportView(props: ImportViewProps) {
                   <label className="closet-field">
                     <span>Description</span>
                     <textarea name="description" value={selectedDraft.form.description} onChange={(event) => updateDraftForm(selectedDraft.id, 'description', event.target.value)} rows={3} maxLength={2000} />
-                  </label>
-                  <label className="closet-field">
-                    <span>Private notes</span>
-                    <textarea name="notes" value={selectedDraft.form.notes} onChange={(event) => updateDraftForm(selectedDraft.id, 'notes', event.target.value)} rows={3} />
                   </label>
                 </fieldset>
 

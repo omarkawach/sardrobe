@@ -37,7 +37,7 @@
   gap: 1rem;
   padding: 0.85rem 1rem;
   border-block-end: 1px solid var(--closet-rule);
-  background: rgb(255 255 255 / 0.54);
+  background: var(--closet-card-flat);
 }
 
 .closet-builder__title {
@@ -530,7 +530,7 @@
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border-block-start: 1px solid var(--closet-rule);
-  background: rgb(255 255 255 / 0.54);
+  background: var(--closet-card-flat);
 }
 
 .closet-builder__footer-spacer {
@@ -539,12 +539,12 @@
 
 .closet-builder__footer .button.button--outline {
   border-color: var(--closet-rule-strong);
-  background: rgb(255 255 255 / 0.82);
+  background: var(--closet-card-flat);
 }
 
 .closet-builder__footer .button.button--outline:hover:not([data-disabled]) {
   border-color: color-mix(in oklab, var(--closet-rule-strong), var(--landing-ink) 18%);
-  background: rgb(255 255 255 / 0.96);
+  background: var(--closet-panel);
 }
 
 .closet-builder__status {
@@ -720,5 +720,151 @@
   .closet-mobile-nav__item:disabled {
     color: GrayText;
     opacity: 1;
+  }
+}
+
+[data-theme='dark'] :is(.closet-workspace--outfits, .closet-builder-dialog, .closet-builder-drawer) {
+  --closet-card-flat: var(--landing-surface);
+  --closet-panel-flat: var(--landing-background);
+  --closet-panel: var(--landing-surface-strong);
+  --closet-panel-strong: var(--landing-surface);
+  --closet-sidebar-flat: var(--landing-surface);
+  --closet-sidebar-line: var(--landing-line);
+  --closet-rule: var(--landing-line);
+  --closet-rule-strong: color-mix(in oklab, var(--landing-ink) 28%, transparent);
+  --closet-button-outline: var(--closet-rule-strong);
+  --closet-button-outline-hover: var(--landing-muted);
+}
+
+[data-theme='dark'] .closet-builder :is(.button.button--outline, .input, textarea, .closet-multiselect__trigger, .closet-local-ai-inline__reference label) {
+  background: var(--landing-surface);
+}
+
+[data-theme='dark'] .closet-builder .button.button--outline:hover:not([data-disabled]) {
+  background: var(--landing-surface-strong);
+}
+
+.variations {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  background: var(--closet-panel-flat);
+  color: var(--landing-ink);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.variations__pieces,
+.variations__bar,
+.variations__pagination,
+.variations__pieces label,
+.variations__look span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.variations__pieces {
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+  border: 0;
+}
+
+.variations__pieces legend {
+  padding: 0;
+  margin-block-end: 0.65rem;
+}
+
+.variations__pieces label,
+.variations__look {
+  border: 1px solid var(--closet-rule);
+  border-radius: 8px;
+  background: var(--closet-card-flat);
+  color: inherit;
+  font: inherit;
+  min-inline-size: 0;
+  padding: 0.4rem 0.65rem;
+}
+
+.variations__pieces label,
+button.variations__look {
+  cursor: pointer;
+}
+
+.variations__pieces input {
+  margin: 0;
+  accent-color: var(--landing-accent);
+}
+
+.variations__pieces img {
+  inline-size: 2rem;
+  block-size: 2rem;
+  object-fit: contain;
+}
+
+.variations__pieces label:has(:checked),
+.variations__look[aria-pressed="true"],
+button.variations__look:hover {
+  border-color: var(--landing-accent);
+}
+
+.variations__look[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--landing-accent);
+}
+
+.variations__look:focus-visible,
+.variations__pieces label:has(:focus-visible) {
+  outline: 2px solid var(--landing-accent);
+  outline-offset: 2px;
+}
+
+.variations__bar {
+  margin-block: 1rem 0.65rem;
+  flex-wrap: wrap;
+}
+
+.variations__bar > span:first-child {
+  margin-inline-end: auto;
+}
+
+.variations__looks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.variations__look {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem;
+}
+
+.variations__look > [aria-hidden="true"] {
+  inline-size: 100%;
+}
+
+.variations__look .closet-builder__canvas-wrap {
+  padding: 0;
+  inline-size: 100%;
+  background: transparent;
+}
+
+.variations__look .closet-builder__canvas {
+  border: 0;
+  background: transparent;
+}
+
+.variations__look span {
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 2rem;
+  text-align: center;
+}
+
+@media (max-width: 44rem) {
+  .variations__looks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

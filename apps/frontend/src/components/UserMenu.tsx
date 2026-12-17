@@ -9,10 +9,12 @@ import {
   Input,
   Menu,
 } from "@sardrobe/react-components";
-import { useId, useState } from "react";
-import { LogOut, Share2, Shirt, Trash2 } from "lucide-react";
+import { useContext, useId, useState } from "react";
+import { LogOut, Share2, Shirt, Trash2, SwatchBook } from "lucide-react";
 import { navigate } from "astro:transitions/client";
 import { authClient } from "../scripts/auth-client";
+import { localModels, type AiSetting } from "../features/local-ai/models";
+import { StyleContext } from "../features/wardrobe/styleContext";
 import { SessionAvatar } from "./SessionAvatar";
 
 export interface UserMenuProps {
@@ -22,10 +24,9 @@ export interface UserMenuProps {
   compact?: boolean;
   showOpenWardrobe?: boolean;
   showEmail?: boolean;
-  privateAiEnabled?: boolean;
-  privateAiDisabled?: boolean;
+  aiSetting?: AiSetting;
   privateAiStatus?: string;
-  onPrivateAiEnabledChange?: (enabled: boolean) => void;
+  onAiSettingChange?: (setting: AiSetting) => void;
   onShareWardrobe?: () => void;
 
   variant?: "pill" | "inline";
@@ -191,13 +192,13 @@ export function UserMenu({
   compact = false,
   showOpenWardrobe = false,
   showEmail = false,
-  privateAiEnabled = false,
-  privateAiDisabled = false,
+  aiSetting = "off",
   privateAiStatus = "",
-  onPrivateAiEnabledChange,
+  onAiSettingChange,
   onShareWardrobe,
   variant = "pill",
 }: UserMenuProps) {
+  const style = useContext(StyleContext);
   const accountLabel = displayName(name, email);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -250,25 +251,39 @@ export function UserMenu({
               <Menu.Separator />
             </>
           ) : null}
-          {onPrivateAiEnabledChange ? (
+          {onAiSettingChange ? (
             <>
-              <Menu.CheckboxItem
-                checked={privateAiEnabled}
-                disabled={privateAiDisabled}
-                closeOnClick={false}
-                className="site-user-menu__ai-setting"
-                onCheckedChange={(checked) => onPrivateAiEnabledChange(checked === true)}
-              >
-                <span className="site-user-menu__ai-copy">
-                  <strong>Planning AI</strong>
-                  <small>{privateAiStatus ? `${privateAiStatus} · ` : ""}Outfits and packing only</small>
-                </span>
-                <span className={`site-user-menu__switch${privateAiEnabled ? " site-user-menu__switch--checked" : ""}`} aria-hidden="true">
-                  <span />
-                </span>
-              </Menu.CheckboxItem>
+              <Menu.Group className="site-user-menu__ai">
+                <Menu.GroupLabel>On-device AI</Menu.GroupLabel>
+                <Menu.RadioGroup
+                  value={aiSetting}
+                  onValueChange={onAiSettingChange}
+                  aria-label="On-device AI"
+                >
+                  <Menu.RadioItem value="off" closeOnClick={false}>
+                    <Menu.RadioItemIndicator />
+                    Off
+                  </Menu.RadioItem>
+                  {Object.entries(localModels).map(([key, model]) => (
+                    <Menu.RadioItem key={key} value={key} closeOnClick={false}>
+                      <Menu.RadioItemIndicator />
+                      <span>{model.label}</span>
+                      <small>{model.size}</small>
+                    </Menu.RadioItem>
+                  ))}
+                </Menu.RadioGroup>
+                {privateAiStatus && (
+                  <div className="site-user-menu__ai-status">{privateAiStatus}</div>
+                )}
+              </Menu.Group>
               <Menu.Separator />
             </>
+          ) : null}
+          {style ? (
+            <Menu.Item onClick={style.edit} disabled={style.preference === undefined}>
+              <SwatchBook size={16} strokeWidth={1.3} aria-hidden="true" />
+              My style
+            </Menu.Item>
           ) : null}
           {onShareWardrobe ? (
             <Menu.Item onClick={onShareWardrobe}>
@@ -300,6 +315,9 @@ export function UserMenu({
             Delete account
           </Menu.Item>
         </Menu.Popup>
+        {onAiSettingChange ? (
+          <span className="sr-only" role="status">{privateAiStatus}</span>
+        ) : null}
       </Menu.Positioner>
     </Menu.Portal>
   );

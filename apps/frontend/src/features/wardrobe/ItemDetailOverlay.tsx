@@ -1,3 +1,5 @@
+import { ItemLabels } from '../local-ai/ItemLabels'
+import type { LocalAiStatus } from '../local-ai/types'
 import {
   Button,
   Dialog,
@@ -34,6 +36,7 @@ import {
 } from './domain'
 
 type ItemDetailOverlayProps = {
+  labelStatus?: LocalAiStatus
   closeItemDialog: () => void
   confirmingDelete: boolean
   deleteSelectedItem: () => void
@@ -137,6 +140,7 @@ export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
 }
 
 function ItemDetailBody({
+  labelStatus,
   confirmingDelete,
   deleteSelectedItem,
   detailMessage,
@@ -184,8 +188,17 @@ function ItemDetailBody({
         }}
       >
         <div className="closet-dialog__meta">
-          {selectedCreatedDate ? <span>Added {selectedCreatedDate}</span> : null}
-          {selectedUpdatedDate ? <span>Updated {selectedUpdatedDate}</span> : null}
+          {labelStatus && selectedItem.media && detailState === 'idle' && !confirmingDelete && (
+            <ItemLabels
+              key={selectedItem.id}
+              target={{ itemId: selectedItem.id }}
+              status={labelStatus}
+              form={editForm}
+              onChange={updateEditForm}
+            />
+          )}
+          {selectedCreatedDate && <span>Added {selectedCreatedDate}</span>}
+          {selectedUpdatedDate && selectedUpdatedDate !== selectedCreatedDate && <span>Updated {selectedUpdatedDate}</span>}
         </div>
 
         <div className="closet-details__row">
@@ -252,10 +265,6 @@ function ItemDetailBody({
         <label className="closet-field">
           <span>Description</span>
           <textarea name="edit-description" value={editForm.description} onChange={(event) => updateEditForm('description', event.target.value)} rows={3} maxLength={2000} />
-        </label>
-        <label className="closet-field">
-          <span>Private notes</span>
-          <textarea name="edit-notes" value={editForm.notes} onChange={(event) => updateEditForm('notes', event.target.value)} rows={3} />
         </label>
 
         <p className={`closet-dialog__message closet-dialog__message--${detailState}`} role="status" aria-live="polite">

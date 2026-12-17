@@ -1,4 +1,4 @@
-import { installWebMCP } from '@w3c/webmcp-polyfill'
+import { registerTool } from './registerTool'
 import { useEffect, useRef } from 'react'
 
 type SardrobeWebMcpTool = Omit<WebMCP.ModelContextTool, 'execute'> & {
@@ -12,21 +12,8 @@ export function useWebMcpTool({ handler, ...definition }: SardrobeWebMcpTool) {
   handlerRef.current = handler
   const definitionRef = useRef(definition)
 
-  useEffect(() => {
-    installWebMCP()
-    const modelContext = document.modelContext
-    if (!modelContext) return undefined
-
-    const controller = new AbortController()
-    const tool: WebMCP.ModelContextTool = {
-      ...definitionRef.current,
-      execute: (args, options) => handlerRef.current(args, options),
-    }
-
-    void modelContext.registerTool(tool, { signal: controller.signal }).catch((error) => {
-      if (!controller.signal.aborted) console.warn(`Could not register WebMCP tool ${tool.name}.`, error)
-    })
-
-    return () => controller.abort()
-  }, [])
+  useEffect(() => registerTool({
+    ...definitionRef.current,
+    execute: (args, options) => handlerRef.current(args, options),
+  }), [])
 }

@@ -793,3 +793,12 @@
     outline-color: Highlight;
   }
 }
+
+.closet-dialog__meta {
+  font-weight: 400;
+  font-size: 0.78rem;
+}
+
+.closet-dialog__meta .closet-item-labels {
+  margin-inline-end: auto;
+}

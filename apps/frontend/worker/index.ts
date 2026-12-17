@@ -244,8 +244,18 @@ const handler = {
       }
     }
 
-    const response = await env.ASSETS.fetch(request)
     const isolate = requiresCrossOriginIsolation(url.pathname)
+    if (['GET', 'HEAD'].includes(request.method) && /^\/vendor\/(onnxruntime|transformers)\/[^/]+\/ort-wasm-simd-threaded\.asyncify\.wasm$/.test(url.pathname)) {
+      url.pathname += '.gz'
+      const asset = await env.ASSETS.fetch(new Request(url, { method: request.method }))
+      const response = withSecurityResponse(asset, { isolate, preventIndexing })
+      if (!asset.ok) return response
+      response.headers.set('Content-Type', 'application/wasm')
+      response.headers.set('Content-Encoding', 'gzip')
+      response.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+      return new Response(response.body, { headers: response.headers, encodeBody: 'manual' })
+    }
+    const response = await env.ASSETS.fetch(request)
 
     return withSecurityResponse(response, { isolate, preventIndexing })
   },

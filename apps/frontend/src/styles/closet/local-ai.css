@@ -158,3 +158,116 @@
     align-items: stretch;
   }
 }
+
+.closet-item-labels,
+.closet-item-labels [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.closet-item-labels {
+  flex-wrap: wrap;
+  color: var(--landing-muted);
+  font-size: 0.85rem;
+}
+
+.closet-item-labels[data-filled] {
+  flex-wrap: nowrap;
+  gap: 0.65rem;
+  min-inline-size: 0;
+}
+
+.closet-item-labels[data-filled] [role='status'] {
+  color: var(--landing-ink);
+  font-weight: 400;
+  gap: 0.35rem;
+}
+
+.closet-item-labels[data-filled] svg {
+  flex-shrink: 0;
+}
+
+.closet-item-labels[data-filled] .button {
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0.4rem;
+  border: 0;
+  flex-shrink: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.closet-item-labels .button {
+  font-weight: 400;
+  color: var(--landing-ink);
+  min-block-size: 2rem;
+}
+
+.closet-item-labels .button.button--outline {
+  border-color: var(--closet-rule-strong);
+  background: var(--landing-surface);
+}
+
+.closet-item-labels .button:hover:not([data-disabled]) {
+  background: var(--landing-surface-strong);
+}
+
+.style-preference {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  font: 400 0.9rem/1.4 var(--sardrobe-font-family);
+}
+
+.style-preference textarea {
+  grid-column: 1 / -1;
+  resize: vertical;
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--landing-ink);
+  border: var(--sardrobe-border-width) solid var(--landing-muted);
+  border-radius: var(--sardrobe-border-radius-lg);
+  background: var(--landing-surface);
+}
+
+.style-preference textarea:focus-visible {
+  outline: var(--sardrobe-focus-width) solid var(--landing-ink);
+  outline-offset: var(--sardrobe-focus-offset);
+}
+
+.style-preference span,
+.style-preference p,
+.style-preference textarea::placeholder {
+  color: var(--landing-muted);
+}
+
+.style-preference span,
+.style-preference p {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.style-preference p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.closet-local-ai-inline__style {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.45rem;
+  min-block-size: 2rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+  color: var(--closet-ink-strong);
+}
+
+@media (max-width: 36rem) {
+  .style-preference textarea { font-size: 1rem; }
+}

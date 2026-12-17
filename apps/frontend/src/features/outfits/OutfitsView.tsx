@@ -70,6 +70,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
 
   const [builderOpen, setBuilderOpen] = useState(false)
   const [builderMode, setBuilderMode] = useState<BuilderMode>('create')
+  const [recentDrafts, setRecentDrafts] = useState<string[][]>([])
   const [builderStep, setBuilderStep] = useState<BuilderStep>('compose')
   const [builderOutfitId, setBuilderOutfitId] = useState<string | null>(null)
   const [builderForm, setBuilderForm] = useState<OutfitFormState>(initialOutfitFormState)
@@ -202,6 +203,23 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
     setBuilderOpen(true)
   }
 
+  function reviewVariation(placement: PlacedItem[], replacement: WardrobeItem) {
+    const formula = (pieces: PlacedItem[]) => pieces.map(({ item }) => item.name).join(' + ')
+    setBuilderMode('create')
+    setBuilderOutfitId(null)
+    setBuilderPlacement(placement)
+    setBuilderForm({
+      ...builderForm,
+      notes: '',
+      name: [builderForm.name.trim(), replacement.name].filter(Boolean).join(' — ').slice(0, 200),
+      stylingFormula: builderForm.stylingFormula === formula(builderPlacement) ? formula(placement) : builderForm.stylingFormula,
+    })
+    setSelectedItemId(null)
+    setBuilderSaveState('idle')
+    setBuilderErrorMessage('')
+    setBuilderStep('describe')
+  }
+
   function closeBuilder() {
     setBuilderOpen(false)
   }
@@ -211,6 +229,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
   }
 
   function applyLocalAiOutfit(suggestion: LocalAiOutfitSuggestion) {
+    setRecentDrafts(previous => [suggestion.itemIds, ...previous.slice(0, 11)])
     setBuilderForm(suggestion.form)
     setBuilderPlacement(placementFromLocalAi(suggestion.itemIds, items))
     setSelectedItemId(null)
@@ -362,7 +381,7 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
   }
 
   const builderTitleFallback = builderMode === 'edit' ? 'Untitled outfit' : 'New outfit'
-  const stepIndicator = builderStep === 'compose' ? 'Step 1 of 2' : 'Step 2 of 2'
+  const stepIndicator = { compose: 'Step 1 of 2', describe: 'Step 2 of 2', variations: 'Try variations' }[builderStep]
 
   const builderBodyWithTitle = (titleSlot: ReactNode) =>
     builderOpen ? (
@@ -373,6 +392,8 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         aiComposer={privateAiEnabled ? (
           <LocalAiPlanningComposer
             mode="outfits"
+            recentDrafts={recentDrafts}
+            outfits={outfits}
             items={items}
             status={localAiStatus}
             onApply={applyLocalAiOutfit}
@@ -389,6 +410,8 @@ export function OutfitsView({ agentEvent, items, isMobileViewport, localAiStatus
         onRemovePlacedItem={removePlacedItem}
         pickerTab={pickerTab}
         pickerSearch={pickerSearch}
+        wardrobe={items}
+        onVariation={reviewVariation}
         pickerItems={filteredPickerItems}
         wardrobeEmpty={items.length === 0}
         onPickerTabChange={setPickerTab}

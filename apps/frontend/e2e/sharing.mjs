@@ -73,10 +73,20 @@ try {
   }
   await ownerPage.reload()
   await expect(ownerPage.getByText('2 saved items', { exact: true })).toBeVisible()
+  async function checkCards() {
+    await expect(guestPage.locator('.shared-card')).toHaveCount(2)
+    const cards = await guestPage.locator('.shared-card').evaluateAll(cards => cards.map(card => ({
+      height: card.getBoundingClientRect().height,
+      photo: card.querySelector('.shared-card__photo').getBoundingClientRect().height,
+    })))
+    assert.ok(Math.abs(cards[0].height - cards[1].height) <= 1, 'Card heights should match across different captions')
+    assert.ok(Math.abs(cards[0].photo - cards[1].photo) <= 1, 'Image frames should align')
+  }
   const itemDescription = 'A cotton top with a round neckline. Sized for a relaxed fit.'
   const outfitDescription = 'An outfit for work. Wear with a jacket on cooler days.'
   await ownerPage.getByRole('button', { name: 'View details for Red top', exact: true }).click()
   const itemEditor = ownerPage.getByRole('dialog')
+  await expect(itemEditor.getByRole('textbox', { name: 'Private notes' })).toHaveCount(0)
   await itemEditor.getByRole('textbox', { name: 'Description', exact: true }).fill(itemDescription)
   await itemEditor.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(itemEditor.getByRole('status').filter({ hasText: /saved/i })).toBeVisible()
@@ -84,9 +94,12 @@ try {
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true }).click()
   const outfitEditor = ownerPage.getByRole('dialog')
+  await expect(outfitEditor.getByRole('textbox', { name: 'Private notes' })).toHaveCount(0)
   await outfitEditor.getByRole('textbox', { name: 'Description', exact: true }).fill(outfitDescription)
   await outfitEditor.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(outfitEditor).toHaveCount(0)
+  assert.equal((await app.db.prepare('SELECT notes FROM wardrobe_items WHERE id=?').bind(items[0].id).first()).notes, 'PRIVATE ITEM NOTES')
+  assert.equal((await app.db.prepare('SELECT notes FROM outfits WHERE id=?').bind(looks[0].id).first()).notes, 'PRIVATE OUTFIT NOTES')
   await ownerPage.getByRole('button', { name: 'Wardrobe', exact: true }).click()
   await openSharing()
   const sharing = ownerPage.getByRole('dialog')
@@ -134,6 +147,7 @@ try {
   await expect(guestPage.getByRole('heading', { name: "Alex's Sardrobe", exact: true })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toBeVisible()
   await expect(guestPage.getByText(itemDescription, { exact: true })).toBeVisible()
+  await checkCards()
   await checkRegularControls(guestPage, '.shared-header .button, .shared-search > .input, .shared-filterbar .select__trigger')
   async function chooseSeason(value) {
     await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
@@ -292,6 +306,7 @@ try {
   await expect(feedbackDialog.locator('.shared-feedback-preview img')).toHaveCount(2)
   await feedbackDialog.getByRole('textbox', { name: 'Why these pieces?', exact: true }).fill('Wear these together for the appointment.')
   await guestPage.setViewportSize({ width: 390, height: 844 })
+  await checkCards()
   assert.ok(await guestPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await audit(guestPage, '.shared-feedback-dialog')
   await feedbackDialog.getByRole('button', { name: 'Send suggestion', exact: true }).click()
@@ -614,6 +629,7 @@ try {
   await guestPage.getByRole('button', { name: 'Outfits 2', exact: true }).click()
   await expect(guestPage.getByRole('button', { name: /^Red outfit/ })).toBeVisible()
   await expect(guestPage.getByText(outfitDescription, { exact: true })).toBeVisible()
+  await checkCards()
   await audit(guestPage)
   await guestPage.setViewportSize({ width: 390, height: 844 })
   assert.ok(await guestPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

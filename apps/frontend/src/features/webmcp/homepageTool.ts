@@ -1,4 +1,6 @@
-import { installWebMCP } from '@w3c/webmcp-polyfill'
+import { registeredHere } from './registerTool'
+import { COLORS, OCCASIONS, SEASONS, SUBCATEGORIES_BY_CATEGORY } from '../wardrobe/domain'
+import { sectionFromLocationHash } from '../wardrobe/navigation'
 
 export const sardrobeOverview = {
   kind: 'sardrobe.site_overview',
@@ -13,7 +15,7 @@ export const sardrobeOverview = {
     savedData: 'Is private to the signed-in account unless its owner shares a link to their wardrobe or outfits. Visitors can view shared content and leave feedback when enabled.',
   },
   webmcp: {
-    availability: 'Operational tools register on the signed-in app page.',
+    availability: 'Open the signed-in app for your wardrobe or a shared link for visitor tools.',
     appUrl: '/app/',
     agentGuideUrl: '/.well-known/sardrobe-agent-guide.md',
     capabilities: [
@@ -33,33 +35,55 @@ export const sardrobeOverview = {
   },
 } as const
 
+const workflows = {
+  wardrobe: 'List wardrobe_items with compact or missingOnly. Use get for details and image before inferring appearance. Patch only changed fields with wardrobe_item_mutate.',
+  import: 'Upload photos in this tab first. Inspect import_drafts with image before editing. Confirm submit or discard with the user.',
+  outfits: 'Use wardrobe_items with compare to inspect combinations. Pass IDs and outfitRole values to outfit_mutate. Create a variation by copying placements and swapping a piece. Confirm before replacing a composition.',
+  packing: 'Get packing_plans before editing. Use checklist row IDs with packing_plan_mutate to remove or mark rows packed.',
+  comments: 'Use sharing_feedback. Send a reply with send. Review requires a decision and may include a reply. Reuse the reply requestId on retries. Approval saves a new outfit.',
+}
+
+async function pageGuide({ includeLabels }: Record<string, unknown>) {
+  if (typeof document === 'undefined' || !document.modelContext?.getTools) return sardrobeOverview
+  const tools = (await document.modelContext.getTools())
+    .filter(registeredHere)
+    .map(tool => tool.name)
+  const agentGuideUrl = sardrobeOverview.webmcp.agentGuideUrl
+  if (location.pathname.startsWith('/s/')) {
+    return {
+      page: 'shared', tools, agentGuideUrl,
+      guidance: 'Use list, get or image on visible wardrobe_items and outfits. Compare looks with wardrobe_items.compare before suggesting one. With commenting enabled, sharing_feedback can read pending threads, submit suggestions or reply. Use visible IDs and the visitor’s supplied name. Reuse requestId on retries. Link holders can see messages.',
+    }
+  }
+  if (!tools.includes('wardrobe_item_mutate')) return sardrobeOverview
+  const section = sectionFromLocationHash() ?? 'wardrobe'
+  return {
+    page: section, tools, agentGuideUrl,
+    ...(includeLabels === true && {
+      labels: {
+        subcategories: SUBCATEGORIES_BY_CATEGORY, colors: COLORS, seasons: SEASONS, occasions: OCCASIONS,
+        guidance: 'Inspect the image. Describe visible details, leave uncertain fields blank and preserve private notes. Season and occasion arrays replace existing selections.',
+      },
+    }),
+    guidance: workflows[section === 'dashboard' ? 'wardrobe' : section],
+    rules: 'Use wardrobe_items.list stylePreference as a private planning default only. Current requests take priority. Read before editing. Follow nextCursor for more matches. Get approval before deleting, replacing, submitting drafts or changing sharing. Verify changes afterward.',
+  }
+}
+
 export const sardrobeOverviewTool: WebMCP.ModelContextTool = {
   name: 'sardrobe_overview',
   title: 'Learn how to use Sardrobe',
-  description:
-    'Explain what Sardrobe does, its browser-local image processing and privacy model, and how an agent should continue into the signed-in app where operational WebMCP tools register. Call this when starting from the public homepage.',
+  description: 'Get Sardrobe workflows, permissions and tool guidance for this page.',
   inputSchema: {
     type: 'object',
-    properties: {},
+    properties: {
+      includeLabels: { type: 'boolean', description: 'Include wardrobe label choices by category.' },
+    },
     additionalProperties: false,
   },
   annotations: {
     readOnlyHint: true,
     untrustedContentHint: false,
   },
-  execute: () => sardrobeOverview,
-}
-
-export function registerSardrobeOverviewTool() {
-  installWebMCP()
-  const modelContext = document.modelContext
-  if (!modelContext?.registerTool) return undefined
-
-  const controller = new AbortController()
-
-  void modelContext.registerTool(sardrobeOverviewTool, { signal: controller.signal }).catch((error) => {
-    if (!controller.signal.aborted) console.warn('Could not register the Sardrobe overview tool.', error)
-  })
-
-  return () => controller.abort()
+  execute: pageGuide,
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOwnerSharingTools } from '../sharing/webmcp'
 import { ShareDialog } from '../sharing/ShareButton'
 import { OwnerCommentsView, usePendingCommentCount } from '../sharing/OwnerComments'
@@ -16,24 +16,27 @@ import { sectionFromLocationHash, sectionToHash, type ClosetSection } from './na
 import { useClosetFilters } from './useClosetFilters'
 import { useImportDrafts } from './useImportDrafts'
 import { useItemDetail } from './useItemDetail'
+import { StyleContext } from './styleContext'
+import { StyleDialog } from './StyleDialog'
 import { useWardrobeItems } from './useWardrobeItems'
 import { useSardrobeWebMcpTools } from '../webmcp/useSardrobeWebMcpTools'
 import { finishLocalAiLoad, getInterruptedLocalAiLoad } from '../local-ai/lifecycle'
 import { isMobileOrTabletDevice } from '../local-ai/support'
+import { readAiSetting, saveAiSetting, type AiSetting } from '../local-ai/models'
+import { startLocalAi } from '../local-ai/engine'
 import type { LocalAiStatus } from '../local-ai/types'
 
 type WardrobeWorkspaceProps = {
   user: WorkspaceUser
 }
 
-const PRIVATE_AI_ENABLED_KEY = 'sardrobe-private-ai-enabled'
-
 export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   const [interruptedLocalAiLoad] = useState(() => getInterruptedLocalAiLoad())
   const [mobileOrTablet] = useState(() => (
     typeof window !== 'undefined' && isMobileOrTabletDevice(window.navigator)
   ))
-  const { items, isLoading, refreshItems, applyItemUpdate, removeItem } = useWardrobeItems()
+  const { items, isLoading, refreshItems, applyItemUpdate, removeItem, stylePreference, setStylePreference } = useWardrobeItems()
+  const [styleOpen, setStyleOpen] = useState(false)
   const pendingComments = usePendingCommentCount()
   const [sharingOpen, setSharingOpen] = useState(false)
   const agentEventSequenceRef = useRef(0)
@@ -47,12 +50,13 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     message: 'AI runs on this device.',
     progress: null,
   })
-  const [privateAiEnabled, setPrivateAiEnabled] = useState(() => (
-    typeof window !== 'undefined'
-      && !isMobileOrTabletDevice(window.navigator)
-      && !interruptedLocalAiLoad
-      && window.localStorage.getItem(PRIVATE_AI_ENABLED_KEY) === 'true'
-  ))
+  const [aiSetting, setAiSetting] = useState<AiSetting>(() =>
+    mobileOrTablet || interruptedLocalAiLoad ? 'off' : readAiSetting())
+  const privateAiEnabled = aiSetting !== 'off'
+  const updatePlanningStatus = useCallback((status: LocalAiStatus) => {
+    // A closing planner must not overwrite a new download or an Off selection.
+    setLocalAiStatus(current => current.phase === 'ready' || current.phase === 'running' ? status : current)
+  }, [])
   const [outfitAgentEvent, setOutfitAgentEvent] = useState<OutfitsAgentEvent | null>(null)
   const [packingAgentEvent, setPackingAgentEvent] = useState<PackingAgentEvent | null>(null)
   const filters = useClosetFilters(items)
@@ -142,12 +146,12 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     if (!interruptedLocalAiLoad || typeof window === 'undefined') return
 
     finishLocalAiLoad()
-    window.localStorage.setItem(PRIVATE_AI_ENABLED_KEY, 'false')
+    saveAiSetting('off')
     if (mobileOrTablet) return
 
     setLocalAiStatus({
       phase: 'error',
-      message: 'On-device planning AI was turned off because the previous model load did not finish.',
+      message: 'AI was turned off after an interrupted download. Choose a size to retry.',
       progress: interruptedLocalAiLoad.progress,
     })
 
@@ -181,32 +185,9 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   }, [])
 
   useEffect(() => {
-    if (mobileOrTablet || !privateAiEnabled) return
-
-    let active = true
-    void import('../local-ai/runtime')
-      .then(({ prepareLocalAi }) => prepareLocalAi((status) => {
-        if (active) setLocalAiStatus(status)
-      }))
-      .then(() => {
-        if (active) {
-          setLocalAiStatus({ phase: 'ready', message: 'AI is ready on this device.', progress: 100 })
-        }
-      })
-      .catch((caught: unknown) => {
-        if (!active) return
-        const unsupported = caught instanceof Error && caught.name === 'LocalAiUnsupportedError'
-        setLocalAiStatus({
-          phase: unsupported ? 'unsupported' : 'error',
-          message: caught instanceof Error ? caught.message : 'AI could not start on this device.',
-          progress: null,
-        })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [mobileOrTablet, privateAiEnabled])
+    if (aiSetting === 'off') return
+    return startLocalAi(aiSetting, setLocalAiStatus)
+  }, [aiSetting])
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -246,17 +227,13 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     setMobileFiltersOpen(false)
   }
 
-  function updatePrivateAiEnabled(enabled: boolean) {
-    if (mobileOrTablet) return
-    setPrivateAiEnabled(enabled)
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(PRIVATE_AI_ENABLED_KEY, String(enabled))
-    }
-
-    if (!enabled) {
-      void import('../local-ai/runtime').then(({ releaseLocalAi }) => releaseLocalAi())
-      setLocalAiStatus({ phase: 'idle', message: 'AI is off.', progress: null })
-    }
+  function updateAiSetting(setting: AiSetting) {
+    if (mobileOrTablet || setting === aiSetting) return
+    saveAiSetting(setting)
+    setAiSetting(setting)
+    setLocalAiStatus(setting === 'off'
+      ? { phase: 'idle', message: 'AI is off.', progress: null }
+      : { phase: 'preparing', message: 'Preparing AI…', progress: null })
   }
 
   // Block uploads once the wardrobe is full. Gate on !isLoading so the upload UI
@@ -264,7 +241,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   const atLimit = !isLoading && items.length >= WARDROBE_ITEM_LIMIT
 
   const workspaceClassName = `closet-workspace closet-workspace--${activeSection}${isSidebarCollapsed ? ' closet-workspace--sidebar-collapsed' : ''}`
-  return (
+  const workspace = (
     <main id="main-content" className={workspaceClassName}>
       <WorkspaceSidebar
         onShareWardrobe={() => setSharingOpen(true)}
@@ -273,8 +250,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
         isSidebarCollapsed={isSidebarCollapsed}
         localAiStatus={localAiStatus}
         localAiAvailableOnDevice={!mobileOrTablet}
-        privateAiEnabled={privateAiEnabled}
-        onPrivateAiEnabledChange={updatePrivateAiEnabled}
+        aiSetting={aiSetting}
+        onAiSettingChange={updateAiSetting}
         onSectionChange={navigateToSection}
         onSidebarCollapsedChange={setIsSidebarCollapsed}
         user={user}
@@ -288,8 +265,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           mobileSearchOpen={mobileSearchOpen}
           localAiStatus={localAiStatus}
           localAiAvailableOnDevice={!mobileOrTablet}
-          privateAiEnabled={privateAiEnabled}
-          onPrivateAiEnabledChange={updatePrivateAiEnabled}
+          aiSetting={aiSetting}
+          onAiSettingChange={updateAiSetting}
           onMobileFiltersOpen={() => setMobileFiltersOpen(true)}
           onMobileSearchToggle={() => setMobileSearchOpen((open) => !open)}
           user={user}
@@ -298,6 +275,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
         {activeSection === 'import' ? (
           <ImportView
             {...imports}
+            labelStatus={privateAiEnabled ? localAiStatus : undefined}
             atLimit={atLimit}
             itemCount={items.length}
             limit={WARDROBE_ITEM_LIMIT}
@@ -309,7 +287,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
             isMobileViewport={isMobileViewport}
             localAiStatus={localAiStatus}
             onAgentEventHandled={clearOutfitAgentEvent}
-            onLocalAiStatusChange={setLocalAiStatus}
+            onLocalAiStatusChange={updatePlanningStatus}
             onNavigateToUpload={() => setActiveSection('import')}
             privateAiEnabled={privateAiEnabled}
           />
@@ -322,7 +300,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
             isMobileViewport={isMobileViewport}
             localAiStatus={localAiStatus}
             onAgentEventHandled={clearPackingAgentEvent}
-            onLocalAiStatusChange={setLocalAiStatus}
+            onLocalAiStatusChange={updatePlanningStatus}
             privateAiEnabled={privateAiEnabled}
           />
         ) : (
@@ -364,6 +342,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       />
 
       <ItemDetailOverlay
+        labelStatus={privateAiEnabled ? localAiStatus : undefined}
         closeItemDialog={itemDetail.closeItemDialog}
         confirmingDelete={itemDetail.confirmingDelete}
         deleteSelectedItem={() => void itemDetail.deleteSelectedItem()}
@@ -380,5 +359,14 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
         updateEditForm={itemDetail.updateEditForm}
       />
     </main>
+  )
+
+  return (
+    <StyleContext.Provider value={{ preference: stylePreference, edit: () => setStyleOpen(true) }}>
+      {workspace}
+      {styleOpen && stylePreference !== undefined && (
+        <StyleDialog value={stylePreference} onSave={setStylePreference} onClose={() => setStyleOpen(false)} />
+      )}
+    </StyleContext.Provider>
   )
 }

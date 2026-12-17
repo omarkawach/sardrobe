@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { fetchWardrobeItems } from './api'
+import { fetchWardrobeCatalog, fetchWardrobeItems } from './api'
 import type { WardrobeItem } from './domain'
 
 export function useWardrobeItems() {
   const [items, setItems] = useState<WardrobeItem[]>([])
+  const [stylePreference, setStylePreference] = useState<string>()
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -11,10 +12,10 @@ export function useWardrobeItems() {
 
     async function loadItems() {
       try {
-        const nextItems = await fetchWardrobeItems()
-
-        if (active && nextItems) {
-          setItems(nextItems)
+        const catalog = await fetchWardrobeCatalog()
+        if (active && catalog) {
+          setItems(catalog.items)
+          setStylePreference(catalog.stylePreference ?? '')
         }
       } finally {
         if (active) {
@@ -57,6 +58,8 @@ export function useWardrobeItems() {
   return {
     items,
     isLoading,
+    stylePreference,
+    setStylePreference,
     refreshItems,
     applyItemUpdate,
     removeItem,

@@ -128,5 +128,11 @@ const structuredData = {
   <body class="site-body">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <slot />
+    <script>
+      import { sardrobeOverviewTool } from '../features/webmcp/homepageTool'
+      import { registerTool } from '../features/webmcp/registerTool'
+      // Astro keeps this document alive across client-side navigation.
+      registerTool(sardrobeOverviewTool)
+    </script>
   </body>
 </html>

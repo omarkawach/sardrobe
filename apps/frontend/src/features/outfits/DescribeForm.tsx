@@ -1,4 +1,5 @@
 import { Button, Input } from '@sardrobe/react-components'
+import { Layers } from 'lucide-react'
 import { WardrobeMultiSelect } from '../../components/closet/FormControls'
 import { OCCASIONS, SEASONS, arrayToCsv, csvToArray } from '../wardrobe/domain'
 import type { BuilderMode, BuilderSaveState, DeleteState, OutfitFormState } from './domain'
@@ -11,7 +12,7 @@ type DescribeFormProps = {
   deleteState: DeleteState
   deleteError: string
   onFormChange: <K extends keyof OutfitFormState>(key: K, value: OutfitFormState[K]) => void
-  onRequestDelete: () => void
+  onTryVariations: () => void
   onCancelDelete: () => void
   onConfirmDelete: () => void
 }
@@ -23,6 +24,8 @@ export function DescribeForm({
   deleteState,
   deleteError,
   onFormChange,
+  onTryVariations,
+  saveState,
   onCancelDelete,
   onConfirmDelete,
 }: DescribeFormProps) {
@@ -33,6 +36,12 @@ export function DescribeForm({
         event.preventDefault()
       }}
     >
+      {mode === 'edit' && deleteState === 'idle' && (
+        <Button type="button" variant="outline" color="neutral" onClick={onTryVariations} disabled={saveState === 'saving'}>
+          <Layers size={16} aria-hidden="true" />
+          Try variations
+        </Button>
+      )}
       <div className="closet-details__row">
         <div className="closet-field">
           <span>Season</span>
@@ -80,15 +89,6 @@ export function DescribeForm({
       <label className="closet-field">
         <span>Description</span>
         <textarea name="outfit-description" value={form.description} onChange={(event) => onFormChange('description', event.target.value)} rows={3} maxLength={2000} />
-      </label>
-      <label className="closet-field">
-        <span>Private notes</span>
-        <textarea
-          name="outfit-notes"
-          value={form.notes}
-          onChange={(event) => onFormChange('notes', event.target.value)}
-          rows={4}
-        />
       </label>
 
       {saveError ? (

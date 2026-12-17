@@ -8,31 +8,32 @@ allowBuilds:
   onnxruntime-node: false
   protobufjs: false
   sharp: true
+  tesseract.js: false
   workerd: true
 
 catalog:
   # Storybook
   '@astrojs/check': ^0.9.12
-  '@astrojs/react': ^7.1.9
+  '@astrojs/react': ^7.1.10
 
   # Testing
   '@axe-core/playwright': ^4.14.1
   '@base-ui/react': ~1.9.0
   '@chromatic-com/storybook': ^5.6.1
-  '@playwright/test': ^1.65.2
+  '@playwright/test': ^1.66.0
 
   # Observability
-  '@sentry/astro': ^11.24.0
-  '@sentry/cloudflare': ^11.24.0
-  '@storybook/addon-a11y': ^11.0.3
-  '@storybook/addon-docs': ^11.0.3
-  '@storybook/addon-vitest': ^11.0.3
-  '@storybook/react': ^11.0.3
-  '@storybook/react-vite': ^11.0.3
+  '@sentry/astro': ^11.27.0
+  '@sentry/cloudflare': ^11.27.0
+  '@storybook/addon-a11y': ^11.0.6
+  '@storybook/addon-docs': ^11.0.6
+  '@storybook/addon-vitest': ^11.0.6
+  '@storybook/react': ^11.0.6
+  '@storybook/react-vite': ^11.0.6
 
   # Build tooling
-  '@types/node': ^26.6.11
-  '@types/react': ^19.3.3
+  '@types/node': ^26.6.12
+  '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   '@vitest/browser-playwright': ^5.1.2
   '@vitest/coverage-v8': ^5.1.2
@@ -40,18 +41,18 @@ catalog:
   'esbuild': ^0.28.2
 
   # Frontend
-  'astro': ^7.4.14
+  'astro': ^7.5.2
 
   # Backend
-  'hono': ^5.0.0
-  'playwright': ^1.65.2
+  'hono': ^5.0.3
+  'playwright': ^1.66.0
   'react': ^19.3.1
   'react-dom': ^19.3.1
-  'storybook': ^11.0.3
+  'storybook': ^11.0.6
   'tsup': ^9.0.0
   # Astro's checker currently requires TypeScript 5 or 6.
   'typescript': ^6.0.3
-  'vite': ^8.4.1
+  'vite': ^8.4.4
   'vitest': ^5.1.2
 
 minimumReleaseAgeExclude:
@@ -102,7 +103,8 @@ minimumReleaseAgeExclude:
   - wrangler@4.171.1
 
 overrides:
-  '@cloudflare/workers-types': '5.20261207.1'
+  '@cloudflare/workers-types': '5.20261214.1'
+  'css-what': '8.1.0'
   '@esbuild-kit/core-utils>esbuild': '0.25.12'
   '@huggingface/transformers>sharp': '0.35.6'
   'onnxruntime-node>adm-zip': '0.6.1'

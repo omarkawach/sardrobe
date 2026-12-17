@@ -235,11 +235,4 @@ const guideSteps = [
       });
     })();
   </script>
-
-  <script>
-    import { registerSardrobeOverviewTool } from "../features/webmcp/homepageTool";
-
-    const unregisterOverviewTool = registerSardrobeOverviewTool();
-    window.addEventListener("pagehide", () => unregisterOverviewTool?.(), { once: true });
-  </script>
 </BaseLayout>
