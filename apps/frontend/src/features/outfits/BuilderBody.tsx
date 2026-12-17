@@ -154,7 +154,7 @@ export function BuilderBody(props: BuilderBodyProps) {
         </div>
       )}
 
-      {step !== 'variations' && <div className={`closet-builder__footer closet-builder__footer--${step} closet-builder__footer--${mode}`}>
+      {step !== 'variations' && deleteState === 'idle' && <div className={`closet-builder__footer closet-builder__footer--${step} closet-builder__footer--${mode}`}>
         {step === 'compose' ? (
           <>
             <Button variant="outline" color="neutral" type="button" onClick={onClose}>
@@ -175,7 +175,7 @@ export function BuilderBody(props: BuilderBodyProps) {
               <ChevronLeft size={16} strokeWidth={1.4} aria-hidden="true" />
               Back
             </Button>
-            {mode === 'edit' && deleteState === 'idle' ? (
+            {mode === 'edit' ? (
               <Button variant="outline" color="destructive" type="button" onClick={onRequestDelete}>
                 Delete
               </Button>

@@ -114,7 +114,7 @@ export function useItemDetail({
     if (!confirmingDelete) {
       setConfirmingDelete(true)
       setDetailState('idle')
-      setDetailMessage('Confirm delete.')
+      setDetailMessage('')
       return
     }
 

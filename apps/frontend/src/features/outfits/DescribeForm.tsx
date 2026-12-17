@@ -1,3 +1,4 @@
+import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
 import { Button, Input } from '@sardrobe/react-components'
 import { Layers } from 'lucide-react'
 import { WardrobeMultiSelect } from '../../components/closet/FormControls'
@@ -98,29 +99,15 @@ export function DescribeForm({
       ) : null}
 
       {mode === 'edit' && deleteState !== 'idle' ? (
-        <div className="closet-builder__delete-confirm" role="group" aria-label="Confirm deletion">
-          <strong>Delete this outfit?</strong>
-          <span>This removes the saved look. Your wardrobe pieces stay.</span>
-          {deleteError ? (
-            <span className="closet-builder__validation" role="alert">
-              {deleteError}
-            </span>
-          ) : null}
-          <div className="closet-builder__delete-actions">
-            <Button variant="outline" color="neutral" type="button" onClick={onCancelDelete}>
-              Cancel
-            </Button>
-            <Button
-              variant="outline"
-              color="destructive"
-              type="button"
-              onClick={onConfirmDelete}
-              disabled={deleteState === 'deleting'}
-            >
-              {deleteState === 'deleting' ? 'Deleting…' : 'Delete outfit'}
-            </Button>
-          </div>
-        </div>
+        <DeleteConfirmation
+          title="Delete this outfit?"
+          description="This removes the saved look. Your wardrobe pieces stay."
+          confirmLabel="Delete outfit"
+          busy={deleteState === 'deleting'}
+          error={deleteError}
+          onCancel={onCancelDelete}
+          onConfirm={onConfirmDelete}
+        />
       ) : null}
     </form>
   )

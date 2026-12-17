@@ -413,6 +413,36 @@ try {
   assert.equal(await app.media.head(mediaKey), null)
   assert.equal((await app.db.prepare('SELECT id FROM wardrobe_items WHERE id = ?').bind(saved[0].id).first()), null)
   assert.deepEqual((await call('wardrobe_items', { action: 'list' })).items.map((item) => item.id).sort(), saved.slice(1).map((item) => item.id).sort())
+  if (!imageDirectory) {
+    // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
+    await page.setViewportSize({ width: 390, height: 740 })
+    await page.goto(app.origin + '/app/#upload')
+    await page.evaluate(() => {
+      const nativeExport = HTMLCanvasElement.prototype.toBlob
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        nativeExport.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality)
+      }
+    })
+    await page.locator('input[type=file]').setInputFiles(files[0])
+    await expect.poll(async () => {
+      const { drafts } = await call('import_drafts', { action: 'list' })
+      return drafts[0]?.status
+    }, { timeout: 15000 }).toBe('ready')
+    const [draft] = (await call('import_drafts', { action: 'list' })).drafts
+    await call('import_draft_mutate', { action: 'update', draftId: draft.id, fields: { category: 'Tops' } })
+    await page.getByRole('tab', { name: 'Review', exact: true }).click()
+    await page.getByRole('button', { name: 'Save selected', exact: true }).click()
+    await expect(page.getByRole('tab', { name: 'Gallery' })).toHaveAttribute('aria-selected', 'true')
+    const [created] = (await call('wardrobe_items', { action: 'list' })).items.filter(item => !saved.some(previous => previous.id === item.id))
+    const row = await app.db.prepare('SELECT object_key FROM wardrobe_item_media WHERE item_id = ?').bind(created.id).first()
+    const file = await app.media.get(row.object_key)
+    const bytes = Buffer.from(await file.arrayBuffer())
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF')
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP')
+    await page.reload()
+    await inspectImage('wardrobe_items', { itemId: created.id, format: 'image/png' }, [fixtureColors[0]])
+    console.log('Verified WebP fallback, mobile queue reset and persisted cutout')
+  }
   assert.deepEqual(errors, [])
   report.passed = true
   console.log('Confirmed deletion removes the exact item and its stored media')

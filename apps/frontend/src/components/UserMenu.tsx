@@ -9,7 +9,7 @@ import {
   Input,
   Menu,
 } from "@sardrobe/react-components";
-import { useContext, useId, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { LogOut, Share2, Shirt, Trash2, SwatchBook } from "lucide-react";
 import { navigate } from "astro:transitions/client";
 import { authClient } from "../scripts/auth-client";
@@ -77,6 +77,7 @@ function DeleteAccountDialog({
   email?: string | null;
 }) {
   const confirmInputId = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +134,7 @@ function DeleteAccountDialog({
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogPortal>
         <AlertDialogBackdrop />
-        <AlertDialogPopup className="account-delete-dialog">
+        <AlertDialogPopup className="account-delete-dialog" initialFocus={cancel}>
           <AlertDialogTitle>Delete account</AlertDialogTitle>
           <AlertDialogDescription>
             This permanently deletes your account
@@ -168,7 +169,7 @@ function DeleteAccountDialog({
           ) : null}
 
           <div className="account-delete-dialog__actions">
-            <AlertDialogClose disabled={pending}>Cancel</AlertDialogClose>
+            <AlertDialogClose ref={cancel} disabled={pending}>Cancel</AlertDialogClose>
             <button
               type="button"
               className="alert-dialog__action alert-dialog__action--destructive"

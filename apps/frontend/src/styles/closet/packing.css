@@ -275,8 +275,24 @@
 }
 
 .closet-packing-date-input {
+  min-inline-size: 0;
   position: relative;
   padding-inline-end: 2.7rem;
+}
+
+/* iOS forces native date controls to content-box even inside our grid.
+   Keep the native date picker, but let the field fit its column. */
+@supports (-webkit-touch-callout: none) {
+  .closet-packing-date-input {
+    appearance: none;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    padding-inline-end: 0.75rem;
+  }
+
+  .closet-packing-date-input::-webkit-date-and-time-value {
+    text-align: start;
+  }
 }
 
 .closet-packing-date-input::-webkit-calendar-picker-indicator {

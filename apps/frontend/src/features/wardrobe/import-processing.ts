@@ -1,4 +1,5 @@
 import type { BackgroundRemovalProgress, BackgroundRemovalStage } from '@sardrobe/background-remover'
+import { encodeCutout } from './webp-encoder'
 import type { ImportDraft, ImportDraftCounts, ImportDraftFilter, ImportStatusTone } from './domain'
 
 const onnxRuntimeWasmBaseUrl = `/vendor/onnxruntime/${__BACKGROUND_ONNX_RUNTIME_VERSION__}/`
@@ -344,7 +345,6 @@ export async function blobToWebp(blob: Blob, fileName: string, options?: { isola
   const MIN_CUTOUT_EDGE_PX = 720
   const DOWNSCALE_FACTOR = 0.86
   const MAX_OPTIMIZATION_PASSES = 7
-  const WEBP_QUALITY_STEPS = [0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36] as const
 
   const bitmap = await createImageBitmap(blob)
   const sourceCanvas = document.createElement('canvas')
@@ -426,39 +426,14 @@ export async function blobToWebp(blob: Blob, fileName: string, options?: { isola
     )
   }
 
-  async function encodeWebpAt(source: HTMLCanvasElement, quality: number) {
-    return new Promise<Blob>((resolve, reject) => {
-      source.toBlob(
-        (result) => {
-          if (result) {
-            resolve(result)
-          } else {
-            reject(new Error('Could not convert image to WebP'))
-          }
-        },
-        'image/webp',
-        quality,
-      )
-    })
-  }
-
   let selectedBlob: Blob | null = null
   let selectedCanvas = workingCanvas
 
   for (let pass = 0; pass < MAX_OPTIMIZATION_PASSES; pass += 1) {
-    for (const quality of WEBP_QUALITY_STEPS) {
-      const candidateBlob = await encodeWebpAt(workingCanvas, quality)
-
-      if (!selectedBlob || candidateBlob.size < selectedBlob.size) {
-        selectedBlob = candidateBlob
-        selectedCanvas = workingCanvas
-      }
-
-      if (candidateBlob.size <= TARGET_CUTOUT_BYTES) {
-        selectedBlob = candidateBlob
-        selectedCanvas = workingCanvas
-        break
-      }
+    const candidateBlob = await encodeCutout(workingCanvas, TARGET_CUTOUT_BYTES)
+    if (!selectedBlob || candidateBlob.size < selectedBlob.size) {
+      selectedBlob = candidateBlob
+      selectedCanvas = workingCanvas
     }
 
     if (selectedBlob && selectedBlob.size <= TARGET_CUTOUT_BYTES) {

@@ -25,6 +25,7 @@
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
     "@huggingface/transformers": "4.3.2",
+    "@jsquash/webp": "1.5.0",
     "@sardrobe/background-remover": "workspace:*",
     "@sardrobe/react-components": "workspace:*",
     "@sentry/astro": "catalog:",

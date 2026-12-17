@@ -12,7 +12,7 @@ Run the integration test with its three generated image fixtures:
 pnpm --filter @sardrobe/frontend test:e2e:webmcp
 ```
 
-The command builds the app first. CI runs the same integration script after its existing build step. No demo directory or model downloads are needed for this default run.
+The command builds the app first. CI runs the same integration script after its existing build step. It also simulates a browser returning PNG when asked for WebP, verifies the saved file signature and decodes the cutout after reload. No demo directory or model downloads are needed for this default run.
 
 To also exercise processing with your own images:
 

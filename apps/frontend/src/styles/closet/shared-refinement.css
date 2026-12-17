@@ -445,6 +445,7 @@ body {
 }
 
 .closet-delete-confirm {
+  scroll-margin-block: .75rem;
   border-width: var(--closet-hairline);
   box-shadow: none;
 }

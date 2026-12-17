@@ -21,6 +21,8 @@ the MIT License. Their third-party components retain their own licenses:
            the official DIS README
 
   - onnxruntime-web  — MIT — https://www.npmjs.com/package/onnxruntime-web
+  - @jsquash/webp — Apache-2.0 — https://github.com/jamsinclair/jSquash
+    Includes the libwebp encoder — BSD-3-Clause — https://github.com/webmproject/libwebp
   - lodash-es        — MIT — https://lodash.com/
   - ndarray          — MIT — https://www.npmjs.com/package/ndarray
   - zod              — MIT — https://www.npmjs.com/package/zod

@@ -30,7 +30,10 @@ export function StyleDialog({ value, onSave, onClose }: Props) {
     <Dialog open onOpenChange={open => { if (!open && !saving) onClose() }}>
       <DialogPortal>
         <DialogBackdrop />
-        <DialogPopup className="share-dialog" initialFocus={editor}>
+        <DialogPopup
+          className="share-dialog"
+          initialFocus={() => window.matchMedia('(pointer: coarse)').matches ? true : editor.current}
+        >
           <div className="share-dialog__header">
             <div className="share-dialog__heading">
               <DialogTitle>My style</DialogTitle>

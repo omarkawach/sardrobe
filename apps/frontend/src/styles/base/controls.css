@@ -35,6 +35,13 @@
   outline-offset: -3px;
 }
 
+/* Keep Safari from zooming the viewport when the software keyboard opens. */
+@media (any-pointer: coarse) {
+  :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), textarea, select) {
+    font-size: max(1rem, 16px);
+  }
+}
+
 @media (forced-colors: active) {
   * { scrollbar-color: auto; }
   :focus-visible,

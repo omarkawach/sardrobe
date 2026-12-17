@@ -75,8 +75,9 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
   }, [drafts])
 
   useEffect(() => {
-    if (drafts.length === 0 && selectedDraftId) {
+    if (drafts.length === 0) {
       setSelectedDraftId(null)
+      setImportMobileView('gallery')
       return
     }
 

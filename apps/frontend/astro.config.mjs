@@ -119,6 +119,11 @@ export default defineConfig({
     plugins: [
       viteStaticCopy({
         targets: [
+          ...['LICENSE', 'codec/LICENSE.codec.md'].map(file => ({
+            src: requireFromHere.resolve('@jsquash/webp/' + file),
+            dest: 'vendor/webp',
+            rename: { stripBase: true, name: file === 'LICENSE' ? 'LICENSE.txt' : 'LICENSE.codec.txt' },
+          })),
           ...ocrAssets.map(src => ({
             src,
             dest: 'vendor/ocr',

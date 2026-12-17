@@ -1,3 +1,4 @@
+import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import {
@@ -184,7 +185,7 @@ function ItemDetailBody({
         className="closet-dialog__form"
         onSubmit={(event) => {
           event.preventDefault()
-          saveSelectedItem()
+          if (!confirmingDelete) saveSelectedItem()
         }}
       >
         <div className="closet-dialog__meta">
@@ -272,31 +273,27 @@ function ItemDetailBody({
         </p>
 
         {confirmingDelete ? (
-          <div className="closet-delete-confirm">
-            <strong>Delete this item?</strong>
-            <span>This removes the item and its saved cutout from storage.</span>
-            <div>
-              <Button type="button" variant="outline" color="neutral" onClick={() => {
-                setConfirmingDelete(false)
-                setDetailMessage('')
-              }}>
-                Cancel
-              </Button>
-              <Button type="button" color="destructive" onClick={deleteSelectedItem}>
-                {detailState === 'deleting' ? 'Deleting...' : 'Delete item'}
-              </Button>
-            </div>
+          <DeleteConfirmation
+            title="Delete this item?"
+            description="This removes the item and its saved cutout from storage."
+            confirmLabel="Delete item"
+            busy={detailState === 'deleting'}
+            onCancel={() => {
+              setConfirmingDelete(false)
+              setDetailMessage('')
+            }}
+            onConfirm={deleteSelectedItem}
+          />
+        ) : (
+          <div className="closet-dialog__actions">
+            <Button type="submit" color="primary" disabled={detailState === 'saving'}>
+              {detailState === 'saving' ? 'Saving...' : 'Save changes'}
+            </Button>
+            <Button type="button" variant="outline" color="destructive" onClick={deleteSelectedItem} disabled={detailState === 'saving'}>
+              Delete
+            </Button>
           </div>
-        ) : null}
-
-        <div className="closet-dialog__actions">
-          <Button type="submit" color="primary" disabled={detailState === 'saving'}>
-            {detailState === 'saving' ? 'Saving...' : 'Save changes'}
-          </Button>
-          <Button type="button" variant="outline" color="destructive" onClick={deleteSelectedItem} disabled={detailState === 'deleting'}>
-            Delete
-          </Button>
-        </div>
+        )}
       </form>
     </div>
   )

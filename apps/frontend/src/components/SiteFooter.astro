@@ -1,5 +1,11 @@
 ---
 import { ThemeSelect } from "./ThemeMenu";
+
+interface Props {
+  showTheme?: boolean
+}
+
+const { showTheme = true } = Astro.props;
 ---
 <footer class="site-footer">
   <nav class="site-footer__links" aria-label="Footer">
@@ -52,7 +58,7 @@ import { ThemeSelect } from "./ThemeMenu";
       </a>
       <a href="/privacy/">Privacy</a>
       <a href="/terms/">Terms</a>
-      <slot name="theme"><ThemeSelect /></slot>
+      {showTheme && <ThemeSelect />}
     </div>
   </nav>
 </footer>

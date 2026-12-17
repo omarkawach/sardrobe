@@ -131,3 +131,29 @@
   background: var(--cutout-surface);
   border-radius: 4px;
 }
+
+/* With Safari's bars expanded on short phones, the comments heading and tabs
+   can consume the entire message area. Keep them on the thread list. */
+@media (max-width: 42rem) and (max-height: 40rem) {
+  .owner-comments:has(.owner-comment-inbox[data-thread-open='true']) {
+    grid-template-rows: minmax(0, 1fr);
+    padding: .75rem;
+  }
+
+  .owner-comments:has(.owner-comment-inbox[data-thread-open='true']) .owner-comments__header {
+    display: none;
+  }
+
+  .owner-comments .owner-comment-back { margin-block-end: .45rem; }
+  .owner-comments .owner-comment-topbar { padding-block-end: 0; }
+  .owner-comments .owner-comment-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    padding: .45rem;
+  }
+  .owner-comments .owner-comment-composer textarea {
+    min-block-size: 2rem;
+    max-block-size: 3lh;
+  }
+}

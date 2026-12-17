@@ -62,6 +62,7 @@
   border: 1px solid var(--closet-rule);
   border-radius: 6px;
   background: var(--closet-panel-strong);
+  color: var(--landing-ink);
   cursor: pointer;
 }
 
@@ -107,17 +108,7 @@
     max-block-size: 18rem;
   }
 
-  .closet-builder__compose .closet-builder__canvas,
-  .closet-builder__describe .closet-builder__canvas {
-    --piece-h-top: clamp(3.5rem, 10svh, 5rem);
-    --piece-h-outerwear: clamp(3.5rem, 10svh, 5rem);
-    --piece-h-bottom: clamp(4rem, 13svh, 6.5rem);
-    --piece-h-bag: clamp(1.8rem, 5svh, 2.6rem);
-    --piece-h-shoes: clamp(1.5rem, 4svh, 2.2rem);
-    --piece-h-belt: clamp(1.2rem, 3svh, 1.8rem);
-    --piece-h-accessories: clamp(1.5rem, 4svh, 2.2rem);
-  }
-
+  /* Use the canvas-relative piece sizes even when the phone viewport shrinks. */
   .closet-builder__compose .closet-builder__canvas,
   .closet-builder__describe .closet-builder__canvas {
     inline-size: auto;
@@ -501,25 +492,6 @@
 .closet-builder__validation {
   color: var(--sardrobe-destructive-text-colorful);
   font-size: 0.85rem;
-}
-
-.closet-builder__delete-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.75rem;
-  border: 1px solid color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--closet-rule) 35%);
-  border-radius: 6px;
-  background: var(--closet-panel-flat);
-}
-
-.closet-builder__delete-confirm strong {
-  color: var(--landing-ink);
-}
-
-.closet-builder__delete-actions {
-  display: flex;
-  gap: 0.5rem;
 }
 
 /* Footer */
