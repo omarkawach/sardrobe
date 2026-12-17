@@ -120,21 +120,22 @@ body {
 .closet-filters-drawer {
   --closet-accent: var(--sardrobe-primary-fill-mid);
   --closet-hairline: 0.5px;
-  --closet-panel-flat: #f6f6f4;
-  --closet-panel: #fafafa;
-  --closet-panel-strong: #ffffff;
-  --closet-card-flat: #ffffff;
-  --closet-card-footer: #fafafa;
-  --closet-sidebar-flat: #ffffff;
+  --closet-panel-flat: var(--landing-background);
+  --closet-paper-strong: var(--landing-surface);
+  --closet-panel: color-mix(in srgb, var(--landing-surface), var(--landing-background) 55%);
+  --closet-panel-strong: var(--landing-surface);
+  --closet-card-flat: var(--landing-surface);
+  --closet-card-footer: var(--closet-panel);
+  --closet-sidebar-flat: var(--landing-surface);
   --closet-sidebar-text: var(--landing-ink);
   --closet-sidebar-muted: color-mix(in oklab, var(--landing-muted), transparent 4%);
-  --closet-sidebar-line: rgb(36 35 31 / 0.11);
+  --closet-sidebar-line: var(--landing-line);
   --closet-ink-strong: var(--landing-ink);
   --closet-ink-muted: var(--landing-muted);
-  --closet-rule: rgb(36 35 31 / 0.12);
-  --closet-rule-strong: rgb(36 35 31 / 0.17);
-  --closet-button-outline: rgb(36 35 31 / 0.11);
-  --closet-button-outline-hover: rgb(36 35 31 / 0.18);
+  --closet-rule: color-mix(in srgb, var(--landing-ink) 12%, transparent);
+  --closet-rule-strong: color-mix(in srgb, var(--landing-ink) 17%, transparent);
+  --closet-button-outline: var(--landing-line);
+  --closet-button-outline-hover: var(--closet-rule-strong);
   --closet-focus: 0 0 0 2px rgb(255 255 255 / 0.9), 0 0 0 4px var(--closet-ink-strong);
   --closet-raised-shadow: none;
   --closet-transition-duration: 360ms;
@@ -255,7 +256,7 @@ body {
 .closet-detail-drawer__close,
 .closet-filters-drawer__close {
   border: var(--closet-hairline) solid var(--closet-rule);
-  background: rgb(255 255 255 / 0.42);
+  background: color-mix(in srgb, var(--landing-surface) 42%, transparent);
   color: var(--landing-ink);
   transition:
     background-color var(--closet-transition-duration) var(--closet-transition-easing),
@@ -268,7 +269,7 @@ body {
 .closet-mobile-header button:hover:not(:disabled),
 .closet-detail-drawer__close:hover,
 .closet-filters-drawer__close:hover {
-  background: rgb(255 255 255 / 0.68);
+  background: color-mix(in srgb, var(--landing-surface) 68%, transparent);
   border-color: var(--closet-rule-strong);
 }
 
@@ -365,7 +366,7 @@ body {
   border-width: var(--closet-hairline);
   border-color: var(--closet-rule);
   border-radius: var(--sardrobe-border-radius-lg);
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--landing-surface) 72%, transparent);
   color: var(--landing-ink);
   box-shadow: none;
   transition:
@@ -389,7 +390,7 @@ body {
 
 .button.button--outline {
   border: 1px solid var(--closet-button-outline);
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--landing-surface) 72%, transparent);
   color: var(--landing-ink);
 }
 
@@ -399,7 +400,7 @@ body {
 }
 
 .button.button--outline:hover:not([data-disabled]) {
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--landing-surface) 92%, transparent);
   border-color: var(--closet-button-outline-hover);
 }
 
@@ -409,7 +410,7 @@ body {
 .closet-field select:hover,
 .closet-field textarea:hover,
 .closet-multiselect__trigger:hover:not([data-disabled]) {
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--landing-surface) 92%, transparent);
   border-color: var(--closet-rule-strong);
 }
 
@@ -461,7 +462,7 @@ body {
 
 .closet-item-card:hover,
 .closet-draft-card:hover {
-  background: rgb(255 255 255 / 0.95);
+  background: color-mix(in srgb, var(--landing-surface) 95%, transparent);
   border-color: color-mix(in oklab, var(--closet-ink-strong), transparent 55%);
   box-shadow: 0 0.35rem 0.85rem rgb(36 35 31 / 0.08);
   transform: translateY(-1px);
@@ -503,7 +504,7 @@ body {
 .closet-dialog__topbar,
 .closet-detail-drawer__topbar {
   border-color: var(--closet-rule);
-  background: rgb(255 255 255 / 0.54);
+  background: color-mix(in srgb, var(--landing-surface) 54%, transparent);
 }
 
 .closet-delete-confirm {

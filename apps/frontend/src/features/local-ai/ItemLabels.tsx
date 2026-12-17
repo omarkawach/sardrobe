@@ -1,5 +1,5 @@
 import { Button } from '@sardrobe/react-components'
-import { Check, Sparkles } from 'lucide-react'
+import { Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { WardrobeFormState } from '../wardrobe/domain'
 import type { LabelTarget } from './planningTools'
@@ -80,22 +80,25 @@ export function ItemLabels({ target, status, form, onChange }: Props) {
 
   return (
     <div className="closet-item-labels" data-filled={fill ? true : undefined}>
-      {fill ? (
-        <>
-          <span role="status"><Check size={16} aria-hidden="true" />Details autofilled<span className="sr-only">. Review before saving.</span></span>
-          <Button type="button" size="sm" color="neutral" variant="ghost" onClick={undo}>
-            Undo
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button type="button" size="sm" color="neutral" variant="outline" disabled={working || status.phase !== 'ready'} onClick={autofill}>
-            <Sparkles size={15} aria-hidden="true" />
-            {working ? 'Reading photo…' : 'Autofill from photo'}
-          </Button>
-          <span role="status">{message || (status.phase !== 'ready' ? status.message : '')}</span>
-        </>
-      )}
+      <span role="status" aria-atomic="true">
+        {fill ? (
+          <>Details autofilled<span className="sr-only">. Review before saving.</span></>
+        ) : message || (status.phase !== 'ready' ? status.message : '')}
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        color="neutral"
+        variant={fill ? 'ghost' : 'outline'}
+        disabled={!fill && (working || status.phase !== 'ready')}
+        onClick={fill ? undo : autofill}
+      >
+        {fill ? (
+          <><Undo2 size={16} aria-hidden="true" />Undo</>
+        ) : (
+          <><Sparkles size={15} aria-hidden="true" />{working ? 'Reading photo…' : 'Autofill from photo'}</>
+        )}
+      </Button>
     </div>
   )
 }
