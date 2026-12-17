@@ -93,6 +93,8 @@ try {
   await expect(itemEditor.getByRole('status').filter({ hasText: /saved/i })).toBeVisible()
   await itemEditor.getByRole('button', { name: 'Close', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
+  await expect(ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true })).toBeVisible()
+  await audit(ownerPage, '.closet-outfit-grid')
   await ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true }).click()
   const outfitEditor = ownerPage.getByRole('dialog')
   await expect(outfitEditor.getByRole('textbox', { name: 'Private notes' })).toHaveCount(0)

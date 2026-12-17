@@ -11,22 +11,21 @@ type OutfitCardProps = {
 
 export function OutfitCard({ outfit, wardrobe, onOpen }: OutfitCardProps) {
   const placement = useMemo(() => outfitToPlacement(outfit, wardrobe), [outfit, wardrobe])
+  const pieceCount = `${outfit.items.length} ${outfit.items.length === 1 ? 'piece' : 'pieces'}`
 
   return (
     <article className="closet-outfit-card">
       <button
         className="closet-outfit-card__open"
         type="button"
-        aria-label={`Open outfit ${outfit.name}, ${outfit.items.length} ${outfit.items.length === 1 ? 'piece' : 'pieces'}`}
+        aria-label={`Open outfit ${outfit.name}, ${pieceCount}`}
         onClick={onOpen}
       >
         <span className="closet-outfit-card__preview" aria-hidden="true">
           <Canvas placement={placement} interactive={false} />
         </span>
         <span className="closet-outfit-card__title">{outfit.name}</span>
-        <span className="closet-outfit-card__meta">
-          {outfit.items.length} {outfit.items.length === 1 ? 'piece' : 'pieces'}
-        </span>
+        <span className="closet-outfit-card__meta">{` ${pieceCount}`}</span>
       </button>
     </article>
   )
