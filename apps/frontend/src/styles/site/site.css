@@ -41,6 +41,7 @@
 
 .site-header__account {
   display: flex;
+  min-block-size: 2.75rem;
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem;

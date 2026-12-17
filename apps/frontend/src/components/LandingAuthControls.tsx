@@ -41,7 +41,7 @@ function openApp() {
 }
 
 export function LandingAuthControls({ placement }: LandingAuthControlsProps) {
-  const [session, setSession] = useState<SessionPayload | null>(null);
+  const [session, setSession] = useState<SessionPayload | null>();
 
   useEffect(() => {
     let cancelled = false;
@@ -60,25 +60,28 @@ export function LandingAuthControls({ placement }: LandingAuthControlsProps) {
   const user = session?.user;
 
   if (placement === "header") {
+    // Wait for the session so signed-in visitors never see the guest controls.
+    if (session === undefined) return null;
+
+    if (user) {
+      return <UserMenu name={user.name} email={user.email} image={user.image} showOpenWardrobe showEmail />;
+    }
+
     return (
       <>
         <ThemeToggle />
-        {user ? (
-          <UserMenu name={user.name} email={user.email} image={user.image} showOpenWardrobe showEmail />
-        ) : (
-          <Button
-            className="site-header__cta auth-action"
-            color="primary"
-            size="md"
-            type="button"
-            aria-label="Sign in with Google"
-            onClick={(event) => {
-              void startGoogleSignIn(event.currentTarget);
-            }}
-          >
-            <span>Sign in<span className="site-header__provider"> with Google</span></span>
-          </Button>
-        )}
+        <Button
+          className="site-header__cta auth-action"
+          color="primary"
+          size="md"
+          type="button"
+          aria-label="Sign in with Google"
+          onClick={(event) => {
+            void startGoogleSignIn(event.currentTarget);
+          }}
+        >
+          <span>Sign in<span className="site-header__provider"> with Google</span></span>
+        </Button>
       </>
     );
   }
