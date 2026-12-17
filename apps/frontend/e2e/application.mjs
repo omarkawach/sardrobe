@@ -32,7 +32,7 @@ export async function startApplication({ allowRemoteModels = false, frontendWork
     if (!extname(pathname)) pathname = pathname.replace(/\/?$/, '/index.html')
     const file = resolve(directory, '.' + pathname)
     if (relative(directory, file).startsWith('..')) return new Response('Not found', { status: 404 })
-    const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.xml': 'application/xml', '.woff2': 'font/woff2' }
+    const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.xml': 'application/xml', '.woff2': 'font/woff2' }
     try {
       return new Response(request.method === 'HEAD' ? null : await readFile(file), { headers: { 'content-type': mime[extname(file)] ?? 'application/octet-stream' } })
     } catch { return new Response('Not found', { status: 404 }) }

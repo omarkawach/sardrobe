@@ -4,6 +4,7 @@ import createOutfit from "../assets/create-outfit.avif";
 import packingList from "../assets/packing-list.avif";
 import wardrobe from "../assets/wardrobe.avif";
 import { LandingAuthControls } from "../components/LandingAuthControls.tsx";
+import { agentGuideUrl } from "../skills/guide";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 
@@ -14,7 +15,6 @@ const canonicalUrl = new URL("/", Astro.site ?? Astro.url).toString();
 const socialImage = new URL("/banner.png", canonicalUrl).toString();
 const socialImageAlt =
   "Sardrobe social banner showing an organized wardrobe, clothing cutouts, and a private digital wardrobe interface.";
-const agentGuideUrl = "/.well-known/sardrobe-agent-guide.md";
 const demoVideoUrl = "https://www.youtube.com/watch?v=TivkFwCu_BU";
 
 const guideSteps = [
@@ -185,12 +185,11 @@ const guideSteps = [
                 <p>{step.copy}</p>
                 {step.automate ? (
                   <div class="guide-step__actions">
-                    <a class="guide-step__link" href={agentGuideUrl}>Open agent instructions</a>
+                    <a class="guide-step__link" data-agent-guide-link href={agentGuideUrl}>Open agent instructions</a>
                     <button
                       class="guide-step__copy"
                       type="button"
                       data-agent-guide-copy
-                      data-agent-guide-url={agentGuideUrl}
                     >
                       Copy agent instructions
                     </button>
@@ -209,14 +208,14 @@ const guideSteps = [
 
   <script is:inline>
     (() => {
+      const link = document.querySelector("[data-agent-guide-link]");
       const button = document.querySelector("[data-agent-guide-copy]");
       const status = document.querySelector("[data-agent-guide-status]");
 
-      if (!(button instanceof HTMLButtonElement)) return;
+      if (!(button instanceof HTMLButtonElement) || !(link instanceof HTMLAnchorElement)) return;
 
       button.addEventListener("click", async () => {
-        const guidePath = button.getAttribute("data-agent-guide-url") || "/.well-known/sardrobe-agent-guide.md";
-        const guideUrl = new URL(guidePath, window.location.origin).toString();
+        const guideUrl = link.href;
 
         try {
           const response = await fetch(guideUrl);

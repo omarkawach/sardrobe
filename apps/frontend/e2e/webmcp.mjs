@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, readdir, writeFile, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
@@ -101,13 +102,43 @@ try {
 
   await page.goto(app.origin)
   assert.equal(await page.evaluate(() => globalThis.__nativeWebMcp), false)
-  assert.equal((await call('sardrobe_overview')).site.name, 'Sardrobe')
+  const overview = await call('sardrobe_overview')
+  assert.equal(overview.site.name, 'Sardrobe')
+
+  // Discover and verify the skill as a signed-out client before entering the app.
+  async function publicFile(path, mime) {
+    const response = await context.request.get(app.origin + path, { maxRedirects: 0 })
+    assert.equal(response.status(), 200, path)
+    assert.equal(response.headers()['content-type'].split(';')[0], mime)
+    return response.body()
+  }
+  const index = JSON.parse(await publicFile('/.well-known/agent-skills/index.json', 'application/json'))
+  assert.equal(index.$schema, 'https://schemas.agentskills.io/discovery/0.2.0/schema.json')
+  assert.equal(index.skills.length, 1)
+  const [skill] = index.skills
+  assert.equal(skill.name, 'sardrobe')
+  assert.equal(skill.type, 'skill-md')
+  assert.equal(skill.url, '/.well-known/agent-skills/sardrobe/SKILL.md')
+  const markdown = await publicFile(skill.url, 'text/markdown')
+  assert.equal(skill.digest, 'sha256:' + createHash('sha256').update(markdown).digest('hex'))
+  assert.ok(markdown.toString().startsWith(`---\nname: ${skill.name}\ndescription: ${skill.description}\n---\n`))
+  assert.deepEqual(await publicFile('/.well-known/sardrobe-agent-guide.md', 'text/markdown'), markdown)
+  assert.equal(overview.webmcp.agentGuideUrl, skill.url)
+  await expect(page.getByRole('link', { name: 'Open agent instructions' })).toHaveAttribute('href', skill.url)
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async text => { globalThis.copiedSkill = text }
+  })
+  await page.getByRole('button', { name: 'Copy agent instructions' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Copied.' })).toBeVisible()
+  assert.equal(await page.evaluate(() => globalThis.copiedSkill), markdown.toString())
+
   assert.equal((await context.request.get(app.origin + '/api/wardrobe/items')).status(), 401)
   await context.addCookies([app.cookie])
   await page.goto(app.origin + '/app/#upload')
   await waitTool('import_drafts')
   const guide = await call('sardrobe_overview')
   assert.equal(guide.page, 'import')
+  assert.equal(guide.agentGuideUrl, skill.url)
   assert.equal(guide.tools.length, 11)
   assert.equal(guide.labels, undefined)
   const { labels } = await call('sardrobe_overview', { includeLabels: true })

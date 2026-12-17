@@ -1,3 +1,4 @@
+import { agentGuideUrl } from '../../skills/guide'
 import { registeredHere } from './registerTool'
 import { COLORS, OCCASIONS, SEASONS, SUBCATEGORIES_BY_CATEGORY } from '../wardrobe/domain'
 import { sectionFromLocationHash } from '../wardrobe/navigation'
@@ -17,7 +18,7 @@ export const sardrobeOverview = {
   webmcp: {
     availability: 'Open the signed-in app for your wardrobe or a shared link for visitor tools.',
     appUrl: '/app/',
-    agentGuideUrl: '/.well-known/sardrobe-agent-guide.md',
+    agentGuideUrl,
     capabilities: [
       'Review wardrobe items and their authenticated cutout images.',
       'Inspect and edit browser-local import drafts before the user saves them.',
@@ -48,7 +49,6 @@ async function pageGuide({ includeLabels }: Record<string, unknown>) {
   const tools = (await document.modelContext.getTools())
     .filter(registeredHere)
     .map(tool => tool.name)
-  const agentGuideUrl = sardrobeOverview.webmcp.agentGuideUrl
   if (location.pathname.startsWith('/s/')) {
     return {
       page: 'shared', tools, agentGuideUrl,

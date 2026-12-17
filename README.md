@@ -59,7 +59,9 @@ Use ChatGPT's in-app browser or a current Chrome build with WebMCP enabled and a
 
 The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay or a separate agent credential.
 
-Call `sardrobe_overview` for guidance on the current page. In the signed-in app, pass `{"includeLabels":true}` to get the current subcategories by category, colors, seasons and occasions. Read the [WebMCP agent guide](apps/frontend/public/.well-known/sardrobe-agent-guide.md) for the tool list and safe workflows.
+Call `sardrobe_overview` for guidance on the current page. In the signed-in app, pass `{"includeLabels":true}` to get the current subcategories by category, colors, seasons and occasions.
+
+The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the tools and workflows. Astro publishes it at `/.well-known/agent-skills/sardrobe/SKILL.md` and generates `/.well-known/agent-skills/index.json` with its metadata and SHA-256 digest. The original `/.well-known/sardrobe-agent-guide.md` URL serves the same file.
 
 ## My style
 

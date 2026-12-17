@@ -71,6 +71,7 @@ try {
   assert.deepEqual(await names(stylist), ['outfits', 'sardrobe_overview', 'sharing_feedback', 'wardrobe_items'])
   const visitorGuide = await call(stylist, 'sardrobe_overview', { includeLabels: true })
   assert.equal(visitorGuide.page, 'shared')
+  assert.equal(visitorGuide.agentGuideUrl, '/.well-known/agent-skills/sardrobe/SKILL.md')
   assert.equal(visitorGuide.labels, undefined)
   assert.doesNotMatch(JSON.stringify(visitorGuide), /PRIVATE STYLE|stylePreference/)
   const visible = await call(stylist, 'wardrobe_items', { action: 'list' })
