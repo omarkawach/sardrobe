@@ -102,6 +102,7 @@ export const COLORS = [
   'Yellow',
   'Orange',
   'Red',
+  'Burgundy',
   'Pink',
   'Purple',
   'Multicolor',
@@ -121,13 +122,16 @@ export const OCCASIONS = [
 ] as const
 
 export const SUBCATEGORIES_BY_CATEGORY: Record<string, readonly string[]> = {
-  Tops: ['T-shirt', 'Shirt', 'Blouse', 'Sweater', 'Cardigan', 'Hoodie', 'Tank top', 'Polo'],
-  Bottoms: ['Jeans', 'Trousers', 'Shorts', 'Leggings'],
+  Tops: [
+    'T-shirt', 'Shirt', 'Blouse', 'Sweater', 'Cardigan', 'Hoodie', 'Tank top', 'Polo', 'Turtleneck',
+    'Sweatshirt', 'Bodysuit', 'Draped top', 'One-shoulder top', 'Tube top', 'Long-sleeve top', 'Sleeveless top',
+  ],
+  Bottoms: ['Jeans', 'Trousers', 'Shorts', 'Leggings', 'Joggers'],
   Outerwear: ['Jacket', 'Coat', 'Blazer', 'Vest'],
-  Shoes: ['Sneakers', 'Boots', 'Heels', 'Flats', 'Sandals'],
-  Bags: ['Tote', 'Shoulder bag', 'Crossbody', 'Backpack', 'Clutch'],
-  Accessories: ['Belt', 'Hat', 'Scarf', 'Jewelry', 'Sunglasses'],
-  Dresses: ['Casual', 'Cocktail', 'Maxi', 'Mini'],
+  Shoes: ['Sneakers', 'Boots', 'Heels', 'Flats', 'Sandals', 'Loafers', 'Mules'],
+  Bags: ['Tote', 'Shoulder bag', 'Crossbody', 'Backpack', 'Clutch', 'Satchel'],
+  Accessories: ['Belt', 'Hat', 'Scarf', 'Jewelry', 'Sunglasses', 'Watch'],
+  Dresses: ['Casual', 'Cocktail', 'Maxi', 'Midi', 'Mini'],
   Skirts: ['Mini', 'Midi', 'Maxi', 'Pencil', 'A-line'],
 }
 

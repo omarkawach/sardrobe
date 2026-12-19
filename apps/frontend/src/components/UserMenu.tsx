@@ -9,11 +9,14 @@ import {
   Input,
   Menu,
 } from "@sardrobe/react-components";
-import { useId, useState } from "react";
-import { LogOut, Share2, Shirt, Trash2 } from "lucide-react";
+import { useContext, useId, useRef, useState } from "react";
+import { LogOut, Share2, Shirt, Trash2, SwatchBook } from "lucide-react";
 import { navigate } from "astro:transitions/client";
 import { authClient } from "../scripts/auth-client";
-import { SessionAvatar } from "./SessionAvatar";
+import { localModels, type AiSetting } from "../features/local-ai/models";
+import { StyleContext } from "../features/wardrobe/styleContext";
+import { ThemeMenu } from "./ThemeMenu";
+import { getInitials, SessionAvatar } from "./SessionAvatar";
 
 export interface UserMenuProps {
   name?: string | null;
@@ -22,10 +25,9 @@ export interface UserMenuProps {
   compact?: boolean;
   showOpenWardrobe?: boolean;
   showEmail?: boolean;
-  privateAiEnabled?: boolean;
-  privateAiDisabled?: boolean;
+  aiSetting?: AiSetting;
   privateAiStatus?: string;
-  onPrivateAiEnabledChange?: (enabled: boolean) => void;
+  onAiSettingChange?: (setting: AiSetting) => void;
   onShareWardrobe?: () => void;
 
   variant?: "pill" | "inline";
@@ -75,6 +77,7 @@ function DeleteAccountDialog({
   email?: string | null;
 }) {
   const confirmInputId = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +134,7 @@ function DeleteAccountDialog({
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogPortal>
         <AlertDialogBackdrop />
-        <AlertDialogPopup className="account-delete-dialog">
+        <AlertDialogPopup className="account-delete-dialog" initialFocus={cancel}>
           <AlertDialogTitle>Delete account</AlertDialogTitle>
           <AlertDialogDescription>
             This permanently deletes your account
@@ -166,7 +169,7 @@ function DeleteAccountDialog({
           ) : null}
 
           <div className="account-delete-dialog__actions">
-            <AlertDialogClose disabled={pending}>Cancel</AlertDialogClose>
+            <AlertDialogClose ref={cancel} disabled={pending}>Cancel</AlertDialogClose>
             <button
               type="button"
               className="alert-dialog__action alert-dialog__action--destructive"
@@ -191,14 +194,20 @@ export function UserMenu({
   compact = false,
   showOpenWardrobe = false,
   showEmail = false,
-  privateAiEnabled = false,
-  privateAiDisabled = false,
+  aiSetting = "off",
   privateAiStatus = "",
-  onPrivateAiEnabledChange,
+  onAiSettingChange,
   onShareWardrobe,
   variant = "pill",
 }: UserMenuProps) {
+  const style = useContext(StyleContext);
   const accountLabel = displayName(name, email);
+  const emailLabel = email || "No email on file";
+  const triggerLabel = [
+    !image && getInitials(name, email),
+    accountLabel,
+    showEmail && emailLabel,
+  ].filter(Boolean).join(", ");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const identity = (
@@ -211,10 +220,10 @@ export function UserMenu({
       />
       {compact ? null : (
         <span className="site-user-menu__copy">
-          <span className="site-user-menu__name">{accountLabel}</span>
+          <span className="site-user-menu__name">{` ${accountLabel}`}</span>
           {showEmail ? (
             <span className="site-user-menu__email">
-              {email || "No email on file"}
+              {` ${emailLabel}`}
             </span>
           ) : null}
         </span>
@@ -250,25 +259,41 @@ export function UserMenu({
               <Menu.Separator />
             </>
           ) : null}
-          {onPrivateAiEnabledChange ? (
+          <ThemeMenu />
+          <Menu.Separator />
+          {onAiSettingChange ? (
             <>
-              <Menu.CheckboxItem
-                checked={privateAiEnabled}
-                disabled={privateAiDisabled}
-                closeOnClick={false}
-                className="site-user-menu__ai-setting"
-                onCheckedChange={(checked) => onPrivateAiEnabledChange(checked === true)}
-              >
-                <span className="site-user-menu__ai-copy">
-                  <strong>Planning AI</strong>
-                  <small>{privateAiStatus ? `${privateAiStatus} · ` : ""}Outfits and packing only</small>
-                </span>
-                <span className={`site-user-menu__switch${privateAiEnabled ? " site-user-menu__switch--checked" : ""}`} aria-hidden="true">
-                  <span />
-                </span>
-              </Menu.CheckboxItem>
+              <Menu.Group className="site-user-menu__ai">
+                <Menu.GroupLabel>On-device AI</Menu.GroupLabel>
+                <Menu.RadioGroup
+                  value={aiSetting}
+                  onValueChange={onAiSettingChange}
+                  aria-label="On-device AI"
+                >
+                  <Menu.RadioItem value="off" closeOnClick={false}>
+                    <Menu.RadioItemIndicator />
+                    Off
+                  </Menu.RadioItem>
+                  {Object.entries(localModels).map(([key, model]) => (
+                    <Menu.RadioItem key={key} value={key} closeOnClick={false}>
+                      <Menu.RadioItemIndicator />
+                      <span>{model.label}</span>
+                      <small>{model.size}</small>
+                    </Menu.RadioItem>
+                  ))}
+                </Menu.RadioGroup>
+                {privateAiStatus && (
+                  <div className="site-user-menu__ai-status">{privateAiStatus}</div>
+                )}
+              </Menu.Group>
               <Menu.Separator />
             </>
+          ) : null}
+          {style ? (
+            <Menu.Item onClick={style.edit} disabled={style.preference === undefined}>
+              <SwatchBook size={16} strokeWidth={1.3} aria-hidden="true" />
+              My style
+            </Menu.Item>
           ) : null}
           {onShareWardrobe ? (
             <Menu.Item onClick={onShareWardrobe}>
@@ -300,6 +325,9 @@ export function UserMenu({
             Delete account
           </Menu.Item>
         </Menu.Popup>
+        {onAiSettingChange ? (
+          <span className="sr-only" role="status">{privateAiStatus}</span>
+        ) : null}
       </Menu.Positioner>
     </Menu.Portal>
   );
@@ -322,7 +350,7 @@ export function UserMenu({
       <Menu.Root>
         <Menu.Trigger
           className={`site-user-menu__trigger auth-action${compact ? " site-user-menu__trigger--compact" : ""}`}
-          aria-label={`Open account menu for ${accountLabel}`}
+          aria-label={`Open account menu for ${triggerLabel}`}
         >
           {identity}
         </Menu.Trigger>

@@ -54,7 +54,7 @@
   padding: 0.55rem 0.65rem;
   border: var(--closet-hairline) solid var(--closet-rule);
   border-radius: var(--sardrobe-border-radius-lg);
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--landing-surface) 72%, transparent);
   color: var(--closet-ink-strong);
   font-family: var(--sardrobe-font-family-data);
   font-size: 0.84rem;
@@ -65,7 +65,7 @@
 
 .closet-local-ai-inline__prompt textarea:hover {
   border-color: var(--closet-rule-strong);
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--landing-surface) 92%, transparent);
 }
 
 .closet-local-ai-inline__prompt textarea:focus-visible {
@@ -83,7 +83,7 @@
   padding: 0.3rem 0.55rem;
   border: 1px solid var(--closet-button-outline);
   border-radius: var(--sardrobe-border-radius-lg);
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--landing-surface) 72%, transparent);
   cursor: pointer;
   font-size: 0.74rem;
   font-weight: 400;
@@ -91,7 +91,7 @@
 
 .closet-local-ai-inline__reference label:hover {
   border-color: var(--closet-button-outline-hover);
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--landing-surface) 92%, transparent);
 }
 
 .closet-local-ai-inline__reference input {
@@ -150,11 +150,133 @@
 
 .closet-local-ai-inline__error {
   margin: 0;
-  color: var(--sardrobe-destructive-text);
+  color: var(--sardrobe-destructive-text-colorful);
 }
 
 @media (max-width: 48rem) {
   .closet-local-ai-inline__actions {
     align-items: stretch;
   }
+}
+
+.closet-item-labels {
+  display: flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  color: var(--landing-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.closet-item-labels .button {
+  min-block-size: 2rem;
+  font-weight: 400;
+  color: var(--landing-ink);
+}
+
+.closet-item-labels .button--outline {
+  order: -1;
+  border-color: var(--closet-rule-strong);
+  background: var(--landing-surface);
+}
+
+.closet-item-labels .button--outline:hover:not([data-disabled]) {
+  background: var(--landing-surface-strong);
+}
+
+.closet-item-labels[data-filled] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.9rem;
+  background: var(--landing-ink);
+  color: var(--landing-surface);
+  border-radius: var(--sardrobe-border-radius-lg);
+  box-shadow: 0 2px 5px var(--landing-shadow);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.closet-item-labels[data-filled] .button {
+  flex: none;
+  gap: 0.4rem;
+  min-block-size: 2.25rem;
+  padding-inline: 0.65rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+.closet-item-labels[data-filled] .button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+.closet-item-labels[data-filled] .button:focus-visible {
+  outline: var(--sardrobe-focus-width) solid currentColor;
+  outline-offset: 1px;
+}
+
+.style-preference {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  font: 400 0.9rem/1.4 var(--sardrobe-font-family);
+}
+
+.style-preference textarea {
+  grid-column: 1 / -1;
+  resize: vertical;
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--landing-ink);
+  border: var(--sardrobe-border-width) solid var(--landing-muted);
+  border-radius: var(--sardrobe-border-radius-lg);
+  background: var(--landing-surface);
+}
+
+.style-preference textarea:focus-visible {
+  outline: var(--sardrobe-focus-width) solid var(--landing-ink);
+  outline-offset: var(--sardrobe-focus-offset);
+}
+
+.style-preference span,
+.style-preference p,
+.style-preference textarea::placeholder {
+  color: var(--landing-muted);
+}
+
+.style-preference span,
+.style-preference p {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.style-preference p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.closet-local-ai-inline__style {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.45rem;
+  min-block-size: 2rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+  color: var(--closet-ink-strong);
+}
+
+@media (max-width: 36rem) {
+  .style-preference textarea { font-size: 1rem; }
 }

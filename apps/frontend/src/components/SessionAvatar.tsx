@@ -1,6 +1,6 @@
 import { Avatar } from '@sardrobe/react-components'
 
-function getInitials(name: string | null | undefined, email: string | null | undefined) {
+export function getInitials(name: string | null | undefined, email: string | null | undefined) {
   const source = name || email || 'Sardrobe'
 
   return source

@@ -38,7 +38,7 @@ export function AppShell() {
 
 function AppShellSsrFallback() {
   const block: CSSProperties = {
-    background: "color-mix(in oklab, var(--landing-surface), white 12%)",
+    background: "var(--landing-surface)",
     borderRadius: "8px",
   };
 

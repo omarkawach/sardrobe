@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
+import { gzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { defineConfig } from 'astro/config'
 import react from '@astrojs/react'
 import { sentryAstro } from '@sentry/astro/integration'
@@ -14,6 +15,12 @@ import { viteStaticCopy } from 'vite-plugin-static-copy'
 // frontend directly), so resolve it *through* that package to find its dist dir
 // regardless of how pnpm lays out node_modules.
 const requireFromHere = createRequire(import.meta.url)
+const ocrPackage = requireFromHere.resolve('tesseract.js/package.json')
+const ocrAssets = [
+  join(dirname(ocrPackage), 'dist/worker.min.js'),
+  createRequire(ocrPackage).resolve('tesseract.js-core/tesseract-core-lstm.wasm.js'),
+  requireFromHere.resolve('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'),
+]
 const backgroundRemoverEntry = requireFromHere.resolve('@sardrobe/background-remover/package.json')
 // onnxruntime-web's main entry lives inside its `dist/` directory, so its parent
 // dir is the dist dir we copy WASM/MJS assets from. Resolving the bare specifier
@@ -23,12 +30,22 @@ const onnxRuntimePackage = JSON.parse(
   readFileSync(join(onnxRuntimeDistDir, '..', 'package.json'), 'utf8'),
 )
 const onnxRuntimeVersion = onnxRuntimePackage.version
-// The `onnxruntime-web/webgpu` entry selects the Asyncify build, which is below
-// Cloudflare's 25 MiB per-asset limit and backs both WebGPU and WASM execution.
-const onnxRuntimeAssets = [
-  'ort-wasm-simd-threaded.asyncify.wasm',
-  'ort-wasm-simd-threaded.asyncify.mjs',
-]
+// The browser loads the uncompressed files during local development. Workers
+// serves the gzip copies because the full binaries exceed the static asset cap.
+function runtimeAssets(directory, dest) {
+  const runtime = 'ort-wasm-simd-threaded.asyncify'
+  const assets = ['mjs', 'wasm'].map(extension => ({
+    src: join(directory, runtime + '.' + extension),
+    dest,
+    rename: { stripBase: true, name: runtime + '.' + extension },
+  }))
+  return [...assets, {
+    src: join(directory, runtime + '.wasm'),
+    dest,
+    rename: { stripBase: true, name: runtime + '.wasm.gz' },
+    transform: { encoding: 'buffer', handler: bytes => gzipSync(bytes) },
+  }]
+}
 
 // Transformers.js bundles its own ONNX Runtime version. Keep that version
 // separate: mixing the generated MJS loader with another runtime's WASM is not
@@ -42,13 +59,8 @@ const transformersVersion = transformersPackage.version
 const transformersOnnxRuntimeDistDir = dirname(
   createRequire(transformersEntry).resolve('onnxruntime-web'),
 )
-const transformersOnnxRuntimeAssets = [
-  'ort-wasm-simd-threaded.asyncify.wasm',
-  'ort-wasm-simd-threaded.asyncify.mjs',
-]
-
 // ONNX Runtime's web entrypoints contain fallback `new URL()` references that
-// cause Vite to emit extra 20–25 MB WASM files even when wasmPaths is explicitly
+// cause Vite to emit extra WASM files even when wasmPaths is explicitly
 // configured. The app always points both runtimes at the versioned vendor files
 // copied below, so these hashed `_astro` copies are unreachable.
 const removeUnreachableOnnxAssets = {
@@ -107,16 +119,18 @@ export default defineConfig({
     plugins: [
       viteStaticCopy({
         targets: [
-          ...onnxRuntimeAssets.map((file) => ({
-            src: join(onnxRuntimeDistDir, file),
-            dest: `vendor/onnxruntime/${onnxRuntimeVersion}`,
-            rename: { stripBase: true, name: file },
+          ...['LICENSE', 'codec/LICENSE.codec.md'].map(file => ({
+            src: requireFromHere.resolve('@jsquash/webp/' + file),
+            dest: 'vendor/webp',
+            rename: { stripBase: true, name: file === 'LICENSE' ? 'LICENSE.txt' : 'LICENSE.codec.txt' },
           })),
-          ...transformersOnnxRuntimeAssets.map((file) => ({
-            src: join(transformersOnnxRuntimeDistDir, file),
-            dest: `vendor/transformers/${transformersVersion}`,
-            rename: { stripBase: true, name: file },
+          ...ocrAssets.map(src => ({
+            src,
+            dest: 'vendor/ocr',
+            rename: { stripBase: true, name: basename(src) },
           })),
+          ...runtimeAssets(onnxRuntimeDistDir, `vendor/onnxruntime/${onnxRuntimeVersion}`),
+          ...runtimeAssets(transformersOnnxRuntimeDistDir, `vendor/transformers/${transformersVersion}`),
         ],
       }),
       removeUnreachableOnnxAssets,

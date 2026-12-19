@@ -1,0 +1,57 @@
+/* Field edges must remain distinct from both the field and its surroundings.
+   Keep separators and other decorative hairlines independent. */
+:where(.input, .field__control, textarea, select, .select__trigger, .combobox__trigger, .closet-multiselect__checkbox, .checkbox, .owner-comment-composer) {
+  border-color: var(--field-stroke);
+}
+
+:where(.input, .field__control, textarea, select, .select__trigger, .combobox__trigger):is(:hover, :focus-visible, [data-popup-open]) {
+  border-color: var(--landing-ink);
+}
+
+:where(input, textarea)::placeholder {
+  opacity: 1;
+  color: var(--landing-muted);
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--landing-accent);
+}
+
+:where(.button, .input, .field__control, textarea, select, .select__trigger, .combobox__trigger):focus-visible {
+  outline: 2px solid var(--sardrobe-focus-color);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* These controls have their own group or inverse focus treatment. */
+.owner-comment-composer textarea:focus-visible,
+.closet-item-labels[data-filled] .button:focus-visible {
+  outline: revert-layer;
+  outline-offset: revert-layer;
+}
+
+:where([role='menuitem'], [role='menuitemradio'], [role='option'])[data-highlighted] {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+/* Keep Safari from zooming the viewport when the software keyboard opens. */
+@media (any-pointer: coarse) {
+  :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), textarea, select) {
+    font-size: max(1rem, 16px);
+  }
+}
+
+@media (forced-colors: active) {
+  * { scrollbar-color: auto; }
+  :focus-visible,
+  [data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .theme-options [aria-checked='true'],
+  :is(.closet-item-card, .closet-outfit-card):focus-within {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}

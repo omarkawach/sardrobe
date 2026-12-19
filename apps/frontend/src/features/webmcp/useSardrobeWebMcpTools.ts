@@ -1,8 +1,7 @@
-import { installWebMCP } from '@w3c/webmcp-polyfill'
-import { useEffect, useRef } from 'react'
+import { listPage } from './listPage'
 import { useWebMcpTool } from './useWebMcpTool'
-import { downscaleImage, blobToBase64 } from './imageEncoding'
-import { deleteWardrobeItem, fetchWardrobeItem, fetchWardrobeItems, updateWardrobeItem } from '../wardrobe/api'
+import { compareCutouts, downscaleImage, inlineImage, prepareBackground } from './imageEncoding'
+import { deleteWardrobeItem, fetchWardrobeCatalog, fetchWardrobeItem, fetchWardrobeItems, updateWardrobeItem } from '../wardrobe/api'
 import {
   COLORS,
   OCCASIONS,
@@ -67,7 +66,19 @@ const itemUpdateKeys = ['name', 'category', 'subcategory', 'color', 'description
 // when adding a new status to the union, add it to this list too.
 const importDraftStatuses: readonly ImportDraftStatus[] = ['queued', 'processing', 'ready', 'failed', 'saving']
 
+const imageActions = ['list', 'get', 'image'] as const
+const wardrobeActions = [...imageActions, 'compare'] as const
+const listOptions = {
+  compact: { type: 'boolean', description: 'List summaries only.' },
+  cursor: { type: 'string', description: 'Continue the same list with nextCursor.' },
+  limit: { type: 'integer', minimum: 1, maximum: 500 },
+} as const
 const imageFormats = ['image/webp', 'image/jpeg', 'image/png'] as const
+const imageOptions = {
+  action: { type: 'string', enum: imageActions },
+  maxWidth: { type: 'integer', minimum: 1, default: 768, description: 'Image pixels, capped at 1536 for outfits or 2048 for cutouts.' },
+  format: { type: 'string', enum: imageFormats, default: 'image/webp' },
+} as const
 type ImageFormat = (typeof imageFormats)[number]
 
 // Flat list of every controlled subcategory across all categories. Used as the
@@ -76,41 +87,68 @@ type ImageFormat = (typeof imageFormats)[number]
 // mismatched pairs (e.g. Tops + Jacket); both derive from SUBCATEGORIES_BY_CATEGORY.
 const allSubcategories: readonly string[] = Array.from(new Set(Object.values(SUBCATEGORIES_BY_CATEGORY).flat()))
 
-// Register against native WebMCP, installing the W3C polyfill first when needed.
-//
-// Rules of Hooks: each tool is its own useWebMcpTool call in a fixed order. Handlers
-// read live app state through optionsRef so the closures never go stale, while
-// the tool list itself stays static across renders.
-export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
-  const optionsRef = useRef(options)
-  optionsRef.current = options
-  const get = () => optionsRef.current
+const itemUpdateFields = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', description: 'Alias for name.' },
+    name: { type: 'string' },
+    category: { type: 'string', enum: categories },
+    subcategory: { type: 'string', enum: allSubcategories, description: 'Must match category.' },
+    color: { type: 'string', enum: COLORS },
+    description: { type: 'string' },
+    occasion: { type: 'array', items: { type: 'string', enum: OCCASIONS }, description: 'Replaces all. Pass [] to clear.' },
+    season: { type: 'array', items: { type: 'string', enum: SEASONS }, description: 'Replaces all. Pass [] to clear.' },
+    notes: { type: 'string' },
+  },
+  additionalProperties: false,
+} as const
 
+export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   // --- Wardrobe ---
 
   useWebMcpTool({
     name: 'wardrobe_items',
     title: 'Read wardrobe items',
-    description:
-      'Read closet items. action "list" returns all items the signed-in user owns (with optional search and a metadata-gap filter); action "get" returns one item by id. Output carries metadata provenance, derived roles, media references, and metadata gaps. To see an item visually, call wardrobe_item_image.',
+    description: 'Search clothes, inspect a cutout or compare combinations before saving.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'get'], description: 'list = all items; get = one item by id.' },
-        itemId: { type: 'string', description: 'Required for action "get".' },
-        query: { type: 'string', description: 'list only: case-insensitive search across name, category, subcategory, color, description, occasion, season, and notes.' },
-        missingOnly: { type: 'boolean', description: 'list only: when true, only return items with metadata gaps.' },
-        limit: { type: 'number', description: 'list only: maximum items to return. Defaults to 100.' },
+        ...imageOptions,
+        action: { type: 'string', enum: wardrobeActions },
+        rows: {
+          type: 'array', minItems: 1, maxItems: 4, description: 'For compare, one row of item IDs per look.',
+          items: { type: 'array', minItems: 1, maxItems: 7, items: { type: 'string' } },
+        },
+        ...listOptions,
+        limit: { ...listOptions.limit, default: 100 },
+        itemId: { type: 'string', description: 'Required for get and image.' },
+        query: { type: 'string', description: 'Search item details and notes.' },
+        missingOnly: { type: 'boolean', description: 'Missing labels or cutouts. Ignores private notes.' },
       },
       required: ['action'],
       additionalProperties: false,
     } as const,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    handler: async (args) => {
-      const action = readAction(args, ['list', 'get'] as const)
-
-      if (action === 'get') {
-        const item = await fetchWardrobeItem(requiredString(args.itemId, 'itemId'))
+    handler: async (args, { signal }) => {
+      const action = readAction(args, wardrobeActions)
+      if (action === 'compare') {
+        const rows = args.rows
+        if (!Array.isArray(rows) || !rows.length || rows.length > 4 || rows.some(row =>
+          !Array.isArray(row) || !row.length || row.length > 7 || row.some(id => typeof id !== 'string' || !id.trim()))) {
+          throw new ToolCallError('Compare up to four rows of one to seven item IDs.', 'invalid_input')
+        }
+        const items = await fetchWardrobeItems(signal)
+        if (!items) throw new ToolCallError('Could not load wardrobe items.', 'request_failed')
+        const media = new Map(items.map(item => [item.id, item.media?.url ?? '']))
+        return compareCutouts(rows, media, boundedLimit(args.maxWidth, 768, 1536), imageFormat(args), signal,
+          (url, signal) => fetch(url, { signal }))
+      }
+      if (action !== 'list') {
+        const item = await fetchWardrobeItem(requiredString(args.itemId, 'itemId'), signal)
+        if (action === 'image') {
+          if (!item.media) throw new ToolCallError('This item has no saved cutout image.', 'missing_media')
+          return cutoutImage(item.media.url, args, signal, { kind: 'wardrobe.item_image', itemId: item.id, mediaId: item.media.id })
+        }
         return { kind: 'wardrobe.item_detail', item: serializeAgentWardrobeItem(item) }
       }
 
@@ -118,40 +156,44 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       const limit = boundedLimit(args.limit, 100, 500)
       const missingOnly = args.missingOnly === true
 
-      const items = await fetchWardrobeItems()
-      if (!items) throw new ToolCallError('Could not load wardrobe items.', 'request_failed')
-
-      const filtered = items
-        .filter((item) => !query || searchableItemText(item).includes(query))
-        .map(serializeAgentWardrobeItem)
-        .filter((item) => !missingOnly || item.metadataGaps.length > 0)
-        .slice(0, limit)
-
-      return { kind: 'wardrobe.item_list', authenticatedUser: safeUser(get().user), count: filtered.length, items: filtered }
+      const catalog = await fetchWardrobeCatalog(signal)
+      if (!catalog) throw new ToolCallError('Could not load wardrobe items.', 'request_failed')
+      const { items, stylePreference } = catalog
+      const matches = items.filter((item) =>
+        (!query || searchableItemText(item).includes(query)) && (!missingOnly || wardrobeItemGaps(item).length > 0))
+      const { rows, ...page } = listPage(matches, args.cursor, limit)
+      // User-authored context belongs to the owner's list, never the trusted
+      // overview, individual items, images, or shared gallery.
+      const header = {
+        kind: 'wardrobe.item_list', ...page,
+        ...(!args.cursor && stylePreference && { stylePreference }),
+      }
+      if (args.compact === true) {
+        return { ...header, items: rows.map((item) => ({
+          ...catalogFields(item), subcategory: item.subcategory, color: item.color,
+          outfitRole: wardrobeCategoryToRole(item), metadataGaps: wardrobeItemGaps(item),
+        })) }
+      }
+      return { ...header, authenticatedUser: safeUser(options.user), items: rows.map(serializeAgentWardrobeItem) }
     },
   })
-
-  // The image tools return MCP-compatible content blocks so browser agents can
-  // inspect authenticated or browser-local images without public image URLs.
-  useImageTools(get)
 
   useWebMcpTool({
     name: 'wardrobe_item_mutate',
     title: 'Change a wardrobe item',
-    description:
-      'Change one wardrobe item. action "update" saves title and metadata directly (no confirmation); action "delete" permanently removes the item and its cutout and requires confirm: true. For update, only set fields you are changing; fields.title is an alias for fields.name. Category, subcategory, color, occasion, and season must use the allowed values, and subcategory must belong to the chosen category. Inspect wardrobe_item_image before guessing visual attributes; do not invent values. Returns the updated item.',
+    description: 'Patch item metadata or permanently delete an item and its cutout after approval.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['update', 'delete'], description: 'update = save metadata; delete = remove permanently.' },
-        itemId: { type: 'string', description: 'Wardrobe item ID.' },
-        fields: itemUpdateFieldsSchema(),
+        action: { type: 'string', enum: ['update', 'delete'] },
+        itemId: { type: 'string' },
+        fields: itemUpdateFields,
         confirm: { type: 'boolean', description: 'Required true for action "delete".' },
       },
       required: ['action', 'itemId'],
       additionalProperties: false,
     } as const,
-    annotations: { readOnlyHint: false, untrustedContentHint: true },
+    annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
       const action = readAction(args, ['update', 'delete'] as const)
       const itemId = requiredString(args.itemId, 'itemId')
@@ -159,7 +201,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       if (action === 'delete') {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to permanently delete this item.', 'confirmation_required')
         await deleteWardrobeItem(itemId)
-        get().removeItem(itemId)
+        options.removeItem(itemId)
         return { kind: 'wardrobe.item_deleted', itemId }
       }
 
@@ -167,6 +209,12 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       // Validate subcategory against the saved category when the update does not
       // change it, so a subcategory-only edit is still checked against the right list.
       const fields = parseItemFields(args.fields, current.category)
+      // Match the editor when only the category is supplied. A previous
+      // subcategory may no longer be valid, even after a classification retry.
+      if (fields.category && !fields.subcategory && current.subcategory &&
+        !SUBCATEGORIES_BY_CATEGORY[fields.category]?.includes(current.subcategory)) {
+        fields.subcategory = ''
+      }
 
       const form: WardrobeFormState = {
         name: current.name,
@@ -182,7 +230,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       }
 
       const item = await updateWardrobeItem(itemId, form)
-      get().applyItemUpdate(item)
+      options.applyItemUpdate(item)
       return { kind: 'wardrobe.item_updated', item: serializeAgentWardrobeItem(item) }
     },
   })
@@ -192,31 +240,34 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_drafts',
     title: 'Read import drafts',
-    description:
-      'Read browser-local import drafts (in-progress uploads for the current tab session). action "list" returns all drafts (optionally filtered by status); action "get" returns one draft by id with image references, processing errors, editable metadata, save readiness, and metadata gaps. To see a draft visually, call import_draft_image (the draft image URLs are browser-local and not viewable as plain references).',
+    description: 'List uploads in this tab, get draft details, or inspect a cutout or original image.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'get'], description: 'list = all drafts; get = one draft by id.' },
-        draftId: { type: 'string', description: 'Required for action "get".' },
-        status: { type: 'string', enum: importDraftStatuses, description: 'list only: optional status filter.' },
+        ...imageOptions,
+        draftId: { type: 'string', description: 'Required for get and image.' },
+        status: { type: 'string', enum: importDraftStatuses, description: 'Filter drafts by status.' },
       },
       required: ['action'],
       additionalProperties: false,
     } as const,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    handler: (args) => {
-      const action = readAction(args, ['list', 'get'] as const)
-
-      if (action === 'get') {
+    handler: async (args, { signal }) => {
+      const action = readAction(args, imageActions)
+      if (action !== 'list') {
         const draftId = requiredString(args.draftId, 'draftId')
-        const draft = get().drafts.find((candidate) => candidate.id === draftId)
+        const draft = options.drafts.find((candidate) => candidate.id === draftId)
         if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
+        if (action === 'image') {
+          const url = draftImageUrl(draft)
+          if (!url) throw new ToolCallError('This draft has no viewable image yet.', 'missing_media')
+          return cutoutImage(url, args, signal, { kind: 'imports.draft_image', draftId, source: draft.cutout ? 'cutout' : 'original' })
+        }
         return { kind: 'imports.draft_detail', draft: serializeAgentImportDraft(draft) }
       }
 
       const status = optionalString(args.status)
-      const drafts = get()
+      const drafts = options
         .drafts.filter((draft) => !status || draft.status === status)
         .map(serializeAgentImportDraft)
       return { kind: 'imports.draft_list', count: drafts.length, drafts }
@@ -226,42 +277,41 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_draft_mutate',
     title: 'Change an import draft',
-    description:
-      'Change a browser-local import draft. action "update" edits its title and metadata fields in place (no confirmation). action "submit" saves a ready draft as a wardrobe item and requires confirm: true. action "discard" removes the draft and requires confirm: true. For update, fields.title is an alias for fields.name; controlled vocabulary matches wardrobe_item_mutate.',
+    description: 'Edit a draft in this tab. Saving to the wardrobe or discarding requires approval.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['update', 'submit', 'discard'], description: 'update = edit fields; submit = save as wardrobe item; discard = remove draft.' },
-        draftId: { type: 'string', description: 'Import draft ID.' },
-        fields: itemUpdateFieldsSchema(),
+        action: { type: 'string', enum: ['update', 'submit', 'discard'] },
+        draftId: { type: 'string' },
+        fields: itemUpdateFields,
         confirm: { type: 'boolean', description: 'Required true for "submit" and "discard".' },
       },
       required: ['action', 'draftId'],
       additionalProperties: false,
     } as const,
-    annotations: { readOnlyHint: false, untrustedContentHint: true },
+    annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
       const action = readAction(args, ['update', 'submit', 'discard'] as const)
       const draftId = requiredString(args.draftId, 'draftId')
-      const draft = get().drafts.find((candidate) => candidate.id === draftId)
+      const draft = options.drafts.find((candidate) => candidate.id === draftId)
       if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
 
       if (action === 'discard') {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to discard this draft.', 'confirmation_required')
-        get().removeDraft(draftId)
-        get().revealImportDraftList()
+        options.removeDraft(draftId)
+        options.revealImportDraftList()
         return { kind: 'imports.draft_discarded', draftId }
       }
 
       if (action === 'submit') {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to save this draft as a wardrobe item.', 'confirmation_required')
         if (draft.status !== 'ready') throw new ToolCallError(`Draft is not ready to save (status: ${draft.status}).`, 'invalid_state')
-        const savedItem = await get().saveDraftById(draftId, { refresh: false })
+        const savedItem = await options.saveDraftById(draftId, { refresh: false })
         if (!savedItem) throw new ToolCallError('Could not save this draft. Check its readiness and required fields.', 'request_failed')
         try {
-          get().applyItemUpdate(await fetchWardrobeItem(savedItem.id))
+          options.applyItemUpdate(await fetchWardrobeItem(savedItem.id))
         } catch {
-          await get().refreshItems()
+          await options.refreshItems()
         }
         // Return the created wardrobe item id (and a light summary) so the agent
         // does not have to search the closet to find what it just saved.
@@ -271,9 +321,9 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       // update: validate against the draft's current category and apply per field.
       const fields = parseItemFields(args.fields, draft.form.category)
       for (const key of itemUpdateKeys) {
-        if (fields[key] !== undefined) get().updateDraftForm(draftId, key, fields[key])
+        if (fields[key] !== undefined) options.updateDraftForm(draftId, key, fields[key])
       }
-      get().revealImportDraft(draftId)
+      options.revealImportDraft(draftId)
       return { kind: 'imports.draft_updated', draftId, fields }
     },
   })
@@ -283,71 +333,78 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'outfits',
     title: 'Read outfits',
-    description: 'Read saved outfits. action "list" returns all outfits; action "get" returns one by id. Output includes item ids, roles, placement metadata, outfit metadata, gaps, and same-origin media URLs. To see the composed look, call outfit_image.',
+    description: 'List saved outfits, get details, or render a flat-lay image.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'get'], description: 'list = all outfits; get = one outfit by id.' },
-        outfitId: { type: 'string', description: 'Required for action "get".' },
+        ...imageOptions,
+        ...listOptions,
+        outfitId: { type: 'string', description: 'Required for get and image.' },
       },
       required: ['action'],
       additionalProperties: false,
     } as const,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    handler: async (args) => {
-      const action = readAction(args, ['list', 'get'] as const)
-
-      if (action === 'get') {
+    handler: async (args, { signal }) => {
+      const action = readAction(args, imageActions)
+      if (action !== 'list') {
         const outfitId = requiredString(args.outfitId, 'outfitId')
-        const payload = await requestJson<{ outfit: Outfit }>(`/api/outfits/${encodeURIComponent(outfitId)}`)
+        const payload = await requestJson<{ outfit: Outfit }>(`/api/outfits/${encodeURIComponent(outfitId)}`, { signal })
+        if (action === 'image') return outfitImage(payload.outfit, args, signal)
         return { kind: 'outfits.detail', outfit: serializeAgentOutfit(payload.outfit) }
       }
 
-      const outfits = await listOutfits()
+      const outfits = await listOutfits(signal)
       if ('error' in outfits) throw new ToolCallError(outfits.error, 'request_failed')
-      return { kind: 'outfits.list', count: outfits.length, outfits: outfits.map(serializeAgentOutfit) }
+      // Preserve unbounded full lists for existing callers.
+      const limit = boundedLimit(args.limit, args.compact === true ? 100 : outfits.length, 500)
+      const { rows, ...page } = listPage(outfits, args.cursor, limit)
+      const results = args.compact === true
+        ? rows.map((outfit) => ({ ...catalogFields(outfit), items: outfit.items.map(({ id }) => ({ id })) }))
+        : rows.map(serializeAgentOutfit)
+      return { kind: 'outfits.list', ...page, outfits: results }
     },
   })
 
   useWebMcpTool({
     name: 'outfit_mutate',
     title: 'Change an outfit',
-    description:
-      'Create, update, or delete an outfit. action "create" and "update" save directly; update replaces the whole item composition, so replacing a non-empty outfit requires confirm: true. action "delete" requires confirm: true. items is the full composition: each entry needs itemId (one of your wardrobe items) and role (one of the outfit roles); placement (x, y, scale, rotation, zIndex) is optional and defaults to a sensible layout. occasion and season are arrays of allowed values. Returns the saved outfit.',
+    description: 'Save a new outfit or replace a full composition. Confirm before replacing a nonempty outfit or deleting.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['create', 'update', 'delete'], description: 'create = new outfit; update = replace fields and composition; delete = remove.' },
+        action: { type: 'string', enum: ['create', 'update', 'delete'] },
         outfitId: { type: 'string', description: 'Required for "update" and "delete".' },
         name: { type: 'string', description: 'Outfit name (required for create/update).' },
         description: { type: 'string' },
         notes: { type: 'string' },
-        occasion: { type: 'array', items: { type: 'string', enum: OCCASIONS }, description: 'Zero or more occasions from the allowed list.' },
-        season: { type: 'array', items: { type: 'string', enum: SEASONS }, description: 'Zero or more seasons from the allowed list.' },
+        occasion: { type: 'array', items: { type: 'string', enum: OCCASIONS } },
+        season: { type: 'array', items: { type: 'string', enum: SEASONS } },
         items: {
           type: 'array',
-          description: 'Full outfit composition. Replaces the existing items on update. At least one item is required for create/update. Omit placement fields to use Sardrobe role-aware flat-lay defaults.',
+          minItems: 1,
+          description: 'Required for create/update. Omit placement for automatic layout.',
           items: {
             type: 'object',
             properties: {
               itemId: { type: 'string', description: 'A wardrobe item ID you own.' },
-              role: { type: 'string', enum: outfitRoles, description: 'Outfit role for this piece.' },
-              x: { type: 'number', description: 'Optional normalized 0..1 horizontal center. Omit for a role-aware default.' },
-              y: { type: 'number', description: 'Optional normalized 0..1 vertical center. Omit for a role-aware default.' },
-              scale: { type: 'number', description: 'Optional scale multiplier (default 1).' },
-              rotation: { type: 'number', description: 'Optional rotation in degrees (default 0).' },
-              zIndex: { type: 'number', description: 'Optional stacking order. Omit for Sardrobe default layering.' },
+              role: { type: 'string', enum: outfitRoles },
+              x: { type: 'number', description: 'Horizontal center, 0–1.' },
+              y: { type: 'number', description: 'Vertical center, 0–1.' },
+              scale: { type: 'number', description: 'Scale multiplier, default 1.' },
+              rotation: { type: 'number', description: 'Degrees, default 0.' },
+              zIndex: { type: 'number', description: 'Stacking order.' },
             },
             required: ['itemId', 'role'],
             additionalProperties: false,
           },
         },
-        confirm: { type: 'boolean', description: 'Required true for delete and for replacing a non-empty outfit composition.' },
+        confirm: { type: 'boolean', description: 'Required for delete or replacement.' },
       },
       required: ['action'],
       additionalProperties: false,
     } as const,
-    annotations: { readOnlyHint: false, untrustedContentHint: true },
+    annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
       const action = readAction(args, ['create', 'update', 'delete'] as const)
 
@@ -356,7 +413,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to delete this outfit.', 'confirmation_required')
         const result = await deleteOutfit(outfitId)
         if ('error' in result) throw new ToolCallError(result.error, 'request_failed')
-        get().revealOutfitDelete(outfitId)
+        options.revealOutfitDelete(outfitId)
         return { kind: 'outfits.deleted', outfitId }
       }
 
@@ -365,7 +422,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       if (action === 'create') {
         const created = await createOutfit(payload)
         if ('error' in created) throw new ToolCallError(created.error, 'request_failed')
-        get().revealOutfitUpdate(created, 'created')
+        options.revealOutfitUpdate(created, 'created')
         return { kind: 'outfits.created', outfit: serializeAgentOutfit(created) }
       }
 
@@ -379,7 +436,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
 
       const updated = await updateOutfit(outfitId, payload)
       if ('error' in updated) throw new ToolCallError(updated.error, 'request_failed')
-      get().revealOutfitUpdate(updated, 'updated')
+      options.revealOutfitUpdate(updated, 'updated')
       return { kind: 'outfits.updated', outfit: serializeAgentOutfit(updated) }
     },
   })
@@ -389,11 +446,11 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'packing_plans',
     title: 'Read packing plans',
-    description: 'Read packing plans. action "list" returns plan summaries with checklist counts, dates, status, and notes; action "get" returns one plan by id with outfit rows, wardrobe item rows, packed state, and same-origin media URLs.',
+    description: 'List trip summaries or get a checklist with row IDs and packed states.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'get'], description: 'list = all plans; get = one plan by id.' },
+        action: { type: 'string', enum: ['list', 'get'], description: 'List summaries or get one checklist.' },
         planId: { type: 'string', description: 'Required for action "get".' },
       },
       required: ['action'],
@@ -425,15 +482,13 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'packing_plan_mutate',
     title: 'Change a packing plan',
-    description:
-      'Create, update, change membership, or pack a packing plan. Actions: "create" (new plan, may seed outfitIds/itemIds), "update" (metadata: name, dates, status, notes), "delete" (confirm: true), "add_outfits"/"add_items" (add by outfit/item id), "remove_outfit"/"remove_item" (by rowId, from packing_plans get), "set_outfit_packed"/"set_item_packed" (toggle a row\'s packed state by rowId). Packed state auto-reconciles plan status: when every row is packed the plan becomes "packed", otherwise "planning" — so prefer set_*_packed over setting status by hand. Dates are ISO yyyy-mm-dd; end date cannot precede start date. Returns the updated plan.',
+    description: 'Manage trips and checklist rows. Checking rows updates plan status. Confirm before deleting a trip.',
     inputSchema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
           enum: ['create', 'update', 'delete', 'add_outfits', 'add_items', 'remove_outfit', 'remove_item', 'set_outfit_packed', 'set_item_packed'],
-          description: 'The mutation to perform.',
         },
         planId: { type: 'string', description: 'Required for every action except create.' },
         name: { type: 'string', description: 'Plan name (required for create).' },
@@ -443,14 +498,14 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
         notes: { type: 'string', description: 'create/update: notes.' },
         outfitIds: { type: 'array', items: { type: 'string' }, description: 'create (seed) or add_outfits: outfit ids to include.' },
         itemIds: { type: 'array', items: { type: 'string' }, description: 'create (seed) or add_items: wardrobe item ids to include.' },
-        rowId: { type: 'string', description: 'Membership-row id (from packing_plans get) for remove_* and set_*_packed.' },
+        rowId: { type: 'string', description: 'Checklist row ID for remove_* and set_*_packed.' },
         packed: { type: 'boolean', description: 'Target packed state for set_outfit_packed / set_item_packed.' },
         confirm: { type: 'boolean', description: 'Required true for delete.' },
       },
       required: ['action'],
       additionalProperties: false,
     } as const,
-    annotations: { readOnlyHint: false, untrustedContentHint: true },
+    annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
       const action = readAction(
         args,
@@ -462,7 +517,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
         const rows = { outfitIds: optionalStringArray(args.outfitIds, 'outfitIds'), itemIds: optionalStringArray(args.itemIds, 'itemIds') }
         const created = await createPackingPlan(form, rows)
         if ('error' in created) throw new ToolCallError(created.error, 'request_failed')
-        get().revealPackingPlanUpdate(created, 'created')
+        options.revealPackingPlanUpdate(created, 'created')
         return { kind: 'packing.created', plan: created }
       }
 
@@ -473,7 +528,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
           if (args.confirm !== true) throw new ToolCallError('Set confirm: true to delete this packing plan.', 'confirmation_required')
           const result = await deletePackingPlan(planId)
           if ('error' in result) throw new ToolCallError(result.error, 'request_failed')
-          get().revealPackingPlanDelete(planId)
+          options.revealPackingPlanDelete(planId)
           return { kind: 'packing.deleted', planId }
         }
         case 'update': {
@@ -489,21 +544,21 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
           }, true)
           const updated = await updatePackingPlan(planId, form)
           if ('error' in updated) throw new ToolCallError(updated.error, 'request_failed')
-          get().revealPackingPlanUpdate(updated, 'updated')
+          options.revealPackingPlanUpdate(updated, 'updated')
           return { kind: 'packing.updated', plan: updated }
         }
         case 'add_outfits':
-          return packingResult('packing.outfits_added', await reconcilePlanResult(await addPackingOutfits(planId, requireStringArray(args.outfitIds, 'outfitIds'))), (plan) => get().revealPackingPlanUpdate(plan, 'updated'))
+          return packingResult('packing.outfits_added', await reconcilePlanResult(await addPackingOutfits(planId, requireStringArray(args.outfitIds, 'outfitIds'))), (plan) => options.revealPackingPlanUpdate(plan, 'updated'))
         case 'add_items':
-          return packingResult('packing.items_added', await reconcilePlanResult(await addPackingItems(planId, requireStringArray(args.itemIds, 'itemIds'))), (plan) => get().revealPackingPlanUpdate(plan, 'updated'))
+          return packingResult('packing.items_added', await reconcilePlanResult(await addPackingItems(planId, requireStringArray(args.itemIds, 'itemIds'))), (plan) => options.revealPackingPlanUpdate(plan, 'updated'))
         case 'remove_outfit':
-          return packingResult('packing.outfit_removed', await reconcilePlanResult(await removePackingOutfit(planId, requiredString(args.rowId, 'rowId'))), (plan) => get().revealPackingPlanUpdate(plan, 'updated'))
+          return packingResult('packing.outfit_removed', await reconcilePlanResult(await removePackingOutfit(planId, requiredString(args.rowId, 'rowId'))), (plan) => options.revealPackingPlanUpdate(plan, 'updated'))
         case 'remove_item':
-          return packingResult('packing.item_removed', await reconcilePlanResult(await removePackingItem(planId, requiredString(args.rowId, 'rowId'))), (plan) => get().revealPackingPlanUpdate(plan, 'updated'))
+          return packingResult('packing.item_removed', await reconcilePlanResult(await removePackingItem(planId, requiredString(args.rowId, 'rowId'))), (plan) => options.revealPackingPlanUpdate(plan, 'updated'))
         case 'set_outfit_packed':
-          return packingResult('packing.outfit_packed', await reconcilePlanResult(await togglePackingOutfit(planId, requiredString(args.rowId, 'rowId'), readBoolean(args.packed, 'packed'))), (plan) => get().revealPackingPlanUpdate(plan, 'updated'))
+          return packingResult('packing.outfit_packed', await reconcilePlanResult(await togglePackingOutfit(planId, requiredString(args.rowId, 'rowId'), readBoolean(args.packed, 'packed'))), (plan) => options.revealPackingPlanUpdate(plan, 'updated'))
         case 'set_item_packed':
-          return packingResult('packing.item_packed', await reconcilePlanResult(await togglePackingItem(planId, requiredString(args.rowId, 'rowId'), readBoolean(args.packed, 'packed'))), (plan) => get().revealPackingPlanUpdate(plan, 'updated'))
+          return packingResult('packing.item_packed', await reconcilePlanResult(await togglePackingItem(planId, requiredString(args.rowId, 'rowId'), readBoolean(args.packed, 'packed'))), (plan) => options.revealPackingPlanUpdate(plan, 'updated'))
       }
     },
   })
@@ -524,160 +579,15 @@ function packingResult(kind: string, result: PackingPlan | { error: string }, re
   return { kind, plan: result }
 }
 
-const imageToolInputSchema = {
-  type: 'object',
-  properties: {
-    itemId: { type: 'string', description: 'Wardrobe item ID.' },
-    maxWidth: { type: 'number', description: 'Longest-edge downscale target in pixels. Defaults to 768; capped at 2048. The image is only scaled down, never up.' },
-    format: { type: 'string', enum: imageFormats, description: 'Output image MIME type. Defaults to image/webp.' },
-  },
-  required: ['itemId'],
-  additionalProperties: false,
-} as const
-
-const outfitImageToolInputSchema = {
-  type: 'object',
-  properties: {
-    outfitId: { type: 'string', description: 'Outfit ID.' },
-    maxWidth: { type: 'number', description: 'Canvas width in pixels (height is 1.25x for a 4:5 portrait). Defaults to 768; capped at 1536.' },
-    format: { type: 'string', enum: imageFormats, description: 'Output image MIME type. Defaults to image/webp.' },
-  },
-  required: ['outfitId'],
-  additionalProperties: false,
-} as const
-
-const draftImageToolInputSchema = {
-  type: 'object',
-  properties: {
-    draftId: { type: 'string', description: 'Import draft ID.' },
-    maxWidth: { type: 'number', description: 'Longest-edge downscale target in pixels. Defaults to 768; capped at 2048. The image is only scaled down, never up.' },
-    format: { type: 'string', enum: imageFormats, description: 'Output image MIME type. Defaults to image/webp.' },
-  },
-  required: ['draftId'],
-  additionalProperties: false,
-} as const
-
-// Register all image tools together and remove them as a group on unmount.
-function useImageTools(get: () => UseSardrobeWebMcpToolsOptions) {
-  // Keep a stable ref to the accessor so the registration effect can run once
-  // (empty deps) while the draft image tool still reads live draft state.
-  const getRef = useRef(get)
-  getRef.current = get
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined
-
-    installWebMCP()
-    const modelContext = document.modelContext
-    if (!modelContext?.registerTool) return undefined
-
-    const controller = new AbortController()
-
-    const registrations = [modelContext.registerTool(
-      {
-        name: 'wardrobe_item_image',
-        title: 'Get a wardrobe item image',
-        description:
-          "Fetch a wardrobe item's authenticated same-origin cutout image and return it as inline image content for visual inspection. Use this before suggesting color or description metadata. The item media URL alone is not viewable outside the authenticated browser session.",
-        inputSchema: imageToolInputSchema,
-        annotations: { readOnlyHint: true },
-        execute: (args: Record<string, unknown> = {}) => executeGetItemImage(args),
-      },
-      { signal: controller.signal },
-    )]
-
-    registrations.push(modelContext.registerTool(
-      {
-        name: 'outfit_image',
-        title: 'Get an outfit image',
-        description:
-          'Render an outfit as a single composited image: every item cutout is layered onto one canvas using its placement, scale, rotation, and z-index, matching how the outfit looks in the app. Use this to see a whole look at once instead of fetching each piece. Returns inline image content.',
-        inputSchema: outfitImageToolInputSchema,
-        annotations: { readOnlyHint: true },
-        execute: (args: Record<string, unknown> = {}) => executeGetOutfitImage(args),
-      },
-      { signal: controller.signal },
-    ))
-
-    registrations.push(modelContext.registerTool(
-      {
-        name: 'import_draft_image',
-        title: 'Get an import draft image',
-        description:
-          "Fetch a browser-local import draft's image (its cutout if processed, otherwise the source upload) and return it as inline image content for visual review before saving the draft. Use this to confirm what a draft shows before editing its metadata or submitting it.",
-        inputSchema: draftImageToolInputSchema,
-        annotations: { readOnlyHint: true },
-        execute: (args: Record<string, unknown> = {}) => executeGetDraftImage(args, getRef.current().drafts),
-      },
-      { signal: controller.signal },
-    ))
-
-    void Promise.all(registrations).catch((error) => {
-      if (!controller.signal.aborted) console.warn('Could not register Sardrobe image tools.', error)
-    })
-
-    return () => controller.abort()
-  }, [])
+function imageFormat(args: Record<string, unknown>) {
+  return imageFormats.includes(args.format as ImageFormat) ? args.format as ImageFormat : 'image/webp'
 }
 
-async function executeGetItemImage(args: Record<string, unknown>): Promise<{ content: Array<{ type: string; [key: string]: unknown }> }> {
-  const itemId = requiredString(args.itemId, 'itemId')
-  const maxWidth = boundedLimit(args.maxWidth, 768, 2048)
-  const format = imageFormats.includes(args.format as ImageFormat) ? (args.format as ImageFormat) : 'image/webp'
-
-  const item = await fetchWardrobeItem(itemId)
-  if (!item.media) {
-    throw new ToolCallError('This item has no saved cutout image.', 'missing_media')
-  }
-
-  // Same-origin, session-gated bytes (see backend /api/wardrobe/media/:id), so
-  // the canvas is not tainted and toBlob works.
-  const response = await fetch(item.media.url, { credentials: 'include' })
-  if (!response.ok) {
-    throw new ToolCallError(`Could not load item image (status ${response.status}).`, response.status === 401 ? 'authentication_required' : 'request_failed')
-  }
-
-  const { blob, width, height } = await downscaleImage(await response.blob(), maxWidth, format)
-  const data = await blobToBase64(blob)
-
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify({ kind: 'wardrobe.item_image', itemId, mediaId: item.media.id, width, height, mimeType: format }),
-      },
-      { type: 'image', mimeType: format, data },
-    ],
-  }
-}
-
-async function executeGetDraftImage(args: Record<string, unknown>, drafts: ImportDraft[]): Promise<{ content: Array<{ type: string; [key: string]: unknown }> }> {
-  const draftId = requiredString(args.draftId, 'draftId')
-  const maxWidth = boundedLimit(args.maxWidth, 768, 2048)
-  const format = imageFormats.includes(args.format as ImageFormat) ? (args.format as ImageFormat) : 'image/webp'
-
-  const draft = drafts.find((candidate) => candidate.id === draftId)
-  if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
-
-  // Browser-local blob/object URL: cutout if processed, else the source upload.
-  const url = draftImageUrl(draft)
-  if (!url) throw new ToolCallError('This draft has no viewable image yet.', 'missing_media')
-
-  const response = await fetch(url)
-  if (!response.ok) throw new ToolCallError(`Could not load draft image (status ${response.status}).`, 'request_failed')
-
-  const { blob, width, height } = await downscaleImage(await response.blob(), maxWidth, format)
-  const data = await blobToBase64(blob)
-
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify({ kind: 'imports.draft_image', draftId, source: draft.cutout ? 'cutout' : 'original', width, height, mimeType: format }),
-      },
-      { type: 'image', mimeType: format, data },
-    ],
-  }
+async function cutoutImage(url: string, args: Record<string, unknown>, signal: AbortSignal, details: object) {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new ToolCallError('Could not load the image.', 'request_failed')
+  const { blob, width, height } = await downscaleImage(await response.blob(), boundedLimit(args.maxWidth, 768, 2048), imageFormat(args))
+  return inlineImage(blob, { ...details, width, height })
 }
 
 // Per-role piece heights as a fraction of canvas height, mirroring the UI's
@@ -694,15 +604,11 @@ const OUTFIT_PIECE_HEIGHT_FRACTION: Record<OutfitRole, number> = {
   accessories: 0.105,
 }
 
-async function executeGetOutfitImage(args: Record<string, unknown>): Promise<{ content: Array<{ type: string; [key: string]: unknown }> }> {
-  const outfitId = requiredString(args.outfitId, 'outfitId')
-  // Canvas defaults to a 4:5 portrait, matching the builder stage aspect.
+async function outfitImage(outfit: Outfit, args: Record<string, unknown>, signal: AbortSignal) {
   const canvasWidth = boundedLimit(args.maxWidth, 768, 1536)
   const canvasHeight = Math.round(canvasWidth * 1.25)
-  const format = imageFormats.includes(args.format as ImageFormat) ? (args.format as ImageFormat) : 'image/webp'
-
-  const payload = await requestJson<{ outfit: Outfit }>(`/api/outfits/${encodeURIComponent(outfitId)}`)
-  const pieces = payload.outfit.items.filter((item) => item.media)
+  const format = imageFormat(args)
+  const pieces = outfit.items.filter((item) => item.media)
   if (pieces.length === 0) {
     throw new ToolCallError('This outfit has no items with saved images to composite.', 'missing_media')
   }
@@ -713,11 +619,12 @@ async function executeGetOutfitImage(args: Record<string, unknown>): Promise<{ c
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new ToolCallError('Could not get a 2D canvas context to composite the outfit.', 'image_encode_failed')
 
+  prepareBackground(ctx, format)
   // Draw back-to-front by zIndex, matching OutfitCanvas.
   const ordered = [...pieces].sort((a, b) => a.zIndex - b.zIndex)
   let drawn = 0
   for (const piece of ordered) {
-    const bitmap = await loadOutfitPieceBitmap(piece)
+    const bitmap = await loadOutfitPieceBitmap(piece, signal)
     if (!bitmap) continue
     try {
       const targetH = OUTFIT_PIECE_HEIGHT_FRACTION[piece.role] * canvasHeight * piece.scale
@@ -742,32 +649,27 @@ async function executeGetOutfitImage(args: Record<string, unknown>): Promise<{ c
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, format, 0.86))
   if (!blob) throw new ToolCallError('Could not encode the composited outfit image.', 'image_encode_failed')
-  const data = await blobToBase64(blob)
-
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify({ kind: 'outfit.image', outfitId, itemCount: drawn, width: canvasWidth, height: canvasHeight, mimeType: format }),
-      },
-      { type: 'image', mimeType: format, data },
-    ],
-  }
+  return inlineImage(blob, { kind: 'outfit.image', outfitId: outfit.id, itemCount: drawn, width: canvasWidth, height: canvasHeight })
 }
 
-async function loadOutfitPieceBitmap(piece: OutfitItem): Promise<ImageBitmap | null> {
+async function loadOutfitPieceBitmap(piece: OutfitItem, signal: AbortSignal): Promise<ImageBitmap | null> {
   if (!piece.media) return null
   try {
-    const response = await fetch(piece.media.url, { credentials: 'include' })
+    const response = await fetch(piece.media.url, { signal, credentials: 'include' })
     if (!response.ok) return null
     return await createImageBitmap(await response.blob())
   } catch {
+    signal.throwIfAborted()
     return null
   }
 }
 
-function serializeAgentWardrobeItem(item: WardrobeItem) {
-  const metadata = {
+function catalogFields({ id, name, category, description, occasion, season }: WardrobeItem | Outfit) {
+  return { id, name, category, description, occasion, season }
+}
+
+function itemMetadata(item: WardrobeItem | OutfitItem) {
+  return {
     name: metadataField(item.name),
     category: metadataField(item.category),
     subcategory: metadataField(item.subcategory),
@@ -778,6 +680,10 @@ function serializeAgentWardrobeItem(item: WardrobeItem) {
     status: statusField(item.status),
     notes: metadataField(item.notes),
   }
+}
+
+function serializeAgentWardrobeItem(item: WardrobeItem) {
+  const metadata = itemMetadata(item)
   const derivedRole = wardrobeCategoryToRole(item)
 
   return {
@@ -861,7 +767,7 @@ function serializeAgentOutfit(outfit: Outfit) {
     items: outfit.items.map((item) => ({
       id: item.id,
       outfitItemId: item.outfitItemId,
-      role: roleField(item.role),
+      role: metadataField(item.role),
       placement: {
         x: item.x,
         y: item.y,
@@ -869,17 +775,7 @@ function serializeAgentOutfit(outfit: Outfit) {
         rotation: item.rotation,
         zIndex: item.zIndex,
       },
-      metadata: {
-        name: metadataField(item.name),
-        category: metadataField(item.category),
-        subcategory: metadataField(item.subcategory),
-        color: metadataField(item.color),
-        description: metadataField(item.description),
-        occasion: metadataListField(item.occasion),
-        season: metadataListField(item.season),
-        status: statusField(item.status),
-        notes: metadataField(item.notes),
-      },
+      metadata: itemMetadata(item),
       metadataGaps: wardrobeItemGaps(item),
       media: serializeMedia(item.media),
     })),
@@ -899,14 +795,6 @@ function metadataField(value: string | null | undefined) {
 
   return {
     value: normalized,
-    source: 'user_entered',
-    confidence: 1,
-  }
-}
-
-function roleField(role: OutfitRole) {
-  return {
-    value: role,
     source: 'user_entered',
     confidence: 1,
   }
@@ -960,7 +848,7 @@ function serializeMedia(media: WardrobeItem['media']) {
   }
 }
 
-function wardrobeItemGaps(item: Pick<WardrobeItem, 'media' | 'subcategory' | 'color' | 'occasion' | 'season' | 'description' | 'notes'>) {
+function wardrobeItemGaps(item: Pick<WardrobeItem, 'media' | 'subcategory' | 'color' | 'occasion' | 'season' | 'description'>) {
   const gaps: string[] = []
   if (!item.media) gaps.push('missing_media')
   if (!item.subcategory?.trim()) gaps.push('missing_subcategory')
@@ -968,7 +856,6 @@ function wardrobeItemGaps(item: Pick<WardrobeItem, 'media' | 'subcategory' | 'co
   if (!item.occasion?.trim()) gaps.push('missing_occasion')
   if (!item.season?.trim()) gaps.push('missing_season')
   if (!item.description?.trim()) gaps.push('missing_description')
-  if (!item.notes?.trim()) gaps.push('missing_notes')
   return gaps
 }
 
@@ -980,7 +867,6 @@ function formGaps(form: WardrobeFormState, hasMedia: boolean) {
     occasion: form.occasion,
     season: form.season,
     description: form.description,
-    notes: form.notes,
   })
 }
 
@@ -990,7 +876,6 @@ function outfitGaps(outfit: Outfit) {
   if (!outfit.occasion?.trim()) gaps.push('missing_occasion')
   if (!outfit.season?.trim()) gaps.push('missing_season')
   if (!outfit.description?.trim()) gaps.push('missing_description')
-  if (!outfit.notes?.trim()) gaps.push('missing_notes')
   if (outfit.items.some((item) => !item.media)) gaps.push('item_missing_media')
   return gaps
 }
@@ -1015,24 +900,6 @@ function searchableItemText(item: WardrobeItem) {
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
-}
-
-function itemUpdateFieldsSchema() {
-  return {
-    type: 'object',
-    properties: {
-      title: { type: 'string', description: 'Visible item title. Alias for name; submit only one of title or name unless they match.' },
-      name: { type: 'string', description: 'Visible item title. Alias for title; submit only one of name or title unless they match.' },
-      category: { type: 'string', enum: categories },
-      subcategory: { type: 'string', enum: allSubcategories, description: 'Must belong to the chosen category (a mismatched pair is rejected with the allowed list for that category).' },
-      color: { type: 'string', enum: COLORS },
-      description: { type: 'string' },
-      occasion: { type: 'array', items: { type: 'string', enum: OCCASIONS }, description: 'Zero or more occasions from the allowed list. Replaces the full set; pass [] to clear.' },
-      season: { type: 'array', items: { type: 'string', enum: SEASONS }, description: 'Zero or more seasons from the allowed list. Replaces the full set; pass [] to clear.' },
-      notes: { type: 'string' },
-    },
-    additionalProperties: false,
-  } as const
 }
 
 // Read and validate the discriminating "action" field of a mutation/read tool.

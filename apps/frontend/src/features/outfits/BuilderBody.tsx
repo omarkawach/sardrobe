@@ -14,6 +14,7 @@ import {
   type PlacedItem,
 } from './domain'
 import { Canvas } from './OutfitCanvas'
+import { OutfitVariations } from './OutfitVariations'
 
 type BuilderBodyProps = {
   mode: BuilderMode
@@ -30,6 +31,8 @@ type BuilderBodyProps = {
   onRemovePlacedItem: (itemId: string) => void
   pickerTab: PickerTab
   pickerSearch: string
+  wardrobe: WardrobeItem[]
+  onVariation: (placement: PlacedItem[], replacement: WardrobeItem) => void
   pickerItems: WardrobeItem[]
   wardrobeEmpty: boolean
   onPickerTabChange: (tab: PickerTab) => void
@@ -102,7 +105,14 @@ export function BuilderBody(props: BuilderBodyProps) {
 
       {step === 'compose' && mode === 'create' && props.aiComposer ? props.aiComposer : null}
 
-      {step === 'compose' ? (
+      {step === 'variations' ? (
+        <OutfitVariations
+          placement={placement}
+          wardrobe={props.wardrobe}
+          onBack={() => onStepChange('describe')}
+          onReview={props.onVariation}
+        />
+      ) : step === 'compose' ? (
         <div className="closet-builder__compose">
           <ComposePicker
             tab={pickerTab}
@@ -137,14 +147,14 @@ export function BuilderBody(props: BuilderBodyProps) {
             deleteState={deleteState}
             deleteError={deleteError}
             onFormChange={onFormChange}
-            onRequestDelete={onRequestDelete}
+            onTryVariations={() => onStepChange('variations')}
             onCancelDelete={onCancelDelete}
             onConfirmDelete={onConfirmDelete}
           />
         </div>
       )}
 
-      <div className={`closet-builder__footer closet-builder__footer--${step} closet-builder__footer--${mode}`}>
+      {step !== 'variations' && deleteState === 'idle' && <div className={`closet-builder__footer closet-builder__footer--${step} closet-builder__footer--${mode}`}>
         {step === 'compose' ? (
           <>
             <Button variant="outline" color="neutral" type="button" onClick={onClose}>
@@ -165,7 +175,7 @@ export function BuilderBody(props: BuilderBodyProps) {
               <ChevronLeft size={16} strokeWidth={1.4} aria-hidden="true" />
               Back
             </Button>
-            {mode === 'edit' && deleteState === 'idle' ? (
+            {mode === 'edit' ? (
               <Button variant="outline" color="destructive" type="button" onClick={onRequestDelete}>
                 Delete
               </Button>
@@ -179,7 +189,7 @@ export function BuilderBody(props: BuilderBodyProps) {
             </Button>
           </>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

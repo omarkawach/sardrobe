@@ -1,14 +1,28 @@
 import type { CreateItemResponse, WardrobeFormState, WardrobeItem } from './domain'
 
-export async function fetchWardrobeItems() {
-  const response = await fetch('/api/wardrobe/items')
+export async function fetchWardrobeCatalog(signal?: AbortSignal) {
+  const response = await fetch('/api/wardrobe/items', { signal })
 
   if (!response.ok) {
     return null
   }
 
-  const payload = (await response.json()) as { items: WardrobeItem[] }
-  return payload.items
+  return await response.json() as { items: WardrobeItem[]; stylePreference?: string }
+}
+
+export async function fetchWardrobeItems(signal?: AbortSignal) {
+  return (await fetchWardrobeCatalog(signal))?.items ?? null
+}
+
+export async function saveStylePreference(stylePreference: string) {
+  const response = await fetch('/api/me/style', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ stylePreference }),
+  })
+  if (!response.ok) throw new Error('Couldn’t save your style. Try again.')
+  const saved = await response.json() as { stylePreference: string | null }
+  return saved.stylePreference ?? ''
 }
 
 export async function persistWardrobeDraft({
@@ -40,8 +54,8 @@ export async function persistWardrobeDraft({
   return (await response.json()) as CreateItemResponse
 }
 
-export async function fetchWardrobeItem(itemId: string) {
-  const response = await fetch(`/api/wardrobe/items/${itemId}`)
+export async function fetchWardrobeItem(itemId: string, signal?: AbortSignal) {
+  const response = await fetch(`/api/wardrobe/items/${encodeURIComponent(itemId)}`, { signal })
 
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { error?: string } | null

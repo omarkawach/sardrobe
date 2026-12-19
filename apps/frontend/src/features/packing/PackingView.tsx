@@ -1,3 +1,4 @@
+import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
 import {
   Button,
   Checkbox,
@@ -570,7 +571,7 @@ export function PackingView({ agentEvent, items, isMobileViewport, localAiStatus
         className={`closet-panel closet-packing-detail ${isCreating ? 'closet-packing-detail--creating' : ''} ${!activeDetail ? 'closet-packing-detail--empty' : ''}`}
         onSubmit={(event) => {
           event.preventDefault()
-          void savePlan()
+          if (!confirmingDelete) void savePlan()
         }}
       >
         {detailState === 'loading' && !selectedPlan ? (
@@ -694,42 +695,38 @@ export function PackingView({ agentEvent, items, isMobileViewport, localAiStatus
               </p>
 
               {confirmingDelete ? (
-                <div className="closet-delete-confirm">
-                  <strong>Delete this packing plan?</strong>
-                  <span>This removes the checklist. Your outfits and wardrobe stay.</span>
-                  <div>
-                    <Button type="button" variant="outline" color="neutral" onClick={() => setConfirmingDelete(false)}>
-                      Cancel
-                    </Button>
-                    <Button type="button" color="destructive" onClick={() => void deleteSelectedPlan()}>
-                      {detailState === 'deleting' ? 'Deleting...' : 'Delete plan'}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="closet-packing-detail__actions">
-                <button
-                  type="button"
-                  className="button button--normal button--primary button--md"
-                  disabled={detailState === 'saving' || detailState === 'deleting'}
-                  onClick={() => void savePlan()}
-                >
-                  {detailState === 'saving' ? 'Saving...' : isCreating ? 'Create plan' : 'Save changes'}
-                </button>
-                {!isCreating && selectedPlan ? (
-                  <Button
+                <DeleteConfirmation
+                  title="Delete this packing plan?"
+                  description="This removes the checklist. Your outfits and wardrobe stay."
+                  confirmLabel="Delete plan"
+                  busy={detailState === 'deleting'}
+                  onCancel={() => setConfirmingDelete(false)}
+                  onConfirm={deleteSelectedPlan}
+                />
+              ) : (
+                <div className="closet-packing-detail__actions">
+                  <button
                     type="button"
-                    variant="outline"
-                    color="destructive"
-                    disabled={detailState === 'deleting'}
-                    onClick={() => setConfirmingDelete(true)}
+                    className="button button--normal button--primary button--md"
+                    disabled={detailState === 'saving' || detailState === 'deleting'}
+                    onClick={() => void savePlan()}
                   >
-                    <Trash2 size={16} strokeWidth={1.4} aria-hidden="true" />
-                    Delete
-                  </Button>
-                ) : null}
-              </div>
+                    {detailState === 'saving' ? 'Saving...' : isCreating ? 'Create plan' : 'Save changes'}
+                  </button>
+                  {!isCreating && selectedPlan ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      color="destructive"
+                      disabled={detailState === 'saving' || detailState === 'deleting'}
+                      onClick={() => setConfirmingDelete(true)}
+                    >
+                      <Trash2 size={16} strokeWidth={1.4} aria-hidden="true" />
+                      Delete
+                    </Button>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             <div className="closet-packing-checklist">

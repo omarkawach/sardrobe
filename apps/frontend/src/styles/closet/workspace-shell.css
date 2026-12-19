@@ -14,8 +14,8 @@
 .closet-workspace,
 .closet-dialog {
   --closet-accent: var(--landing-accent);
-  --closet-panel: color-mix(in oklab, var(--landing-surface), white 58%);
-  --closet-panel-strong: color-mix(in oklab, var(--landing-surface), white 78%);
+  --closet-panel: var(--landing-surface);
+  --closet-panel-strong: var(--landing-surface);
   --closet-sidebar: color-mix(in oklab, var(--landing-accent), var(--landing-surface-strong) 38%);
   --closet-sidebar-deep: color-mix(in oklab, var(--landing-accent), black 14%);
   --closet-rule: color-mix(in oklab, var(--landing-line), var(--landing-ink) 18%);
@@ -248,7 +248,7 @@
   min-block-size: 0;
   block-size: 100dvh;
   overflow: hidden;
-  background: color-mix(in oklab, var(--landing-background), white 10%);
+  background: var(--landing-background);
 }
 
 .closet-library {
@@ -422,7 +422,7 @@
   justify-content: space-between;
   gap: 0.45rem;
   padding: 0.55rem 0.52rem;
-  background: color-mix(in oklab, var(--landing-surface), white 20%);
+  background: var(--landing-surface);
 }
 
 .closet-item-card__name {
@@ -476,81 +476,6 @@
   clip: rect(0 0 0 0);
 }
 
-.closet-process-status {
-  display: grid;
-  gap: 0.55rem;
-  margin: 0;
-  padding: 0.72rem 0.78rem;
-  border: 1px solid color-mix(in oklab, var(--closet-rule), var(--landing-ink) 20%);
-  border-radius: 8px;
-  background: var(--landing-surface);
-  color: var(--landing-muted);
-  font-size: 0.9rem;
-  font-weight: 800;
-}
-
-.closet-process-status--empty {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  border: 0;
-  white-space: nowrap;
-}
-
-.closet-process-status__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.closet-process-status__dot {
-  flex: 0 0 auto;
-  inline-size: 0.64rem;
-  block-size: 0.64rem;
-  margin-block-start: 0.25rem;
-  border-radius: 999px;
-  background: var(--closet-accent);
-  box-shadow: 0 0 0 0.28rem color-mix(in oklab, var(--closet-accent), transparent 82%);
-}
-
-.closet-process-status__copy {
-  display: grid;
-  gap: 0.12rem;
-}
-
-.closet-process-status__label {
-  color: var(--landing-muted);
-  font-size: 0.7rem;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.closet-process-status__summary {
-  font-size: 0.82rem;
-}
-
-.closet-process-status--processing .closet-process-status__dot,
-.closet-process-status--saving .closet-process-status__dot {
-  animation: closet-status-pulse 1.2s ease-in-out infinite;
-}
-
-.closet-process-status--ready {
-  color: var(--landing-ink);
-}
-
-.closet-process-status--error {
-  border-color: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--closet-rule) 35%);
-  color: var(--sardrobe-destructive-text-colorful);
-}
-
-.closet-process-status__progress .progress__track {
-  block-size: 0.32rem;
-}
-
 .closet-draft-filters {
   display: flex;
   flex-wrap: wrap;
@@ -580,7 +505,7 @@
   min-inline-size: 1.35rem;
   min-block-size: 1.35rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--landing-surface-strong), white 35%);
+  background: var(--landing-surface-strong);
   color: var(--landing-ink);
   font-size: 0.75rem;
 }
@@ -654,18 +579,7 @@
 .closet-preview--cutout img,
 .closet-item-card__media,
 .closet-dialog__media {
-  background:
-    linear-gradient(45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(-45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    var(--landing-surface);
-  background-size: 1.25rem 1.25rem;
-  background-position:
-    0 0,
-    0 0.625rem,
-    0.625rem -0.625rem,
-    -0.625rem 0;
+  background: var(--cutout-surface);
 }
 
 .closet-draft-card__media {
@@ -700,7 +614,7 @@
 .closet-draft-card__name {
   color: var(--landing-ink);
   font-size: 0.84rem;
-  font-weight: 850;
+  font-weight: 400;
 }
 
 .closet-draft-card__meta {
@@ -794,7 +708,7 @@
   gap: 1rem;
   padding: 1rem 1rem 0.85rem;
   border-block-end: 1px solid var(--closet-rule);
-  background: color-mix(in oklab, var(--landing-surface), white 72%);
+  background: var(--landing-surface);
 }
 
 .closet-dialog__title {
@@ -854,7 +768,7 @@
   padding: 0.75rem;
   border: 1px solid color-mix(in oklab, var(--sardrobe-destructive-fill-mid), transparent 35%);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), white 88%);
+  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--landing-surface) 88%);
 }
 
 .closet-delete-confirm > div,
@@ -874,10 +788,6 @@
   .closet-draft-card:hover,
   .closet-item-card:hover {
     transform: none;
-  }
-
-  .closet-process-status__dot {
-    animation: none;
   }
 }
 
@@ -936,7 +846,7 @@
     min-block-size: 4rem;
     padding: 0.8rem 1rem;
     color: var(--landing-ink);
-    background: color-mix(in oklab, var(--landing-background), white 22%);
+    background: var(--landing-background);
     border-block-end: 1px solid var(--closet-rule);
     z-index: 6;
   }
@@ -976,7 +886,7 @@
     block-size: 1.5rem;
   }
 
-  .closet-mobile-nav__item > span:last-child {
+  .closet-mobile-nav__label {
     line-height: 1.1;
   }
 

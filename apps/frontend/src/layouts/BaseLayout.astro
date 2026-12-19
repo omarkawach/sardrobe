@@ -70,10 +70,73 @@ const structuredData = {
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light" class="sardrobe-light sardrobe-style-fluent">
+<html lang="en" class="sardrobe-style-fluent">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      // Resolve before first paint and before Astro swaps the incoming document.
+      ;(() => {
+        const key = 'sardrobe-theme-preference'
+        const system = matchMedia('(prefers-color-scheme: dark)')
+        const normalize = value => value === 'dark' || value === 'light' ? value : 'system'
+        let preference = 'system'
+        let storage
+        try {
+          storage = window.localStorage
+          preference = normalize(storage.getItem(key))
+        } catch { /* Storage is optional. */ }
+
+        function apply(doc = document) {
+          const theme = preference === 'system' ? (system.matches ? 'dark' : 'light') : preference
+          const root = doc.documentElement
+          // Avoid a frame of old button fills behind the new text colors.
+          if (doc === document && root.dataset.theme && root.dataset.theme !== theme) {
+            root.setAttribute('data-theme-changing', '')
+            requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute('data-theme-changing')))
+          }
+          root.dataset.themePreference = preference
+          root.dataset.theme = theme
+          root.classList.toggle('sardrobe-light', theme === 'light')
+          root.classList.toggle('sardrobe-dark', theme === 'dark')
+          doc.querySelector('meta[name="color-scheme"]').content = preference === 'system' ? 'light dark' : theme
+        }
+
+        function syncSelect() {
+          const select = document.querySelector('[data-theme-select]')
+          if (select) select.value = preference
+        }
+
+        function update(value) {
+          preference = normalize(value)
+          apply()
+          syncSelect()
+          document.dispatchEvent(new Event('sardrobe:theme-updated'))
+        }
+
+        apply()
+        system.addEventListener('change', () => apply())
+        document.addEventListener('astro:before-swap', event => apply(event.newDocument))
+        document.addEventListener('astro:page-load', syncSelect)
+        document.addEventListener('change', event => {
+          if (event.target.matches('[data-theme-select]')) choose(event.target.value)
+        })
+        document.addEventListener('sardrobe:theme', event => choose(event.detail))
+        function choose(value) {
+          update(value)
+          try {
+            if (preference === 'system') storage?.removeItem(key)
+            else storage?.setItem(key, preference)
+          } catch { /* Keep the choice for this tab when storage is blocked. */ }
+        }
+        window.addEventListener('storage', event => {
+          if (event.storageArea === storage && (event.key === key || event.key === null)) {
+            update(event.newValue)
+          }
+        })
+      })()
+    </script>
     <SEO
       title={title}
       description={description}
@@ -114,19 +177,15 @@ const structuredData = {
       }
     </script>
     <ClientRouter fallback="animate" />
-    <script is:inline>
-      ;(() => {
-        const stored = localStorage.getItem('sardrobe-theme-preference')
-        const theme = stored === 'light' || stored === 'dark' ? stored : 'light'
-
-        document.documentElement.setAttribute('data-theme', theme)
-        document.documentElement.classList.toggle('sardrobe-light', theme === 'light')
-        document.documentElement.classList.toggle('sardrobe-dark', theme === 'dark')
-      })()
-    </script>
   </head>
   <body class="site-body">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <slot />
+    <script>
+      import { sardrobeOverviewTool } from '../features/webmcp/homepageTool'
+      import { registerTool } from '../features/webmcp/registerTool'
+      // Astro keeps this document alive across client-side navigation.
+      registerTool(sardrobeOverviewTool)
+    </script>
   </body>
 </html>

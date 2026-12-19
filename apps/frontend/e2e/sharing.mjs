@@ -4,6 +4,7 @@ import { resolve, join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { startApplication } from './application.mjs'
+import { checkThemes } from './themes.mjs'
 
 const output = resolve('test-results/sharing')
 await mkdir(output, { recursive: true })
@@ -73,20 +74,35 @@ try {
   }
   await ownerPage.reload()
   await expect(ownerPage.getByText('2 saved items', { exact: true })).toBeVisible()
+  async function checkCards() {
+    await expect(guestPage.locator('.shared-card')).toHaveCount(2)
+    const cards = await guestPage.locator('.shared-card').evaluateAll(cards => cards.map(card => ({
+      height: card.getBoundingClientRect().height,
+      photo: card.querySelector('.shared-card__photo').getBoundingClientRect().height,
+    })))
+    assert.ok(Math.abs(cards[0].height - cards[1].height) <= 1, 'Card heights should match across different captions')
+    assert.ok(Math.abs(cards[0].photo - cards[1].photo) <= 1, 'Image frames should align')
+  }
   const itemDescription = 'A cotton top with a round neckline. Sized for a relaxed fit.'
   const outfitDescription = 'An outfit for work. Wear with a jacket on cooler days.'
   await ownerPage.getByRole('button', { name: 'View details for Red top', exact: true }).click()
   const itemEditor = ownerPage.getByRole('dialog')
+  await expect(itemEditor.getByRole('textbox', { name: 'Private notes' })).toHaveCount(0)
   await itemEditor.getByRole('textbox', { name: 'Description', exact: true }).fill(itemDescription)
   await itemEditor.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(itemEditor.getByRole('status').filter({ hasText: /saved/i })).toBeVisible()
   await itemEditor.getByRole('button', { name: 'Close', exact: true }).click()
   await ownerPage.getByRole('button', { name: 'Outfits', exact: true }).click()
+  await expect(ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true })).toBeVisible()
+  await audit(ownerPage, '.closet-outfit-grid')
   await ownerPage.getByRole('button', { name: 'Open outfit Red outfit, 1 piece', exact: true }).click()
   const outfitEditor = ownerPage.getByRole('dialog')
+  await expect(outfitEditor.getByRole('textbox', { name: 'Private notes' })).toHaveCount(0)
   await outfitEditor.getByRole('textbox', { name: 'Description', exact: true }).fill(outfitDescription)
   await outfitEditor.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(outfitEditor).toHaveCount(0)
+  assert.equal((await app.db.prepare('SELECT notes FROM wardrobe_items WHERE id=?').bind(items[0].id).first()).notes, 'PRIVATE ITEM NOTES')
+  assert.equal((await app.db.prepare('SELECT notes FROM outfits WHERE id=?').bind(looks[0].id).first()).notes, 'PRIVATE OUTFIT NOTES')
   await ownerPage.getByRole('button', { name: 'Wardrobe', exact: true }).click()
   await openSharing()
   const sharing = ownerPage.getByRole('dialog')
@@ -98,6 +114,7 @@ try {
   await expect(linkInput).toBeVisible()
   await checkRegularControls(ownerPage, '.share-dialog .button')
   const originalUrl = await linkInput.inputValue()
+  await checkThemes(browser, app, originalUrl, audit)
   assert.match(new URL(originalUrl).pathname, /^\/s\/[a-f0-9]{64}$/)
   await audit(ownerPage, '.share-dialog')
   await sharing.getByRole('button', { name: 'Copy link', exact: true }).click()
@@ -134,9 +151,23 @@ try {
   await expect(guestPage.getByRole('heading', { name: "Alex's Sardrobe", exact: true })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toBeVisible()
   await expect(guestPage.getByText(itemDescription, { exact: true })).toBeVisible()
+  await checkCards()
   await checkRegularControls(guestPage, '.shared-header .button, .shared-search > .input, .shared-filterbar .select__trigger')
+  async function openFilter(name) {
+    const trigger = guestPage.getByRole('combobox', { name, exact: true })
+    await trigger.click()
+    const popup = guestPage.locator('.shared-filter-popup')
+    await expect(popup).toBeVisible()
+    // Check the open state too. A selected option covering the trigger makes
+    // the two buttons look offset even when their closed heights match.
+    await expect.poll(async () => {
+      const [button, list] = await Promise.all([trigger.boundingBox(), popup.boundingBox()])
+      return Math.abs(list.x - button.x) <= 1 && Math.abs(list.width - button.width) <= 1 &&
+        (list.y >= button.y + button.height + 4 || list.y + list.height <= button.y - 4)
+    }).toBe(true)
+  }
   async function chooseSeason(value) {
-    await guestPage.getByRole('combobox', { name: 'Season', exact: true }).click()
+    await openFilter('Season')
     await guestPage.getByRole('option', { name: value, exact: true }).click()
     const placement = await guestPage.locator('.shared-filterbar').evaluate(bar => {
       const category = bar.querySelector('.shared-category-filter')?.getBoundingClientRect()
@@ -178,6 +209,13 @@ try {
       const animations = root.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
       await Promise.all(animations.map((animation) => animation.finished.catch(() => {})))
     })
+    // Some guards are outside the popup's subtree. Chromium hides them, but
+    // Safari exposes them as buttons, so check their names on every engine.
+    const guards = page.locator('[data-base-ui-focus-guard]')
+    if (selector === '.site-user-menu__popup') await expect(guards.first()).toBeAttached()
+    const labels = await guards.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')?.trim()))
+    assert.ok(labels.every(Boolean), 'Popup focus guards must have accessible names')
+
     const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     const result = await (selector ? builder.include(selector) : builder).analyze()
     assert.deepEqual(result.violations.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target), details: violation.nodes.map((node) => node.failureSummary) })), [])
@@ -292,6 +330,7 @@ try {
   await expect(feedbackDialog.locator('.shared-feedback-preview img')).toHaveCount(2)
   await feedbackDialog.getByRole('textbox', { name: 'Why these pieces?', exact: true }).fill('Wear these together for the appointment.')
   await guestPage.setViewportSize({ width: 390, height: 844 })
+  await checkCards()
   assert.ok(await guestPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await audit(guestPage, '.shared-feedback-dialog')
   await feedbackDialog.getByRole('button', { name: 'Send suggestion', exact: true }).click()
@@ -304,6 +343,7 @@ try {
   await expect(ownerPage.getByRole('dialog')).toHaveCount(0)
   await ownerPage.reload()
   await expect(ownerPage.getByRole('button', { name: 'Comments, 2 to review', exact: true })).toBeVisible()
+  await audit(ownerPage, '.closet-sidebar__nav')
   await ownerPage.getByRole('button', { name: 'Comments, 2 to review', exact: true }).click()
   const ownerComments = ownerPage.getByRole('region', { name: 'Comments', exact: true })
   const commentsPanel = await ownerPage.locator('.owner-comments').boundingBox()
@@ -409,9 +449,15 @@ try {
   await checkPinnedComposer()
   await ownerPage.setViewportSize({ width: 390, height: 640 })
   await checkPinnedComposer()
+  await ownerPage.setViewportSize({ width: 375, height: 547 })
+  await checkPinnedComposer()
+  const log = ownerPage.getByRole('log', { name: 'Messages' })
+  await expect.poll(async () => (await log.boundingBox())?.height ?? 0).toBeGreaterThan(96)
+  await expect(ownerPage.getByRole('button', { name: 'Comments', exact: true }).first()).toBeInViewport()
   await ownerPage.setViewportSize({ width: 390, height: 844 })
   await checkCommentControls(ownerPage)
   await audit(ownerPage, '.owner-comments')
+  await audit(ownerPage, '.closet-mobile-nav')
   await expect(ownerComments.locator('.owner-comment-topbar time')).toBeVisible()
   await expect(ownerComments.locator('.owner-comment-decisions').getByRole('button', { name: 'Decline', exact: true })).toBeVisible()
   await expect(ownerComments.locator('.shared-feedback-content time, .shared-feedback-content .owner-comment-header-actions')).toHaveCount(0)
@@ -586,11 +632,11 @@ try {
   await expect(darkPage.getByRole('textbox', { name: 'Your name', exact: true })).toBeVisible()
   await audit(darkPage, '.shared-feedback-dialog')
   await darkPage.close()
-  await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
+  await openFilter('Category')
   await guestPage.getByRole('option', { name: 'Bottoms', exact: true }).press('Enter')
   await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()
   await expect(guestPage.getByRole('button', { name: /^Red top/ })).toHaveCount(0)
-  await guestPage.getByRole('combobox', { name: 'Category', exact: true }).click()
+  await openFilter('Category')
   await guestPage.getByRole('option', { name: 'All categories', exact: true }).click()
   await guestPage.getByRole('textbox', { name: 'Search wardrobe' }).fill('fall')
   await expect(guestPage.getByRole('button', { name: /^Blue trousers/ })).toBeVisible()
@@ -614,6 +660,7 @@ try {
   await guestPage.getByRole('button', { name: 'Outfits 2', exact: true }).click()
   await expect(guestPage.getByRole('button', { name: /^Red outfit/ })).toBeVisible()
   await expect(guestPage.getByText(outfitDescription, { exact: true })).toBeVisible()
+  await checkCards()
   await audit(guestPage)
   await guestPage.setViewportSize({ width: 390, height: 844 })
   assert.ok(await guestPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

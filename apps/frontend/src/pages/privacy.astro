@@ -2,7 +2,7 @@
 import LegalLayout from "../layouts/LegalLayout.astro";
 import ObfuscatedEmail from "../components/ObfuscatedEmail.astro";
 
-const updated = "December 7, 2026";
+const updated = "December 16, 2026";
 ---
 
 <LegalLayout
@@ -46,7 +46,9 @@ const updated = "December 7, 2026";
         <strong>Wardrobe content.</strong> When you save an item, we store its finished
         WebP cutout and the details you add, such as its name, category, color, description,
         occasion, season, and notes. We also store your outfits and their layouts,
-        and your packing plans, dates, notes, and checklist state.
+        and your packing plans, dates, notes, and checklist state. If you save a
+        style preference, we store it with your account to personalize outfit and
+        packing suggestions. You can remove it in My style. It stays out of shared links.
       </li>
       <li>
         <strong>Technical and activity data.</strong> Our hosting and authentication
@@ -78,10 +80,11 @@ const updated = "December 7, 2026";
       theme preference is kept in local storage.
     </p>
     <p>
-      The optional desktop on-device planning AI feature also runs in your browser. When you enable
-      it, your browser downloads the open SmolVLM model and may keep its files in
-      browser storage for later requests. On-device planning AI is limited to outfit and packing
-      planning; it does not identify or describe individual wardrobe items. Reference
+      The optional on-device AI feature also runs in your browser. When you enable
+      it, your browser downloads the size you select and may keep its files in
+      browser storage for later requests. Autofill uses the selected cutout from WebMCP.
+      The model and Tesseract.js read garment details and label text on your device.
+      The model can also suggest outfits and packing plans. Reference
       images, prompts, the wardrobe catalog, and generated AI suggestions stay on your device
       and are not sent to Sardrobe, Hugging Face, Vercel, or another AI inference
       service. The model download host receives ordinary request information such
@@ -197,7 +200,8 @@ const updated = "December 7, 2026";
     </p>
     <p>
       If you approve or direct a browser agent to call a tool, the requested
-      result is provided to the browser agent and its model provider. Depending
+      result is provided to the browser agent and its model provider. Signed-in
+      wardrobe lists include your style preference if you set one. Depending
       on the tool, this may
       include wardrobe metadata, saved cutout images, outfit previews, packing
       plans, or browser-local import drafts and their images. WebMCP tools can

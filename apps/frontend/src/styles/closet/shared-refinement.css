@@ -1,68 +1,3 @@
-/* Neutral premium workspace refinement */
-:root,
-.sardrobe-light,
-[data-theme='light'] {
-  --palette-50: #f8f8f5;
-  --palette-200: #dedbd3;
-  --palette-400: #8a8780;
-  --palette-500: #45433d;
-  --palette-700: #292823;
-  --palette-950: #171613;
-  --palette-contrast: #ffffff;
-  --sardrobe-primary-seed: #45433d;
-  --sardrobe-neutral-seed: #86837c;
-  --sardrobe-success-seed: #66745c;
-  --sardrobe-warning-seed: #a67f54;
-  --sardrobe-font-family:
-    'Aptos', 'Segoe UI Variable', 'SF Pro Text', 'Helvetica Neue', Arial, system-ui, sans-serif;
-  --sardrobe-font-family-heading:
-    'Bodoni 72', Didot, 'Iowan Old Style', Georgia, 'Times New Roman', serif;
-  --sardrobe-font-family-data:
-    'Aptos Display', 'Segoe UI Variable Display', 'SF Pro Display', 'Avenir Next', system-ui, sans-serif;
-  --sardrobe-border-width: 0.5px;
-  --sardrobe-focus-width: 1.5px;
-  --sardrobe-focus-offset: 3px;
-  --sardrobe-line-height: 1.5;
-  --landing-background: #f6f6f4;
-  --landing-surface: #ffffff;
-  --landing-surface-strong: #ebeae6;
-  --landing-ink: #24231f;
-  --landing-muted: #66635d;
-  --landing-line: rgb(36 35 31 / 0.11);
-  --landing-shadow: rgb(36 35 31 / 0.07);
-  --landing-accent: var(--sardrobe-primary-fill-mid);
-  --landing-accent-hover: var(--sardrobe-primary-fill-loud);
-  --landing-glow: rgb(255 255 255 / 0.42);
-  --landing-button-text: #ffffff;
-  --site-scrollbar-thumb: color-mix(in oklab, var(--landing-muted), black 12%);
-  --site-scrollbar-thumb-hover: color-mix(in oklab, var(--landing-ink), var(--landing-muted) 45%);
-}
-
-.sardrobe-dark,
-[data-theme='dark'] {
-  --sardrobe-primary-seed: #9fa487;
-  --sardrobe-neutral-seed: #aaa294;
-  --sardrobe-success-seed: #98a887;
-  --sardrobe-warning-seed: #c6a06d;
-  --sardrobe-font-family:
-    'Aptos', 'Segoe UI Variable', 'SF Pro Text', 'Helvetica Neue', Arial, system-ui, sans-serif;
-  --sardrobe-font-family-heading:
-    'Bodoni 72', Didot, 'Iowan Old Style', Georgia, 'Times New Roman', serif;
-  --sardrobe-font-family-data:
-    'Aptos Display', 'Segoe UI Variable Display', 'SF Pro Display', 'Avenir Next', system-ui, sans-serif;
-  --landing-background: #171613;
-  --landing-surface: #22211d;
-  --landing-surface-strong: #2d2a24;
-  --landing-ink: #f4efe6;
-  --landing-muted: #c9c0b2;
-  --landing-line: rgb(244 239 230 / 0.14);
-  --landing-shadow: rgb(0 0 0 / 0.18);
-  --landing-accent: var(--sardrobe-primary-fill-mid);
-  --landing-accent-hover: var(--sardrobe-primary-fill-loud);
-  --landing-glow: rgb(244 239 230 / 0.08);
-  --landing-button-text: #171613;
-}
-
 body {
   font-family: var(--sardrobe-font-family);
   font-feature-settings: 'kern' 1, 'liga' 1;
@@ -117,25 +52,26 @@ body {
 .closet-detail-drawer,
 .closet-builder-dialog,
 .closet-builder-drawer,
+.closet-packing-add-dialog,
+.closet-packing-add-drawer,
 .closet-filters-drawer {
   --closet-accent: var(--sardrobe-primary-fill-mid);
   --closet-hairline: 0.5px;
-  --closet-panel-flat: #f6f6f4;
-  --closet-panel: #fafafa;
-  --closet-panel-strong: #ffffff;
-  --closet-card-flat: #ffffff;
-  --closet-card-footer: #fafafa;
-  --closet-sidebar-flat: #ffffff;
+  --closet-panel-flat: var(--landing-background);
+  --closet-paper-strong: var(--landing-surface);
+  --closet-panel: color-mix(in srgb, var(--landing-surface), var(--landing-background) 55%);
+  --closet-panel-strong: var(--landing-surface);
+  --closet-card-flat: var(--landing-surface);
+  --closet-card-footer: var(--closet-panel);
+  --closet-sidebar-flat: var(--landing-surface);
   --closet-sidebar-text: var(--landing-ink);
   --closet-sidebar-muted: color-mix(in oklab, var(--landing-muted), transparent 4%);
-  --closet-sidebar-line: rgb(36 35 31 / 0.11);
+  --closet-sidebar-line: var(--landing-line);
   --closet-ink-strong: var(--landing-ink);
   --closet-ink-muted: var(--landing-muted);
-  --closet-rule: rgb(36 35 31 / 0.12);
-  --closet-rule-strong: rgb(36 35 31 / 0.17);
-  --closet-button-outline: rgb(36 35 31 / 0.11);
-  --closet-button-outline-hover: rgb(36 35 31 / 0.18);
-  --closet-focus: 0 0 0 2px rgb(255 255 255 / 0.9), 0 0 0 4px var(--closet-ink-strong);
+  --closet-rule: color-mix(in srgb, var(--landing-ink) 12%, transparent);
+  --closet-rule-strong: color-mix(in srgb, var(--landing-ink) 17%, transparent);
+  --closet-focus: 0 0 0 2px var(--landing-surface), 0 0 0 4px var(--closet-ink-strong);
   --closet-raised-shadow: none;
   --closet-transition-duration: 360ms;
   --closet-transition-easing: cubic-bezier(0.22, 1, 0.36, 1);
@@ -223,8 +159,6 @@ body {
 }
 
 .closet-sidebar,
-.closet-mobile-nav,
-.closet-mobile-header,
 .closet-detail-drawer,
 .closet-dialog.dialog__popup,
 .closet-filters-drawer {
@@ -238,7 +172,7 @@ body {
   border: var(--closet-hairline) solid var(--closet-sidebar-line);
   border-radius: var(--sardrobe-border-radius-xl);
   background: var(--closet-sidebar-flat);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.48);
+  box-shadow: none;
 }
 
 .closet-sidebar__brand,
@@ -255,7 +189,7 @@ body {
 .closet-detail-drawer__close,
 .closet-filters-drawer__close {
   border: var(--closet-hairline) solid var(--closet-rule);
-  background: rgb(255 255 255 / 0.42);
+  background: color-mix(in srgb, var(--landing-surface) 42%, transparent);
   color: var(--landing-ink);
   transition:
     background-color var(--closet-transition-duration) var(--closet-transition-easing),
@@ -268,7 +202,7 @@ body {
 .closet-mobile-header button:hover:not(:disabled),
 .closet-detail-drawer__close:hover,
 .closet-filters-drawer__close:hover {
-  background: rgb(255 255 255 / 0.68);
+  background: color-mix(in srgb, var(--landing-surface) 68%, transparent);
   border-color: var(--closet-rule-strong);
 }
 
@@ -289,13 +223,14 @@ body {
 
 .closet-nav-item--active,
 .closet-mobile-nav__item--active {
-  background: rgb(36 35 31 / 0.075);
+  box-shadow: inset 0 0 0 1px var(--field-stroke);
+  background: var(--landing-surface-strong);
   color: var(--landing-ink);
 }
 
 .closet-nav-item:hover:not(:disabled),
 .closet-mobile-nav__item:hover:not(:disabled) {
-  background: rgb(36 35 31 / 0.052);
+  background: color-mix(in srgb, var(--landing-ink) 7%, transparent);
 }
 
 .closet-nav-item:disabled,
@@ -315,7 +250,7 @@ body {
 
 .closet-sidebar__account .site-user-menu__trigger:hover:not([data-disabled]),
 .closet-sidebar__account .site-user-menu__trigger[data-popup-open] {
-  background: rgb(36 35 31 / 0.052);
+  background: color-mix(in srgb, var(--landing-ink) 7%, transparent);
 }
 
 .closet-filters-drawer .closet-field > span {
@@ -365,7 +300,7 @@ body {
   border-width: var(--closet-hairline);
   border-color: var(--closet-rule);
   border-radius: var(--sardrobe-border-radius-lg);
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--landing-surface) 72%, transparent);
   color: var(--landing-ink);
   box-shadow: none;
   transition:
@@ -383,23 +318,23 @@ body {
 }
 
 .button--normal.button--primary:hover:not([data-disabled]) {
-  background: color-mix(in oklab, var(--sardrobe-primary-fill-mid), black 6%);
+  background: var(--landing-accent-hover);
   border-color: color-mix(in oklab, var(--sardrobe-primary-fill-mid), black 22%);
 }
 
 .button.button--outline {
   border: 1px solid var(--closet-button-outline);
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--landing-surface) 72%, transparent);
   color: var(--landing-ink);
 }
 
 .button.button--outline.button--destructive {
   border-color: var(--closet-button-outline);
-  color: var(--landing-ink);
+  color: var(--sardrobe-destructive-text-colorful);
 }
 
 .button.button--outline:hover:not([data-disabled]) {
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--landing-surface) 92%, transparent);
   border-color: var(--closet-button-outline-hover);
 }
 
@@ -409,7 +344,7 @@ body {
 .closet-field select:hover,
 .closet-field textarea:hover,
 .closet-multiselect__trigger:hover:not([data-disabled]) {
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--landing-surface) 92%, transparent);
   border-color: var(--closet-rule-strong);
 }
 
@@ -432,7 +367,6 @@ body {
 .closet-draft-filter,
 .closet-draft-card,
 .closet-item-card,
-.closet-preview img,
 .closet-preview > span,
 .closet-draft-editor__result,
 .closet-draft-editor__empty,
@@ -443,6 +377,10 @@ body {
   border-color: var(--closet-rule);
   background: var(--closet-card-flat);
   box-shadow: none;
+}
+
+.closet-preview img {
+  background: var(--cutout-surface);
 }
 
 .closet-details,
@@ -461,7 +399,7 @@ body {
 
 .closet-item-card:hover,
 .closet-draft-card:hover {
-  background: rgb(255 255 255 / 0.95);
+  background: color-mix(in srgb, var(--landing-surface) 95%, transparent);
   border-color: color-mix(in oklab, var(--closet-ink-strong), transparent 55%);
   box-shadow: 0 0.35rem 0.85rem rgb(36 35 31 / 0.08);
   transform: translateY(-1px);
@@ -483,7 +421,7 @@ body {
 .closet-draft-card__name {
   font-family: var(--sardrobe-font-family-data);
   font-size: 0.74rem;
-  font-weight: 560;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -496,25 +434,24 @@ body {
 }
 
 .closet-draft-filter--active {
-  background: color-mix(in oklab, var(--sardrobe-primary-fill-mid), white 8%);
+  background: var(--landing-accent);
   border-color: color-mix(in oklab, var(--sardrobe-primary-fill-mid), black 10%);
 }
 
 .closet-dialog__topbar,
 .closet-detail-drawer__topbar {
   border-color: var(--closet-rule);
-  background: rgb(255 255 255 / 0.54);
+  background: color-mix(in srgb, var(--landing-surface) 54%, transparent);
 }
 
 .closet-delete-confirm {
+  scroll-margin-block: .75rem;
   border-width: var(--closet-hairline);
   box-shadow: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .closet-sidebar,
-  .closet-mobile-nav,
-  .closet-mobile-header,
   .closet-detail-drawer,
   .closet-dialog.dialog__popup,
   .closet-filters-drawer {
@@ -544,12 +481,14 @@ body {
 }
 
 @media (max-width: 62rem) {
+  /* Safari samples the opaque edge for its toolbar. A backdrop filter can
+     keep the previous theme's tint even after the navigation repaints. */
   .closet-mobile-header,
   .closet-mobile-nav {
     background: var(--closet-sidebar-flat);
     color: var(--landing-ink);
     border-color: var(--closet-rule);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.42);
+    box-shadow: none;
   }
 
   .closet-mobile-nav {
@@ -562,5 +501,3 @@ body {
     inline-size: 100%;
   }
 }
-
-/* ===== Outfits (Phase 4) ===== */

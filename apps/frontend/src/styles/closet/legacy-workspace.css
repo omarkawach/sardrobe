@@ -3,9 +3,9 @@
 .closet-builder-drawer,
 .closet-filters-drawer {
   --closet-accent: var(--landing-accent);
-  --closet-accent-soft: color-mix(in oklab, var(--landing-surface-strong), white 36%);
-  --closet-paper: color-mix(in oklab, var(--landing-surface), white 62%);
-  --closet-paper-strong: color-mix(in oklab, var(--landing-surface), white 78%);
+  --closet-accent-soft: var(--landing-surface-strong);
+  --closet-paper: var(--landing-surface);
+  --closet-paper-strong: var(--landing-surface);
   --closet-rule: color-mix(in oklab, var(--landing-line), var(--closet-accent) 18%);
 }
 
@@ -27,10 +27,7 @@
   overflow: hidden;
   border: var(--closet-hairline) solid var(--closet-sidebar-line);
   border-radius: var(--sardrobe-border-radius-xl);
-  background:
-    linear-gradient(180deg, rgb(255 253 248 / 0.74), rgb(244 239 230 / 0.48)),
-    var(--closet-sidebar-flat);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.48);
+  background: var(--closet-sidebar-flat);
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
 }
@@ -112,7 +109,7 @@
 .closet-preview figcaption {
   color: var(--landing-muted);
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .closet-preview img,
@@ -135,125 +132,11 @@
   color: var(--landing-muted);
 }
 
-.closet-process-status {
-  display: grid;
-  gap: 0.55rem;
-  margin-block-start: 0.75rem;
-  padding: 0.7rem 0.78rem;
-  border: 1px solid var(--closet-rule);
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--closet-paper-strong), var(--landing-surface) 18%);
-  color: var(--landing-muted);
-  font-size: 0.9rem;
-  font-weight: 800;
-}
-
-.closet-process-status--empty {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  border: 0;
-  white-space: nowrap;
-}
-
-.closet-process-status__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  min-inline-size: 0;
-}
-
-.closet-process-status__dot {
-  flex: 0 0 auto;
-  inline-size: 0.58rem;
-  block-size: 0.58rem;
-  margin-block-start: 0.25rem;
-  border-radius: 50%;
-  background: var(--landing-accent);
-  box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--landing-accent), transparent 82%);
-}
-
-.closet-process-status__copy {
-  display: grid;
-  gap: 0.12rem;
-  min-inline-size: 0;
-}
-
-.closet-process-status__summary {
-  color: var(--landing-muted);
-  font-size: 0.82rem;
-  font-weight: 850;
-}
-
-.closet-process-status__label {
-  color: var(--landing-muted);
-  font-size: 0.68rem;
-  font-weight: 900;
-  letter-spacing: 0;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.closet-process-status--processing .closet-process-status__dot,
-.closet-process-status--saving .closet-process-status__dot {
-  animation: closet-status-pulse 1.2s ease-in-out infinite;
-}
-
-.closet-process-status--ready {
-  border-color: color-mix(in oklab, var(--landing-accent), var(--closet-rule) 45%);
-  color: var(--landing-ink);
-}
-
-.closet-process-status--error {
-  border-color: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--closet-rule) 35%);
-  color: var(--sardrobe-destructive-text-colorful);
-}
-
-.closet-process-status--error .closet-process-status__dot {
-  background: var(--sardrobe-destructive-fill-mid);
-  box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--sardrobe-destructive-fill-mid), transparent 82%);
-}
-
-.closet-process-status__progress .progress__track {
-  block-size: 0.3rem;
-  background: color-mix(in oklab, var(--landing-surface-strong), white 38%);
-}
-
-.closet-process-status__progress .progress__indicator {
-  background: var(--landing-accent);
-}
-
-@keyframes closet-status-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.35);
-  }
-}
-
 .closet-preview--cutout img,
 .closet-draft-card__media,
 .closet-item-card__media,
 .closet-dialog__media {
-  background:
-    linear-gradient(45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(-45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    var(--landing-surface);
-  background-size: 1.25rem 1.25rem;
-  background-position:
-    0 0,
-    0 0.625rem,
-    0.625rem -0.625rem,
-    -0.625rem 0;
+  background: var(--cutout-surface);
 }
 
 .closet-draft-filters {
@@ -286,7 +169,7 @@
   min-block-size: 1.28rem;
   padding-inline: 0.24rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--landing-surface-strong), white 34%);
+  background: var(--landing-surface-strong);
   color: var(--landing-ink);
   font-size: 0.72rem;
   line-height: 1;
@@ -404,7 +287,7 @@
 .closet-draft-card__media span {
   color: var(--landing-muted);
   font-size: 0.78rem;
-  font-weight: 850;
+  font-weight: 400;
 }
 
 .closet-draft-card__body {
@@ -424,7 +307,7 @@
 .closet-draft-card__name {
   color: var(--landing-ink);
   font-size: 0.72rem;
-  font-weight: 850;
+  font-weight: 400;
 }
 
 .closet-draft-card__meta {
@@ -471,7 +354,7 @@
   margin: 0.26rem 0 0;
   color: var(--landing-muted);
   font-size: 0.84rem;
-  font-weight: 850;
+  font-weight: 400;
   line-height: 1.35;
 }
 
@@ -489,7 +372,7 @@
   padding: 0.75rem;
   border: 1px solid color-mix(in oklab, var(--landing-accent), var(--closet-rule) 42%);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--landing-surface), white 48%);
+  background: var(--landing-surface);
 }
 
 .closet-draft-editor__result strong {
@@ -502,7 +385,7 @@
 
 .closet-draft-editor__result--error {
   border-color: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--closet-rule) 28%);
-  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), white 90%);
+  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--landing-surface) 90%);
 }
 
 .closet-draft-editor__actions {
@@ -528,7 +411,7 @@
   padding: 0.85rem;
   border: 1px dashed var(--closet-rule);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--landing-surface), white 46%);
+  background: var(--landing-surface);
   color: var(--landing-muted);
   text-align: center;
 }
@@ -708,6 +591,10 @@
   border-color: var(--sardrobe-focus-color);
 }
 
+.closet-multiselect__checkbox .combobox__item-indicator {
+  color: inherit;
+}
+
 .closet-details__hint {
   margin: 0;
   color: var(--landing-muted);
@@ -868,7 +755,7 @@
   padding: 1rem;
   border: 1px dashed var(--closet-rule);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--landing-surface), white 46%);
+  background: var(--landing-surface);
   color: var(--landing-muted);
   text-align: center;
 }
@@ -912,7 +799,7 @@
   gap: 1rem;
   padding: 1rem 1rem 0.85rem;
   border-block-end: 1px solid var(--closet-rule);
-  background: color-mix(in oklab, var(--landing-surface), white 72%);
+  background: var(--landing-surface);
 }
 
 .closet-dialog__title {
@@ -995,7 +882,7 @@
   min-block-size: 1.3rem;
   margin: 0;
   color: var(--landing-muted);
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .closet-dialog__message--error {
@@ -1008,7 +895,7 @@
   padding: 0.75rem;
   border: 1px solid color-mix(in oklab, var(--sardrobe-destructive-fill-mid), transparent 35%);
   border-radius: 8px;
-  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), white 88%);
+  background: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--landing-surface) 88%);
   color: var(--landing-ink);
 }
 
@@ -1034,10 +921,6 @@
   .closet-item-card:hover {
     transform: none;
   }
-
-  .closet-process-status__dot {
-    animation: none;
-  }
 }
 
 @media (forced-colors: active) {
@@ -1061,11 +944,6 @@
   .closet-draft-filter--active {
     background: Highlight;
     color: HighlightText;
-  }
-
-  .closet-process-status__dot {
-    background: CanvasText;
-    box-shadow: none;
   }
 }
 

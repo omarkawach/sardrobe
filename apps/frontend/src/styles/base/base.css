@@ -1,4 +1,6 @@
 html {
+  /* Paint the viewport itself, including the area Safari exposes beyond the body. */
+  background-color: var(--landing-background);
   scroll-behavior: smooth;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
@@ -79,4 +81,20 @@ body {
 .auth-action[data-pending='true'] {
   cursor: progress;
   opacity: 0.72;
+}
+
+/* Suppress color interpolation only during a palette swap, including the
+   design system's short reduced-motion transitions. */
+:root[data-theme-changing],
+:root[data-theme-changing] *,
+:root[data-theme-changing] *::before,
+:root[data-theme-changing] *::after {
+  transition-property: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-property: none;
+    scroll-behavior: auto;
+  }
 }

@@ -94,12 +94,12 @@ export function WardrobeMultiSelect({ value, onValueChange, placeholder, options
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} className="closet-multiselect__positioner">
           <Combobox.Popup className="closet-multiselect__popup">
-            <Combobox.List>
+            <Combobox.List aria-label={ariaLabel}>
               {options.map((option) => (
                 <Combobox.Item key={option} value={option} className="closet-multiselect__item">
                   <span className="closet-multiselect__checkbox" aria-hidden="true">
                     <Combobox.ItemIndicator>
-                      <Check size={12} strokeWidth={1.25} />
+                      <Check size={12} strokeWidth={2} />
                     </Combobox.ItemIndicator>
                   </span>
                   {option}

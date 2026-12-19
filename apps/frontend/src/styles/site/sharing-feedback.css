@@ -20,11 +20,11 @@
 .shared-feedback-picker button { display: flex; flex-direction: column; text-align: start; min-inline-size: 0; padding: .5rem; border: 1px solid var(--landing-line); border-radius: 7px; background: var(--landing-surface); color: inherit; cursor: pointer; }
 .shared-feedback-picker button[aria-pressed='true'] { border-color: var(--landing-ink); background: var(--landing-background); }
 .shared-feedback-picker button > span { display: flex; align-items: center; justify-content: center; position: relative; flex: none; overflow: hidden; inline-size: 100%; aspect-ratio: 1; }
-.shared-feedback-picker img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
+.shared-feedback-picker img { background: var(--cutout-surface); position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
 .shared-feedback-picker svg { position: absolute; inset-block-start: 0; inset-inline-end: 0; background: var(--landing-ink); color: var(--landing-background); border-radius: 50%; padding: 2px; inline-size: 20px; block-size: 20px; }
 .shared-feedback-picker strong { font: 400 .75rem/1.4 var(--sardrobe-font-family-data); margin-block-start: .5rem; overflow-wrap: anywhere; }
 .shared-feedback-preview { display: flex; gap: 1rem; align-items: center; padding: .75rem; background: var(--landing-background); border: .5px solid var(--landing-line); border-radius: 7px; }
-.shared-feedback-preview > .shared-outfit-image { inline-size: 10rem; flex-shrink: 0; }
+.shared-feedback-preview > .shared-outfit-image { background: var(--cutout-surface); inline-size: 10rem; flex-shrink: 0; }
 .shared-feedback-preview ul { list-style: none; margin: 0; padding: 0; flex: 1; min-inline-size: 0; }
 .shared-feedback-preview li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8rem; line-height: 1.5; }
 .shared-feedback-preview li button { padding: .5rem; border: 0; color: inherit; background: transparent; cursor: pointer; }
@@ -35,7 +35,7 @@
 .shared-feedback-target { margin: .4rem 0 0; }
 .shared-feedback-body, .shared-feedback-suggestion p { margin: .6rem 0 0; font-size: .85rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .shared-feedback-suggestion { display: grid; grid-template-columns: 9rem minmax(0,1fr); gap: 1rem; align-items: center; margin-block-start: .75rem; }
-.shared-feedback-suggestion > .shared-outfit-image { background: var(--landing-background); border: .5px solid var(--landing-line); border-radius: 7px; }
+.shared-feedback-suggestion > .shared-outfit-image { background: var(--cutout-surface); border: .5px solid var(--landing-line); border-radius: 7px; }
 .shared-feedback-suggestion h3 { margin: 0; font: 500 .9rem/1.4 var(--sardrobe-font-family-data); overflow-wrap: anywhere; }
 .shared-feedback-suggestion .button { margin-block-start: .75rem; }
 .shared-feedback-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .8rem; margin-block-start: .75rem; }
@@ -65,8 +65,8 @@
 
 .owner-comments-count { display: inline-grid; place-items: center; min-inline-size: 1.25rem; padding-inline: .25rem; block-size: 1.25rem; border-radius: 5px; background: var(--landing-surface-strong); color: var(--landing-ink); font: 500 .7rem/1 var(--sardrobe-font-family-data); }
 .closet-sidebar--collapsed .owner-comments-count { display: none; }
-.closet-mobile-nav__item > span:first-child { position: relative; }
-.closet-mobile-nav .owner-comments-count { position: absolute; inset-block-start: -.35rem; inset-inline-end: -.5rem; min-inline-size: 1rem; block-size: 1rem; font-size: .6rem; }
+.closet-mobile-nav__item { position: relative; }
+.closet-mobile-nav .owner-comments-count { position: absolute; inset-block-start: .1rem; inset-inline-start: calc(50% + .2rem); min-inline-size: 1rem; block-size: 1rem; font-size: .6rem; }
 @media (max-width:42rem) { .closet-mobile-nav__item { font-size: .74rem; padding-inline: .1rem; } }
 
 .owner-comments .button--outline, .shared-feedback-dialog .button--outline { color: var(--landing-ink); background: var(--landing-surface); border-color: var(--landing-line); }

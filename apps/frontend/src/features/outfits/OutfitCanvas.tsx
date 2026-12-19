@@ -168,6 +168,8 @@ function CanvasPiece({
   onScale,
 }: CanvasPieceProps) {
   const { item, role, x, y, scale, rotation, zIndex } = placed
+  // Compensate for the transform on small pieces without resizing the cutout.
+  const minTarget = interactive ? 25 / scale : undefined
   const roleLabel = ROLE_LABEL[role]
   const pieceRef = useRef<HTMLDivElement | null>(null)
 
@@ -228,6 +230,8 @@ function CanvasPiece({
         top: `${y * 100}%`,
         transform: `translate(-50%, -50%) scale(${scale}) rotate(${rotation}deg)`,
         zIndex,
+        minInlineSize: minTarget,
+        minBlockSize: minTarget,
         touchAction: interactive ? 'none' : undefined,
       }}
       role={interactive ? 'button' : undefined}

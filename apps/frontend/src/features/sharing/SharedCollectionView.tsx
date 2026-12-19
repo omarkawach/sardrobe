@@ -1,6 +1,7 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle, Input, Select, SelectList, SelectOption, SelectPopup, SelectPortal, SelectPositioner, SelectTrigger, SelectValue, Tooltip, TooltipTrigger, TooltipPortal, TooltipPositioner, TooltipPopup } from '@sardrobe/react-components'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Grid2X2, MessageSquare, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { ThemeToggle } from '../../components/ThemeMenu'
 import { SEASONS, csvToArray } from '../wardrobe/domain'
 import { matchesSharedPieceSearch, type FeedbackTarget, type SharedCollection, type SharedLook, type SharedPiece } from './domain'
 import { PieceImage, SharedLookImage } from './SharedImages'
@@ -9,6 +10,36 @@ import { VisitorFeedbackDialog } from './FeedbackPanel'
 
 const emptyPieces: SharedPiece[] = []
 const emptyLooks: SharedLook[] = []
+
+function GalleryFilter({ label, allLabel, options, value, onChange }: {
+  label: string
+  allLabel: string
+  options: readonly string[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <Select value={value} onValueChange={next => {
+      if (typeof next === 'string' && (next === 'All' || options.includes(next))) onChange(next)
+    }}>
+      <SelectTrigger aria-label={label}>
+        <SelectValue>{value === 'All' ? allLabel : value}</SelectValue>
+        <ChevronDown size={14} aria-hidden="true" />
+      </SelectTrigger>
+      <SelectPortal>
+        <SelectPositioner alignItemWithTrigger={false} align="start" sideOffset={6}>
+          <SelectPopup className="shared-filter-popup">
+            <SelectList>
+              <SelectOption value="All">{allLabel}</SelectOption>
+              {options.map(option => <SelectOption key={option} value={option}>{option}</SelectOption>)}
+            </SelectList>
+          </SelectPopup>
+        </SelectPositioner>
+      </SelectPortal>
+    </Select>
+  )
+}
+
 export function SharedCollectionView() {
   useVisitorSharingTools()
   const [collection, setCollection] = useState<SharedCollection | null>(null)
@@ -92,10 +123,13 @@ export function SharedCollectionView() {
 
   return <main className="shared-gallery" id="main-content">
     <header className="shared-header">{state === 'ready' && collection ? <div className="shared-header__identity"><h1 className="shared-title" id="shared-title">{collection.title}</h1>{collection.displayName && !collection.title.toLowerCase().includes(collection.displayName.toLowerCase()) ? <p className="shared-owner">Shared by {collection.displayName}</p> : null}</div> : <a className="site-logo" href="/" aria-label="Sardrobe home">Sardrobe</a>}
-      {collection ? <div className="shared-header__actions">
-        <Tooltip><TooltipTrigger render={<Button type="button" variant="outline" color="neutral" aria-label="Leave a comment" onClick={() => setFeedbackTarget({ type: 'gallery' })} />}><MessageSquare size={15} strokeWidth={1.3} aria-hidden="true" /><span className="shared-header__action-label">Leave a comment</span></TooltipTrigger><TooltipPortal><TooltipPositioner side="bottom" align="end" sideOffset={6}><TooltipPopup>Leave a comment</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
-        <Tooltip><TooltipTrigger render={<Button type="button" variant="outline" color="neutral" aria-label={copied ? 'Copied' : 'Copy link'} onClick={() => void copy()} />}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}<span className="shared-header__action-label">{copied ? 'Copied' : 'Copy link'}</span></TooltipTrigger><TooltipPortal><TooltipPositioner side="bottom" align="end" sideOffset={6}><TooltipPopup>{copied ? 'Copied' : 'Copy link'}</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
-      </div> : null}
+      <div className="shared-header__actions">
+        {collection && <>
+          <Tooltip><TooltipTrigger render={<Button type="button" variant="outline" color="neutral" aria-label="Leave a comment" onClick={() => setFeedbackTarget({ type: 'gallery' })} />}><MessageSquare size={15} strokeWidth={1.3} aria-hidden="true" /><span className="shared-header__action-label">Leave a comment</span></TooltipTrigger><TooltipPortal><TooltipPositioner side="bottom" align="end" sideOffset={6}><TooltipPopup>Leave a comment</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
+          <Tooltip><TooltipTrigger render={<Button type="button" variant="outline" color="neutral" aria-label={copied ? 'Copied' : 'Copy link'} onClick={() => void copy()} />}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}<span className="shared-header__action-label">{copied ? 'Copied' : 'Copy link'}</span></TooltipTrigger><TooltipPortal><TooltipPositioner side="bottom" align="end" sideOffset={6}><TooltipPopup>{copied ? 'Copied' : 'Copy link'}</TooltipPopup></TooltipPositioner></TooltipPortal></Tooltip>
+        </>}
+        <ThemeToggle />
+      </div>
     </header>
     {state === 'loading' ? <section className="shared-loading" role="status" aria-label="Loading gallery"><p>Loading…</p><div>{[0, 1, 2, 3].map((index) => <span key={index} />)}</div></section>
       : state !== 'ready' || !collection ? <section className="shared-unavailable">
@@ -116,14 +150,16 @@ export function SharedCollectionView() {
           {searchControl}
         </div> : null}
         {!single && (items.length > 0 || looks.length > 0) ? <search className="shared-filterbar" aria-label="Gallery filters">
-          {tab === 'wardrobe' && items.length > 0 ? <div className="shared-category-filter"><Select value={category} onValueChange={(value) => { if (typeof value === 'string' && (value === 'All' || categories.includes(value))) { setCategory(value); setViewing(null) } }}>
-            <SelectTrigger aria-label="Category"><SelectValue>{category === 'All' ? 'All categories' : category}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger>
-            <SelectPortal><SelectPositioner><SelectPopup><SelectList>{['All', ...categories].map(value => <SelectOption key={value} value={value}>{value === 'All' ? 'All categories' : value}</SelectOption>)}</SelectList></SelectPopup></SelectPositioner></SelectPortal>
-          </Select></div> : null}
-          <div className="shared-season-filter"><Select value={season} onValueChange={(value) => { if (typeof value === 'string' && (value === 'All' || SEASONS.includes(value as typeof SEASONS[number]))) { setSeason(value); setViewing(null) } }}>
-            <SelectTrigger aria-label="Season"><SelectValue>{season === 'All' ? 'All seasons' : season}</SelectValue><ChevronDown size={14} aria-hidden="true" /></SelectTrigger>
-            <SelectPortal><SelectPositioner><SelectPopup><SelectList>{['All', ...SEASONS].map(value => <SelectOption key={value} value={value}>{value === 'All' ? 'All seasons' : value}</SelectOption>)}</SelectList></SelectPopup></SelectPositioner></SelectPortal>
-          </Select></div>
+          {tab === 'wardrobe' && items.length > 0 && (
+            <div className="shared-category-filter">
+              <GalleryFilter label="Category" allLabel="All categories" options={categories} value={category}
+                onChange={value => { setCategory(value); setViewing(null) }} />
+            </div>
+          )}
+          <div className="shared-season-filter">
+            <GalleryFilter label="Season" allLabel="All seasons" options={SEASONS} value={season}
+              onChange={value => { setSeason(value); setViewing(null) }} />
+          </div>
         </search> : null}
 
         {single && looks[0] ? <section className="shared-single" aria-label={looks[0].name}>

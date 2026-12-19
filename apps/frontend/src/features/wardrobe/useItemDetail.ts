@@ -45,6 +45,7 @@ export function useItemDetail({
   }
 
   function updateEditForm(key: keyof WardrobeFormState, value: string) {
+    if (detailState === 'idle') setDetailMessage('')
     setEditForm((current) => {
       const next = { ...current, [key]: value }
       if (key === 'category') {
@@ -113,7 +114,7 @@ export function useItemDetail({
     if (!confirmingDelete) {
       setConfirmingDelete(true)
       setDetailState('idle')
-      setDetailMessage('Confirm delete.')
+      setDetailMessage('')
       return
     }
 

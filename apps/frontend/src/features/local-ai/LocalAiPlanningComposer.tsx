@@ -1,8 +1,10 @@
-import { Button, Progress, ProgressIndicator, ProgressTrack } from '@sardrobe/react-components'
+import { Button, Checkbox, Progress, ProgressIndicator, ProgressTrack } from '@sardrobe/react-components'
 import { ImagePlus, Sparkles, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Outfit } from '../outfits/domain'
 import type { WardrobeItem } from '../wardrobe/domain'
+import { StyleContext } from '../wardrobe/styleContext'
+import { planningCatalog } from './planningTools'
 import type { LocalAiOutfitSuggestion, LocalAiPackingSuggestion, LocalAiStatus } from './types'
 
 type LocalAiPlanningComposerProps = {
@@ -10,7 +12,7 @@ type LocalAiPlanningComposerProps = {
   status: LocalAiStatus
   onStatusChange: (status: LocalAiStatus) => void
 } & (
-  | { mode: 'outfits'; onApply: (suggestion: LocalAiOutfitSuggestion) => void }
+  | { mode: 'outfits'; outfits: Outfit[]; recentDrafts: string[][]; onApply: (suggestion: LocalAiOutfitSuggestion) => void }
   | { mode: 'packing'; outfits: Outfit[]; onApply: (suggestion: LocalAiPackingSuggestion) => void }
 )
 
@@ -30,6 +32,16 @@ const copy = {
 } as const
 
 export function LocalAiPlanningComposer(props: LocalAiPlanningComposerProps) {
+  const profile = useContext(StyleContext)
+  const [useStyle, setUseStyle] = useState(true)
+  const pending = useRef<AbortController | null>(null)
+  const { onStatusChange } = props
+  useEffect(() => () => {
+    if (pending.current) {
+      pending.current.abort()
+      onStatusChange({ phase: 'ready', message: 'AI is ready on this device.', progress: 100 })
+    }
+  }, [onStatusChange])
   const [instruction, setInstruction] = useState('')
   const [referenceImage, setReferenceImage] = useState<File | null>(null)
   const [error, setError] = useState('')
@@ -41,8 +53,9 @@ export function LocalAiPlanningComposer(props: LocalAiPlanningComposerProps) {
   const busy = props.status.phase === 'preparing'
     || props.status.phase === 'downloading'
     || props.status.phase === 'running'
+  const ready = props.status.phase === 'ready'
   const requestReady = instruction.trim().length > 0
-    || (props.mode === 'outfits' && referenceImage !== null)
+    || referenceImage !== null
 
   useEffect(() => {
     if (!referenceImageUrl) return
@@ -50,40 +63,46 @@ export function LocalAiPlanningComposer(props: LocalAiPlanningComposerProps) {
   }, [referenceImageUrl])
 
   async function fillForm() {
-    if (!requestReady) return
+    if (!requestReady || busy || pending.current) return
+    const controller = new AbortController()
+    const { signal } = controller
+    pending.current = controller
     setError('')
 
     try {
-      const runtime = await import('./runtime')
+      const onStatus = (status: LocalAiStatus) => {
+        if (!signal.aborted) props.onStatusChange(status)
+      }
+      onStatus({ phase: 'running', message: 'Reading your wardrobe…', progress: null })
+      const [runtime, catalog] = await Promise.all([import('./runtime'), planningCatalog(props.mode, signal)])
+      signal.throwIfAborted()
+      const stylePreference = useStyle ? (catalog ? catalog.stylePreference : profile?.preference) : undefined
+      const request = { instruction, stylePreference, signal, items: catalog?.items ?? props.items, referenceImage: referenceImage ?? undefined, onStatus }
       if (props.mode === 'outfits') {
         const suggestion = await runtime.suggestOutfit({
-          instruction,
-          items: props.items,
-          referenceImage: referenceImage ?? undefined,
-          onStatus: props.onStatusChange,
+          ...request,
+          wardrobe: props.items,
+          recent: [...props.recentDrafts, ...props.outfits.slice(0, 12).map(o => o.items.map(item => item.id))],
         })
-        props.onApply(suggestion)
+        if (!signal.aborted) props.onApply(suggestion)
       } else {
-        const suggestion = await runtime.suggestPackingPlan({
-          instruction,
-          items: props.items,
-          outfits: props.outfits,
-          onStatus: props.onStatusChange,
-        })
-        props.onApply(suggestion)
+        const suggestion = await runtime.suggestPackingPlan({ ...request, outfits: catalog?.outfits ?? props.outfits })
+        if (!signal.aborted) props.onApply(suggestion)
       }
     } catch (caught) {
+      if (signal.aborted || (caught instanceof Error && caught.name === 'AbortError')) return
       const message = caught instanceof Error ? caught.message : 'AI could not finish this request.'
-      const unsupported = caught instanceof Error && caught.name === 'LocalAiUnsupportedError'
       setError(message)
-      props.onStatusChange({ phase: unsupported ? 'unsupported' : 'error', message, progress: null })
+      props.onStatusChange({ phase: 'ready', message: 'AI is ready on this device.', progress: 100 })
+    } finally {
+      pending.current = null
     }
   }
 
   return (
     <section className={`closet-local-ai-inline closet-local-ai-inline--${props.mode}`} aria-label={content.title}>
       <p className="closet-local-ai-inline__privacy">
-        Planning only: AI selects from your saved wardrobe. It does not identify or describe clothing items.
+        AI uses your saved clothes and optional reference image on this device. Review the draft before saving.
       </p>
       <div className="closet-local-ai-inline__controls">
         <label className="closet-local-ai-inline__prompt">
@@ -96,35 +115,39 @@ export function LocalAiPlanningComposer(props: LocalAiPlanningComposerProps) {
           />
         </label>
 
+        {profile?.preference && (
+          <label className="closet-local-ai-inline__style">
+            <Checkbox checked={useStyle} onCheckedChange={setUseStyle} disabled={busy} />
+            Use my style
+          </label>
+        )}
         <div className="closet-local-ai-inline__actions">
-          {props.mode === 'outfits' ? (
-            <div className="closet-local-ai-inline__reference">
-              {referenceImageUrl ? (
-                <span className="closet-local-ai-inline__reference-preview">
-                  <img src={referenceImageUrl} alt="Outfit reference" />
-                  <button type="button" aria-label="Remove reference image" onClick={() => setReferenceImage(null)}>
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                </span>
-              ) : (
-                <label>
-                  <ImagePlus size={14} aria-hidden="true" />
-                  <span>Reference image</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => setReferenceImage(event.currentTarget.files?.[0] ?? null)}
-                  />
-                </label>
-              )}
-            </div>
-          ) : null}
+          <div className="closet-local-ai-inline__reference">
+            {referenceImageUrl ? (
+              <span className="closet-local-ai-inline__reference-preview">
+                <img src={referenceImageUrl} alt="Planning reference" />
+                <button type="button" aria-label="Remove reference image" onClick={() => setReferenceImage(null)}>
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </span>
+            ) : (
+              <label>
+                <ImagePlus size={14} aria-hidden="true" />
+                <span>Reference image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => setReferenceImage(event.currentTarget.files?.[0] ?? null)}
+                />
+              </label>
+            )}
+          </div>
 
           <Button
             color="primary"
             size="sm"
             type="button"
-            disabled={busy || props.items.length === 0 || !requestReady}
+            disabled={!ready || props.items.length === 0 || !requestReady}
             onClick={() => void fillForm()}
           >
             {busy ? 'Working…' : content.action}
@@ -136,7 +159,7 @@ export function LocalAiPlanningComposer(props: LocalAiPlanningComposerProps) {
         <p className="closet-local-ai-inline__error">Add clothes before asking AI to choose pieces.</p>
       ) : error ? (
         <p className="closet-local-ai-inline__error" role="alert">{error}</p>
-      ) : busy ? (
+      ) : !ready ? (
         <div className="closet-local-ai-inline__status" role="status" aria-live="polite">
           <span>{props.status.message}</span>
           {props.status.progress !== null && props.status.phase !== 'running' ? (

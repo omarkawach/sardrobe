@@ -1,8 +1,8 @@
 import type { CreateOutfitPayload, Outfit } from './domain'
 
-export async function listOutfits(): Promise<Outfit[] | { error: string }> {
+export async function listOutfits(signal?: AbortSignal): Promise<Outfit[] | { error: string }> {
   try {
-    const response = await fetch('/api/outfits')
+    const response = await fetch('/api/outfits', { signal })
     const payload = (await response.json().catch(() => null)) as { outfits?: Outfit[]; error?: string } | null
 
     if (!response.ok || !payload) {

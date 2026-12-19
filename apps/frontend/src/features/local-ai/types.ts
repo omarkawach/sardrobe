@@ -21,3 +21,16 @@ export type LocalAiPackingSuggestion = {
   outfitIds: string[]
   itemIds: string[]
 }
+
+export type ItemLabel = {
+  name: string
+  category: string
+  subcategory: string
+  color: string
+}
+
+export type ItemSuggestion = ItemLabel & {
+  description: string
+  season: string
+  occasion: string
+}

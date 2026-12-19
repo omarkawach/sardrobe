@@ -1,6 +1,7 @@
 import { ClosetIcon, navIconName } from '../../components/closet/ClosetIcon'
 import { UserMenu } from '../../components/UserMenu'
 import { mobileNavItems, primaryNavItems, type ClosetSection } from './navigation'
+import type { AiSetting } from '../local-ai/models'
 import type { LocalAiStatus } from '../local-ai/types'
 
 export type WorkspaceUser = {
@@ -17,14 +18,19 @@ type WorkspaceNavigationProps = {
   mobileSearchOpen: boolean
   localAiStatus: LocalAiStatus
   localAiAvailableOnDevice: boolean
-  privateAiEnabled: boolean
-  onPrivateAiEnabledChange: (enabled: boolean) => void
+  aiSetting: AiSetting
+  onAiSettingChange: (setting: AiSetting) => void
   onMobileFiltersOpen: () => void
   onMobileSearchToggle: () => void
   onShareWardrobe: () => void
   onSectionChange: (section: ClosetSection) => void
   onSidebarCollapsedChange: (collapsed: boolean) => void
   user: WorkspaceUser
+}
+
+// Keep the label and badge separate words in both the visual and accessible names.
+function CommentsBadge({ count }: { count: number }) {
+  return count > 0 ? <span className="owner-comments-count" aria-hidden="true">{` ${count}`}</span> : null
 }
 
 export function WorkspaceSidebar({
@@ -36,12 +42,12 @@ export function WorkspaceSidebar({
   onSidebarCollapsedChange,
   localAiStatus,
   localAiAvailableOnDevice,
-  privateAiEnabled,
-  onPrivateAiEnabledChange,
+  aiSetting,
+  onAiSettingChange,
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'onShareWardrobe' | 'pendingComments' | 'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onPrivateAiEnabledChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'privateAiEnabled' | 'user'
+  'onShareWardrobe' | 'pendingComments' | 'activeSection' | 'isSidebarCollapsed' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'onAiSettingChange' | 'onSectionChange' | 'onSidebarCollapsedChange' | 'aiSetting' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -80,7 +86,7 @@ export function WorkspaceSidebar({
               <ClosetIcon name={navIconName(item.label)} />
             </span>
             <span className="closet-nav-item__label">{item.label}</span>
-            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count" aria-hidden="true">{pendingComments}</span> : null}
+            {item.section === 'comments' && <CommentsBadge count={pendingComments} />}
           </button>
         ))}
       </nav>
@@ -93,9 +99,9 @@ export function WorkspaceSidebar({
           compact={isSidebarCollapsed}
           variant={isSidebarCollapsed ? 'pill' : 'inline'}
           onShareWardrobe={onShareWardrobe}
-          privateAiEnabled={privateAiEnabled}
-          privateAiStatus={privateAiStatusLabel(privateAiEnabled, localAiStatus)}
-          onPrivateAiEnabledChange={localAiAvailableOnDevice ? onPrivateAiEnabledChange : undefined}
+          aiSetting={aiSetting}
+          privateAiStatus={privateAiStatusLabel(localAiStatus)}
+          onAiSettingChange={localAiAvailableOnDevice ? onAiSettingChange : undefined}
         />
       </div>
     </aside>
@@ -109,14 +115,14 @@ export function WorkspaceMobileHeader({
   mobileSearchOpen,
   localAiStatus,
   localAiAvailableOnDevice,
-  privateAiEnabled,
-  onPrivateAiEnabledChange,
+  aiSetting,
+  onAiSettingChange,
   onMobileFiltersOpen,
   onMobileSearchToggle,
   user,
 }: Pick<
   WorkspaceNavigationProps,
-  'onShareWardrobe' | 'activeFilterCount' | 'activeSection' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'mobileSearchOpen' | 'onMobileFiltersOpen' | 'onMobileSearchToggle' | 'onPrivateAiEnabledChange' | 'privateAiEnabled' | 'user'
+  'onShareWardrobe' | 'activeFilterCount' | 'activeSection' | 'localAiAvailableOnDevice' | 'localAiStatus' | 'mobileSearchOpen' | 'onMobileFiltersOpen' | 'onMobileSearchToggle' | 'onAiSettingChange' | 'aiSetting' | 'user'
 >) {
   const accountName = user.name || 'Sardrobe user'
   const accountEmail = user.email || ''
@@ -138,7 +144,7 @@ export function WorkspaceMobileHeader({
             </button>
             <button
               type="button"
-              aria-label="Open filters"
+              aria-label={activeFilterCount > 0 ? `Open filters, ${activeFilterCount} active` : 'Open filters'}
               className="closet-mobile-header__icon"
               onClick={onMobileFiltersOpen}
             >
@@ -154,24 +160,22 @@ export function WorkspaceMobileHeader({
           variant="pill"
           onShareWardrobe={onShareWardrobe}
           compact
-          privateAiEnabled={privateAiEnabled}
-          privateAiStatus={privateAiStatusLabel(privateAiEnabled, localAiStatus)}
-          onPrivateAiEnabledChange={localAiAvailableOnDevice ? onPrivateAiEnabledChange : undefined}
+          aiSetting={aiSetting}
+          privateAiStatus={privateAiStatusLabel(localAiStatus)}
+          onAiSettingChange={localAiAvailableOnDevice ? onAiSettingChange : undefined}
         />
       </div>
     </header>
   )
 }
 
-function privateAiStatusLabel(enabled: boolean, status: LocalAiStatus) {
-  if (!enabled) return ''
+function privateAiStatusLabel(status: LocalAiStatus) {
+  if (status.phase === 'idle') return ''
   if (status.phase === 'downloading') return `${status.progress ?? 0}% downloaded`
   if (status.phase === 'preparing') return 'Preparing on this device…'
   if (status.phase === 'running') return 'Working on this device…'
   if (status.phase === 'ready') return 'Ready on this device'
-  if (status.phase === 'unsupported') return 'Unavailable in this browser'
-  if (status.phase === 'error') return 'Needs attention'
-  return 'Runs on this device'
+  return status.message
 }
 
 export function WorkspaceMobileNav({
@@ -193,9 +197,9 @@ export function WorkspaceMobileNav({
         >
           <span aria-hidden="true">
             <ClosetIcon name={navIconName(item.label)} />
-            {item.section === 'comments' && pendingComments > 0 ? <span className="owner-comments-count">{pendingComments}</span> : null}
           </span>
-          <span>{item.label}</span>
+          <span className="closet-mobile-nav__label">{item.label}</span>
+          {item.section === 'comments' && <CommentsBadge count={pendingComments} />}
         </button>
       ))}
     </nav>

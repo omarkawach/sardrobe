@@ -1,4 +1,62 @@
-/* Import-specific rules currently live in the ordered workspace chunks; new upload styles go here. */
+.closet-process-status {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.72rem 0.78rem;
+  border: 1px solid color-mix(in oklab, var(--closet-rule), var(--landing-ink) 20%);
+  border-radius: 8px;
+  background: var(--landing-surface);
+  color: var(--landing-muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.closet-process-status--empty {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  white-space: nowrap;
+}
+
+.closet-process-status__copy {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.closet-process-status__label {
+  color: var(--landing-muted);
+  font-size: 0.8rem;
+}
+
+.closet-process-status__summary {
+  color: var(--landing-muted);
+  font-size: 0.82rem;
+}
+
+.closet-process-status--ready {
+  color: var(--landing-ink);
+}
+
+.closet-process-status--error {
+  border-color: color-mix(in oklab, var(--sardrobe-destructive-fill-mid), var(--closet-rule) 35%);
+  color: var(--sardrobe-destructive-text-colorful);
+}
+
+.closet-process-status__progress .progress__track {
+  block-size: 0.32rem;
+  background: var(--landing-surface-strong);
+}
+
+.closet-process-status__progress .progress__indicator {
+  background: var(--landing-accent);
+}
 
 .closet-import-limit {
   margin: 0.75rem 0 0;
@@ -9,4 +67,25 @@
   color: var(--sardrobe-destructive-text-colorful);
   font-size: 0.88rem;
   line-height: 1.4;
+}
+
+.closet-draft-card__media {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+/* Keep both previews in view while checking a draft on narrow screens. */
+.closet-draft-editor .closet-preview-grid--compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.closet-draft-editor .closet-preview {
+  min-inline-size: 0;
+  grid-template-rows: auto 1fr;
+}
+
+.closet-draft-editor .closet-preview :is(img, span) {
+  aspect-ratio: 1;
+  max-block-size: 15rem;
+  min-inline-size: 0;
 }

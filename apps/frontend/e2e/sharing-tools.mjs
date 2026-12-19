@@ -27,6 +27,9 @@ try {
   }
   const names = tab => tab.evaluate(async () => (await document.modelContext.getTools()).map(tool => tool.name).sort())
   await page.goto(app.origin + '/app/#comments')
+  const styleSave = await owner.request.put(app.origin + '/api/me/style', { data: { stylePreference: 'PRIVATE STYLE' } })
+  assert.equal(styleSave.status(), 200)
+  assert.equal((await call(page, 'wardrobe_items', { action: 'list' })).stylePreference, 'PRIVATE STYLE')
   const pixels = await page.evaluate(() => {
     const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 100
     const ctx = canvas.getContext('2d'); ctx.fillStyle = '#d02020'; ctx.fillRect(10, 10, 60, 80)
@@ -57,17 +60,36 @@ try {
   const { link } = await call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id, anonymous: true, confirm: true })
   assert.ok(link.url); assert.equal(link.anonymous, true)
   assert.equal((await call(page, 'sharing', { action: 'save', scope: 'outfit', outfitId: look.id, anonymous: true, confirm: true })).link.id, link.id)
+  const visitorAi = []
+  stylist.on('worker', worker => visitorAi.push(worker.url()))
+  stylist.on('request', request => {
+    if (/huggingface\.co|\/models\/|\/vendor\/transformers\//.test(request.url())) visitorAi.push(request.url())
+  })
+  await stylist.addInitScript(() => localStorage.setItem('sardrobe-on-device-ai', 'large'))
   await stylist.goto(link.url)
   await call(stylist, 'wardrobe_items', { action: 'list' })
-  assert.deepEqual(await names(stylist), ['outfit_image', 'outfits', 'sharing_feedback', 'wardrobe_item_image', 'wardrobe_items'])
+  assert.deepEqual(await names(stylist), ['outfits', 'sardrobe_overview', 'sharing_feedback', 'wardrobe_items'])
+  const visitorGuide = await call(stylist, 'sardrobe_overview', { includeLabels: true })
+  assert.equal(visitorGuide.page, 'shared')
+  assert.equal(visitorGuide.agentGuideUrl, '/.well-known/agent-skills/sardrobe/SKILL.md')
+  assert.equal(visitorGuide.labels, undefined)
+  assert.doesNotMatch(JSON.stringify(visitorGuide), /PRIVATE STYLE|stylePreference/)
   const visible = await call(stylist, 'wardrobe_items', { action: 'list' })
   assert.deepEqual(visible.items.map(item => item.id).sort(), [pieces[0], pieces[1], pieces[3]].map(item => item.id).sort())
   assert.deepEqual((await call(stylist, 'wardrobe_items', { action: 'list', season: 'Winter' })).items.map(item => item.id), [pieces[3].id])
   assert.doesNotMatch(JSON.stringify(visible), /PRIVATE|email|userId|notes|webmcp-e2e@example/)
   await assert.rejects(call(stylist, 'wardrobe_items', { action: 'get', itemId: pieces[2].id }), { name: 'OperationError' })
-  await assert.rejects(call(stylist, 'wardrobe_item_image', { itemId: pieces[2].id }), { name: 'OperationError' })
+  await assert.rejects(call(stylist, 'wardrobe_items', { action: 'image', itemId: pieces[2].id }), { name: 'OperationError' })
+  assert.doesNotMatch(JSON.stringify(visible), /\/api\/shared\//)
+  assert.doesNotMatch(JSON.stringify(await call(stylist, 'outfits', { action: 'list' })), /\/api\/shared\//)
+  assert.equal(visible.items.find(item => item.id === pieces[3].id).outfitRole, 'shoes')
+  const compare = { action: 'compare', rows: [[pieces[0].id, pieces[1].id, pieces[3].id], [pieces[0].id, pieces[3].id]] }
+  await assert.rejects(call(stylist, 'wardrobe_items', { action: 'compare', rows: [[pieces[2].id]] }), { name: 'OperationError' })
+  const preview = await call(stylist, 'wardrobe_items', compare)
+  assert.deepEqual(JSON.parse(preview.content[0].text).rows, compare.rows)
+  assert.doesNotMatch(preview.content[0].text, /PRIVATE|stylePreference|notes|https?:/)
   assert.equal((await call(stylist, 'outfits', { action: 'get', outfitId: look.id })).outfit.name, 'Everyday outfit')
-  for (const [name, input] of [['wardrobe_item_image', { itemId: pieces[0].id }], ['outfit_image', { outfitId: look.id }]]) {
+  for (const [name, input] of [['wardrobe_items', compare], ['wardrobe_items', { action: 'image', itemId: pieces[0].id }], ['outfits', { action: 'image', outfitId: look.id }]]) {
     const result = await call(stylist, name, { ...input, maxWidth: 256 })
     const image = result.content.find(block => block.type === 'image'); assert.ok(image)
     const nonempty = await stylist.evaluate(async image => {
@@ -84,7 +106,9 @@ try {
   await assert.rejects(call(stylist, 'sharing_feedback', { action: 'review', feedbackId: comment.feedbackId, decision: 'resolve' }), { name: 'OperationError' })
   await assert.rejects(call(stylist, 'sharing_feedback', { ...critique, requestId: crypto.randomUUID(), targetId: pieces[2].id }), { name: 'OperationError' })
   const suggestion = await call(stylist, 'sharing_feedback', { action: 'submit', requestId: crypto.randomUUID(), authorName: 'Test stylist', body: 'A simple combination for work.', suggestion: { name: 'Stylist work outfit', items: [{ itemId: pieces[0].id, role: 'top' }, { itemId: pieces[1].id, role: 'bottom' }, { itemId: pieces[3].id, role: 'shoes' }] } })
-  assert.equal((await call(stylist, 'sharing_feedback', { action: 'read' })).feedback.length, 2)
+  const discussions = await call(stylist, 'sharing_feedback', { action: 'read' })
+  assert.equal(discussions.feedback.length, 2)
+  assert.doesNotMatch(JSON.stringify(discussions), /\/api\/shared\/|PRIVATE STYLE|PRIVATE ITEM NOTES/)
   assert.equal((await call(stylist, 'sharing_feedback', { action: 'read', targetType: 'item', targetId: pieces[0].id })).feedback.length, 1)
   await stylist.getByRole('button', { name: 'Leave a comment', exact: true }).click()
   const openVisitorComments = stylist.getByRole('dialog', { name: 'Leave a comment', exact: true })
@@ -197,7 +221,9 @@ try {
   await stylist.goto(replaced.url)
   await call(stylist, 'wardrobe_items', { action: 'list' })
   await call(page, 'sharing', { action: 'revoke', linkId: link.id, confirm: true })
-  await assert.rejects(call(stylist, 'outfit_image', { outfitId: look.id }), { name: 'OperationError' })
+  await assert.rejects(call(stylist, 'outfits', { action: 'image', outfitId: look.id }), { name: 'OperationError' })
+  await assert.rejects(call(stylist, 'wardrobe_items', compare), { name: 'OperationError' })
+  assert.deepEqual(visitorAi, [])
   // Same signed-in tab changing to a visitor page must lose every owner mutation tool.
   const gallery = (await call(page, 'sharing', { action: 'save', scope: 'closet', confirm: true })).link
   await page.goto(gallery.url)

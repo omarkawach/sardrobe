@@ -187,14 +187,14 @@
 }
 
 .closet-packing-plan-card:hover {
-  background: rgb(255 255 255 / 0.95);
+  background: var(--landing-surface-strong);
   border-color: color-mix(in oklab, var(--closet-ink-strong), transparent 55%);
   transform: translateY(-1px);
 }
 
 .closet-packing-plan-card--active {
   border-color: color-mix(in oklab, var(--closet-ink-strong), transparent 42%);
-  background: rgb(255 255 255 / 0.96);
+  background: var(--closet-panel);
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--closet-ink-strong), transparent 38%),
     0 0.35rem 0.85rem rgb(36 35 31 / 0.08);
@@ -225,7 +225,7 @@
   color: var(--landing-ink);
   font-family: var(--sardrobe-font-family-data);
   font-size: 0.9rem;
-  font-weight: 560;
+  font-weight: 400;
   letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -275,8 +275,24 @@
 }
 
 .closet-packing-date-input {
+  min-inline-size: 0;
   position: relative;
   padding-inline-end: 2.7rem;
+}
+
+/* iOS forces native date controls to content-box even inside our grid.
+   Keep the native date picker, but let the field fit its column. */
+@supports (-webkit-touch-callout: none) {
+  .closet-packing-date-input {
+    appearance: none;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    padding-inline-end: 0.75rem;
+  }
+
+  .closet-packing-date-input::-webkit-date-and-time-value {
+    text-align: start;
+  }
 }
 
 .closet-packing-date-input::-webkit-calendar-picker-indicator {
@@ -344,6 +360,11 @@
   background: var(--closet-card-flat);
 }
 
+.closet-packing-row .checkbox {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
 .closet-packing-row--packed .closet-packing-row__title {
   color: var(--closet-ink-muted);
   text-decoration: line-through;
@@ -357,18 +378,7 @@
   overflow: hidden;
   border: var(--closet-hairline) solid var(--closet-rule);
   border-radius: 7px;
-  background:
-    linear-gradient(45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(-45deg, color-mix(in oklab, var(--landing-surface), white 48%) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    linear-gradient(-45deg, transparent 75%, color-mix(in oklab, var(--landing-surface), white 48%) 75%),
-    var(--landing-surface);
-  background-size: 1rem 1rem;
-  background-position:
-    0 0,
-    0 0.5rem,
-    0.5rem -0.5rem,
-    -0.5rem 0;
+  background: var(--cutout-surface);
 }
 
 .closet-packing-row__preview img {
@@ -389,7 +399,7 @@
 
 .closet-packing-row__preview--outfit {
   container-type: inline-size;
-  background: var(--closet-card-flat);
+  background: var(--cutout-surface);
 }
 
 .closet-packing-row__preview--outfit .closet-builder__canvas-wrap,
@@ -419,17 +429,6 @@
   min-inline-size: 0;
 }
 
-.closet-packing-add-dialog.dialog__popup,
-.closet-packing-add-drawer.drawer__popup {
-  --closet-card-flat: #ffffff;
-  --closet-panel-flat: #f7f7f5;
-  --closet-ink-strong: var(--landing-ink, #24231f);
-  --closet-ink-muted: var(--landing-muted, #66635d);
-  --closet-rule: rgb(36 35 31 / 0.12);
-  --closet-rule-strong: rgb(36 35 31 / 0.18);
-  color: var(--closet-ink-strong);
-}
-
 .closet-packing-add-dialog.dialog__popup {
   inline-size: min(44rem, calc(100vw - 2rem));
   max-inline-size: 44rem;
@@ -440,7 +439,7 @@
   background-color: var(--closet-card-flat);
   box-shadow:
     0 1.4rem 4rem rgb(36 35 31 / 0.18),
-    0 0 0 1px rgb(255 255 255 / 0.75);
+    0 0 0 1px var(--landing-line);
   overflow: hidden;
 }
 
@@ -451,7 +450,7 @@
   gap: 1rem;
   padding: 1rem 1rem 0.85rem;
   border-block-end: 1px solid var(--closet-rule);
-  background: rgb(255 255 255 / 0.94);
+  background: var(--landing-surface);
 }
 
 .closet-packing-add__close {
@@ -557,7 +556,7 @@
   min-inline-size: 0;
   overflow: hidden;
   border-radius: 7px;
-  background: var(--closet-paper);
+  background: var(--cutout-surface);
 }
 
 .closet-packing-add-row__image {
@@ -579,7 +578,7 @@
 .closet-packing-add-row__preview--outfit {
   container-type: size;
   block-size: 10.8rem;
-  background: var(--closet-card-flat);
+  background: var(--cutout-surface);
 }
 
 .closet-packing-add-row__preview--outfit .closet-builder__canvas-wrap,
@@ -616,7 +615,7 @@
   overflow: hidden;
   color: var(--closet-ink-strong);
   font-size: 0.9rem;
-  font-weight: 750;
+  font-weight: 400;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -778,5 +777,25 @@
 
   .closet-packing-add-row__preview--outfit {
     block-size: 8.4rem;
+  }
+}
+
+@media (max-width: 25rem) {
+  .closet-packing-add-row {
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+
+  .closet-packing-add-row__preview {
+    grid-row: span 2;
+  }
+
+  .closet-packing-add-row__title,
+  .closet-packing-add-row__meta {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .closet-packing-add-row__action.button {
+    justify-self: start;
   }
 }

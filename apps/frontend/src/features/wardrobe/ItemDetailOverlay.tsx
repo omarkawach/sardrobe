@@ -1,3 +1,6 @@
+import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
+import { ItemLabels } from '../local-ai/ItemLabels'
+import type { LocalAiStatus } from '../local-ai/types'
 import {
   Button,
   Dialog,
@@ -34,6 +37,7 @@ import {
 } from './domain'
 
 type ItemDetailOverlayProps = {
+  labelStatus?: LocalAiStatus
   closeItemDialog: () => void
   confirmingDelete: boolean
   deleteSelectedItem: () => void
@@ -137,6 +141,7 @@ export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
 }
 
 function ItemDetailBody({
+  labelStatus,
   confirmingDelete,
   deleteSelectedItem,
   detailMessage,
@@ -180,12 +185,21 @@ function ItemDetailBody({
         className="closet-dialog__form"
         onSubmit={(event) => {
           event.preventDefault()
-          saveSelectedItem()
+          if (!confirmingDelete) saveSelectedItem()
         }}
       >
         <div className="closet-dialog__meta">
-          {selectedCreatedDate ? <span>Added {selectedCreatedDate}</span> : null}
-          {selectedUpdatedDate ? <span>Updated {selectedUpdatedDate}</span> : null}
+          {labelStatus && selectedItem.media && detailState === 'idle' && !confirmingDelete && (
+            <ItemLabels
+              key={selectedItem.id}
+              target={{ itemId: selectedItem.id }}
+              status={labelStatus}
+              form={editForm}
+              onChange={updateEditForm}
+            />
+          )}
+          {selectedCreatedDate && <span>Added {selectedCreatedDate}</span>}
+          {selectedUpdatedDate && selectedUpdatedDate !== selectedCreatedDate && <span>Updated {selectedUpdatedDate}</span>}
         </div>
 
         <div className="closet-details__row">
@@ -253,41 +267,33 @@ function ItemDetailBody({
           <span>Description</span>
           <textarea name="edit-description" value={editForm.description} onChange={(event) => updateEditForm('description', event.target.value)} rows={3} maxLength={2000} />
         </label>
-        <label className="closet-field">
-          <span>Private notes</span>
-          <textarea name="edit-notes" value={editForm.notes} onChange={(event) => updateEditForm('notes', event.target.value)} rows={3} />
-        </label>
 
         <p className={`closet-dialog__message closet-dialog__message--${detailState}`} role="status" aria-live="polite">
           {detailMessage}
         </p>
 
         {confirmingDelete ? (
-          <div className="closet-delete-confirm">
-            <strong>Delete this item?</strong>
-            <span>This removes the item and its saved cutout from storage.</span>
-            <div>
-              <Button type="button" variant="outline" color="neutral" onClick={() => {
-                setConfirmingDelete(false)
-                setDetailMessage('')
-              }}>
-                Cancel
-              </Button>
-              <Button type="button" color="destructive" onClick={deleteSelectedItem}>
-                {detailState === 'deleting' ? 'Deleting...' : 'Delete item'}
-              </Button>
-            </div>
+          <DeleteConfirmation
+            title="Delete this item?"
+            description="This removes the item and its saved cutout from storage."
+            confirmLabel="Delete item"
+            busy={detailState === 'deleting'}
+            onCancel={() => {
+              setConfirmingDelete(false)
+              setDetailMessage('')
+            }}
+            onConfirm={deleteSelectedItem}
+          />
+        ) : (
+          <div className="closet-dialog__actions">
+            <Button type="submit" color="primary" disabled={detailState === 'saving'}>
+              {detailState === 'saving' ? 'Saving...' : 'Save changes'}
+            </Button>
+            <Button type="button" variant="outline" color="destructive" onClick={deleteSelectedItem} disabled={detailState === 'saving'}>
+              Delete
+            </Button>
           </div>
-        ) : null}
-
-        <div className="closet-dialog__actions">
-          <Button type="submit" color="primary" disabled={detailState === 'saving'}>
-            {detailState === 'saving' ? 'Saving...' : 'Save changes'}
-          </Button>
-          <Button type="button" variant="outline" color="destructive" onClick={deleteSelectedItem} disabled={detailState === 'deleting'}>
-            Delete
-          </Button>
-        </div>
+        )}
       </form>
     </div>
   )

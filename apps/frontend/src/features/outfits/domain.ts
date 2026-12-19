@@ -163,7 +163,7 @@ export function legacyPositionFor(role: OutfitRole, accessoryIndex: number): { x
   return { x: clampUnit(0.5 + offsetX), y: baseY }
 }
 
-export type BuilderStep = 'compose' | 'describe'
+export type BuilderStep = 'compose' | 'describe' | 'variations'
 export type BuilderMode = 'create' | 'edit'
 export type BuilderSaveState = 'idle' | 'saving' | 'error'
 export type GalleryState = 'loading' | 'idle' | 'error'

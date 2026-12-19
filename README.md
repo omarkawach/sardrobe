@@ -42,10 +42,10 @@ Optional AI functions run in supported desktop browsers. They do not use a hoste
 - Import multiple clothing photos.
 - Remove photo backgrounds in the browser.
 - Review and edit imported items before you save them.
-- Add item names, categories, colors, seasons, occasions, brands, and notes.
+- Add item names, categories, colors, seasons, occasions, and descriptions.
 - Search, filter, group, edit, and delete wardrobe items.
 - Arrange wardrobe items on an outfit canvas.
-- Save and edit outfits.
+- Save and edit outfits. Open a saved outfit and choose **Try variations** to compare swaps side by side and save a new look.
 - Share your wardrobe and outfits through a link, receive visitor comments and outfit suggestions, review and reply to comments, approve or decline suggested outfits, and replace or stop the link.
 - Create packing plans with dates, outfits, items, notes, and packed states.
 - Sign in with Google.
@@ -53,30 +53,39 @@ Optional AI functions run in supported desktop browsers. They do not use a hoste
 
 ## WebMCP
 
-Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.1 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
+Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.2 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
 
 Use ChatGPT's in-app browser or a current Chrome build with WebMCP enabled and a compatible agent. Tool calling from an agent still requires browser support; installing the polyfill alone does not provide an agent connection.
 
 The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay or a separate agent credential.
 
-Read the [WebMCP agent guide](apps/frontend/public/.well-known/sardrobe-agent-guide.md) for the tool list and safe workflows.
+Call `sardrobe_overview` for guidance on the current page. In the signed-in app, pass `{"includeLabels":true}` to get the current subcategories by category, colors, seasons and occasions.
+
+The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the tools and workflows. Astro publishes it at `/.well-known/agent-skills/sardrobe/SKILL.md` and generates `/.well-known/agent-skills/index.json` with its metadata and SHA-256 digest. The original `/.well-known/sardrobe-agent-guide.md` URL serves the same file.
+
+## Theme
+
+When signed in, choose **System**, **Light** or **Dark** from the account menu. The signed-out homepage and shared galleries have a sun or moon button for switching between light and dark. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
+
+## My style
+
+Open **My style** in the wardrobe account menu to save an optional style description (up to 300 characters). The signed-in wardrobe list returns it once as `stylePreference` on the first page. Assistants can use it for outfits and packing. Shared galleries never include it. On-device planning lets you turn off **Use my style** for the current draft. To remove the default, choose **Clear** and then **Remove style**.
 
 ## On-device planning AI
 
-On-device planning AI is an optional desktop feature. Enable it in the account menu. Sardrobe uses [SmolVLM-500M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct) for outfit and trip planning.
+AI stays off until you choose a size under **On-device AI** in the desktop account menu. Choose **Small and quick** (about 343 MB) or **Large and detailed** (about 1.3 GB). The browser downloads only your chosen size and remembers your selection across reloads. Choose **Off** to stop the model.
 
-Transformers.js and the Vercel AI SDK run the selected model with WebGPU.
+Both options run locally with Transformers.js and WebGPU. Small uses [SmolVLM-500M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct). Large uses [LFM3-VL-2B](https://huggingface.co/onnx-community/LFM3-VL-2B-ONNX). Small downloads faster. Planning speed also depends on image processing, response length and your device.
 
-On-device planning AI can:
+Outfit and packing drafts accept text, a reference image, or both. The planner reads compact wardrobe summaries through `document.modelContext` and also reads saved outfits for packing. It uses the loaded catalog if tool discovery is unavailable. For a matched piece, text request or short packing list, Sardrobe builds options from the full wardrobe and scores each as an independent question in one batch. Matched photos use the reference once alongside descriptions of the other pieces. Text and short packing requests use a shared grid of cutouts when available. If just one option remains, it skips the model call. Unmatched photos, larger trips and requests involving saved outfits use the catalog prompt. You review drafts before saving.
 
-- create an outfit draft from a text request and an optional reference image;
-- create a packing-plan draft from a text request.
+External agents can use the same read-only comparison image through the `wardrobe_items` tool in the signed-in app or a shared gallery with `action: "compare"`. They supply their own rows of visible item IDs and receive the cutouts in that order, without the local planner’s ranking.
 
-On-device planning AI does not identify, label, or describe wardrobe items. Enter and review item details yourself when importing or editing clothes. Image-based wardrobe recognition is experimental and is intentionally not exposed in the product; a future iteration may evaluate Google's LiteRT-LM image-input support.
+For outfits, attaching a saved cutout or its resized export helps keep that exact piece in the look. Sardrobe compares small previews of up to 24 similarly proportioned items through WebMCP. Only a close, unambiguous match is reserved. Other photos guide the model, and you can say “for inspiration only” to skip matching. Recent drafts and saved looks help vary the supporting pieces. Named pieces, requested garment types and colors take priority over variety.
+
+Choose **Autofill from photo** on a ready upload or saved item. The local model reads the cutout through WebMCP and Tesseract.js checks for text on the garment label. After identifying the item, the model checks its subcategory against the available choices. Sardrobe uses the visible details to suggest a description and the garment type and styling cues to suggest seasons and occasions. Existing descriptions, seasons and occasions stay intact. Review the suggestions, edit them or undo autofill before saving.
 
 The browser cache stores the model files. On-device planning AI is not available on phones or tablets.
-
-Planning results are drafts. Review each outfit or packing plan before you save it.
 
 ## Local installation
 
@@ -163,7 +172,6 @@ The public `wrangler.jsonc` files do not contain Sardrobe account IDs, resource 
 - Base UI
 - ONNX Runtime Web
 - Transformers.js
-- Vercel AI SDK
 - WebMCP
 
 ## Project structure
