@@ -128,9 +128,12 @@ try {
   await page.evaluate(() => {
     navigator.clipboard.writeText = async text => { globalThis.copiedSkill = text }
   })
-  await page.getByRole('button', { name: 'Copy agent instructions' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Copied.' })).toBeVisible()
+  const copyGuide = page.getByRole('button', { name: 'Copy agent instructions' })
+  await copyGuide.click()
+  await expect(page.getByRole('button', { name: 'Copied agent instructions' })).toHaveText('Copied')
+  await expect(page.getByRole('status').filter({ hasText: 'Copied agent instructions' })).toHaveClass(/sr-only/)
   assert.equal(await page.evaluate(() => globalThis.copiedSkill), markdown.toString())
+  await expect(copyGuide).toHaveText('Copy')
 
   assert.equal((await context.request.get(app.origin + '/api/wardrobe/items')).status(), 401)
   await context.addCookies([app.cookie])

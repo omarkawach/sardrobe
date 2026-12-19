@@ -1,7 +1,7 @@
 ---
-import { Card } from "@sardrobe/react-components";
-import createOutfit from "../assets/create-outfit.avif";
-import packingList from "../assets/packing-list.avif";
+import { Button, Card } from "@sardrobe/react-components";
+import { ClosetIcon } from "../components/closet/ClosetIcon";
+import { ArrowUpRight, Check, Copy } from "lucide-react";
 import wardrobe from "../assets/wardrobe.avif";
 import { LandingAuthControls } from "../components/LandingAuthControls.tsx";
 import { agentGuideUrl } from "../skills/guide";
@@ -19,32 +19,31 @@ const demoVideoUrl = "https://www.youtube.com/watch?v=TivkFwCu_BU";
 
 const guideSteps = [
   {
-    title: "Upload your clothes",
-    copy:
-      "Pick one photo or a batch. Sardrobe removes the image background in your browser, then you review each draft before saving it.",
+    icon: "upload",
+    title: "Upload",
+    copy: "Add photos. Sardrobe removes backgrounds in your browser.",
   },
   {
-    title: "See your wardrobe",
-    copy:
-      "Browse the clothes you uploaded. Search, filter, group by category or color, and open any item to edit the details.",
+    icon: "wardrobe",
+    title: "Wardrobe",
+    copy: "Edit item details or filter by color, category or season.",
   },
   {
-    title: "Create outfits",
-    copy:
-      "Arrange pieces on the outfit canvas and save your look. Try variations to compare swaps without changing the original.",
+    icon: "outfits",
+    title: "Outfits",
+    copy: "Arrange pieces on the canvas and save variations of a look.",
   },
   {
-    title: "Pack for a trip or any occasion",
-    copy:
-      "Make a packing plan for a trip, gym bag, weekend, or event. Add outfits, add single items, and check things off.",
+    icon: "packing",
+    title: "Packing",
+    copy: "Add outfits to a list and check off each piece as you pack.",
   },
   {
-    title: "Automate",
-    copy:
-      "Compatible browser agents automatically discover Sardrobe’s tools after you sign in. Ask one to review drafts, clean up details, make outfits, or update packing lists—no relay setup needed.",
-    automate: true,
+    icon: "comments",
+    title: "Sharing",
+    copy: "Share your wardrobe and let visitors comment or suggest outfits.",
   },
-];
+] as const;
 ---
 
 <BaseLayout
@@ -86,8 +85,6 @@ const guideSteps = [
       type="image/avif"
       fetchpriority="high"
     />
-    <link rel="preload" as="image" href={packingList.src} type="image/avif" />
-    <link rel="preload" as="image" href={createOutfit.src} type="image/avif" />
   </Fragment>
 
   <div class="landing-page">
@@ -106,8 +103,9 @@ const guideSteps = [
           <h1 class="hero__title">Your digital wardrobe, simplified.</h1>
           <p class="hero__summary">
             Upload photos of your clothes, plan outfits and build a capsule
-            wardrobe. Do it yourself or let your own AI agent handle it, without
-            the social feed or pressure to shop for more.
+            wardrobe without a social feed or pressure to shop. On desktop,
+            Sardrobe’s optional local AI and compatible browser agents like
+            ChatGPT share WebMCP tools for labeling clothes, planning outfits and packing.
           </p>
           <div class="hero__actions">
             <LandingAuthControls client:load placement="hero" />
@@ -149,57 +147,44 @@ const guideSteps = [
       </section>
 
       <section class="features" aria-labelledby="guide-title">
-        <div class="guide-intro">
-          <h2 id="guide-title" class="section-heading__title guide-heading">How to use Sardrobe</h2>
-          <figure class="guide-preview" aria-label="Sardrobe screens">
-            <img
-              class="guide-preview__shot guide-preview__shot--back"
-              src={packingList.src}
-              alt="Sardrobe packing list with outfits and items to check off."
-              width={packingList.width}
-              height={packingList.height}
-              loading="eager"
-              decoding="sync"
-            />
-            <img
-              class="guide-preview__shot guide-preview__shot--front"
-              src={createOutfit.src}
-              alt="Sardrobe outfit builder with clothing cutouts arranged into a look."
-              width={createOutfit.width}
-              height={createOutfit.height}
-              loading="eager"
-              decoding="sync"
-            />
-          </figure>
-        </div>
-
-        <ol class="guide-steps">
-          {guideSteps.map((step, index) => (
-            <li class={step.automate ? "guide-step guide-step--automate" : "guide-step"}>
-              <span class="guide-step__num" aria-hidden="true">{index + 1}</span>
-              <div class="guide-step__body">
-                <div class="guide-step__heading">
-                  <h3>{step.title}</h3>
-                  {step.automate ? <span class="guide-step__badge">WebMCP enabled</span> : null}
-                </div>
+        <h2 id="guide-title" class="guide-heading">Features</h2>
+        <Card className="guide">
+          <ol class="guide-steps" role="list">
+            {guideSteps.map((step) => (
+              <li>
+                <h3><ClosetIcon name={step.icon} />{step.title}</h3>
                 <p>{step.copy}</p>
-                {step.automate ? (
-                  <div class="guide-step__actions">
-                    <a class="guide-step__link" data-agent-guide-link href={agentGuideUrl}>Open agent instructions</a>
-                    <button
-                      class="guide-step__copy"
-                      type="button"
-                      data-agent-guide-copy
-                    >
-                      Copy agent instructions
-                    </button>
-                    <span class="guide-step__copy-status" data-agent-guide-status role="status" aria-live="polite"></span>
-                  </div>
-                ) : null}
+              </li>
+            ))}
+            <li>
+              <h3><ClosetIcon name="ai" />AI wardrobe assistant</h3>
+              <p>Get AI help across Sardrobe, from uploads to sharing. Desktop only.</p>
+              <div class="guide-agent__actions">
+                <a
+                  class="guide-agent__link"
+                  data-agent-guide-link
+                  href={agentGuideUrl}
+                  aria-label="Open agent instructions"
+                >
+                  Instructions <ArrowUpRight size={16} strokeWidth={1.3} aria-hidden="true" />
+                </a>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="guide-agent__copy"
+                  type="button"
+                  data-agent-guide-copy
+                  aria-label="Copy agent instructions"
+                >
+                  <Copy size={16} strokeWidth={1.3} aria-hidden="true" />
+                  <Check size={16} strokeWidth={1.3} aria-hidden="true" />
+                  <span data-copy-label>Copy</span>
+                </Button>
+                <span class="guide-agent__copy-status sr-only" data-agent-guide-status role="status"></span>
               </div>
             </li>
-          ))}
-        </ol>
+          </ol>
+        </Card>
       </section>
     </main>
 
@@ -210,11 +195,34 @@ const guideSteps = [
     (() => {
       const link = document.querySelector("[data-agent-guide-link]");
       const button = document.querySelector("[data-agent-guide-copy]");
+      const label = button?.querySelector("[data-copy-label]");
       const status = document.querySelector("[data-agent-guide-status]");
 
-      if (!(button instanceof HTMLButtonElement) || !(link instanceof HTMLAnchorElement)) return;
+      if (!(button instanceof HTMLButtonElement) || !(link instanceof HTMLAnchorElement) || !label || !status) return;
+
+      let resetTimer;
+      function resetCopy() {
+        clearTimeout(resetTimer);
+        delete button.dataset.copied;
+        label.textContent = "Copy";
+        button.setAttribute("aria-label", "Copy agent instructions");
+        status.classList.add("sr-only");
+        status.textContent = "";
+      }
+
+      function showCopied(kind) {
+        button.dataset.copied = kind;
+        label.textContent = kind === "link" ? "Link copied" : "Copied";
+        const message = kind === "link" ? "Link copied" : "Copied agent instructions";
+        button.setAttribute("aria-label", message);
+        status.textContent = message;
+        resetTimer = setTimeout(resetCopy, 2000);
+      }
 
       button.addEventListener("click", async () => {
+        if (button.hasAttribute("aria-busy")) return;
+        button.setAttribute("aria-busy", "true");
+        resetCopy();
         const guideUrl = link.href;
 
         try {
@@ -222,14 +230,17 @@ const guideSteps = [
           if (!response.ok) throw new Error("Guide could not be loaded.");
           const instructions = await response.text();
           await navigator.clipboard.writeText(instructions);
-          if (status) status.textContent = "Copied.";
+          showCopied("instructions");
         } catch {
           try {
             await navigator.clipboard.writeText(guideUrl);
-            if (status) status.textContent = "Copied the guide link.";
+            showCopied("link");
           } catch {
-            if (status) status.textContent = "Open the guide link to copy it.";
+            status.classList.remove("sr-only");
+            status.textContent = "Open the guide link to copy it.";
           }
+        } finally {
+          button.removeAttribute("aria-busy");
         }
       });
     })();

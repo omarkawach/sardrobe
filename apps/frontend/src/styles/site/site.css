@@ -368,7 +368,6 @@
 }
 
 .hero__summary,
-.feature-item__description,
 .closing__copy {
   margin: 0;
   color: var(--landing-muted);
@@ -454,238 +453,95 @@
   background-color: #746f66;
 }
 
-.features {
-  display: grid;
-  gap: clamp(2.2rem, 4vw, 3.2rem);
+.guide-heading {
+  margin: 0 0 clamp(1.25rem, 2vw, 2rem);
+  font: 400 clamp(1.75rem, 3.5vw, 3rem)/1.15 var(--sardrobe-font-family);
 }
 
-.section-heading__title.guide-heading {
-  max-inline-size: 100%;
-  font-family: var(--sardrobe-font-family);
+.guide {
+  --guide-gap: clamp(1.25rem, 2.3vw, 2rem);
+  padding: var(--guide-gap);
+  border-color: var(--landing-line);
+  border-radius: var(--sardrobe-border-radius-xl);
+  box-shadow: none;
 }
 
-.section-heading {
-  display: grid;
-  gap: 0.9rem;
-  max-inline-size: 42rem;
+[data-theme='light'] .guide {
+  background-color: var(--landing-surface-strong);
 }
 
-.section-heading__copy {
-  margin: 0;
-  color: var(--landing-muted);
-  font-size: 1.02rem;
-  line-height: 1.7;
-}
-
-.section-heading__separator {
-  margin-top: 0.25rem;
-}
-
-.feature-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-}
-
-.feature-item {
-  display: grid;
-  gap: 0.85rem;
-  align-content: start;
-  min-block-size: 100%;
-}
-
-.feature-item__badge {
-  justify-self: start;
-}
-
-.feature-item__title {
-  margin: 0;
-  color: var(--landing-ink);
-  font-family: var(--sardrobe-font-family-heading);
-  font-size: clamp(1.4rem, 1.15rem + 0.35vw, 1.8rem);
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.2;
-  text-wrap: balance;
-}
-
-.guide-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.85fr);
-  gap: clamp(2rem, 5vw, 4rem);
-  align-items: center;
-}
-
-.guide-preview {
-  position: relative;
-  margin: 0;
-  isolation: isolate;
-  aspect-ratio: 16 / 11;
-}
-
-.guide-preview__shot {
-  position: absolute;
-  display: block;
-  block-size: auto;
-  border-radius: 1.1rem;
-  border: 1px solid color-mix(in oklab, var(--landing-line), var(--landing-ink) 10%);
-  box-shadow: 0 1.4rem 2.6rem rgb(53 34 8 / 0.14);
-  background-color: #746f66;
-}
-
-.guide-preview__shot--back {
-  inline-size: 72%;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  z-index: 1;
-  rotate: -2.5deg;
-}
-
-.guide-preview__shot--front {
-  inline-size: 64%;
-  inset-block-end: 0;
-  inset-inline-end: 0;
-  z-index: 2;
-  rotate: 2.5deg;
+[data-theme='light'] .guide-agent__actions > :is(a, button) {
+  background-color: var(--landing-surface);
 }
 
 .guide-steps {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.9rem, 2vw, 1.25rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--guide-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.guide-step {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 1rem;
-  align-content: start;
-  padding: clamp(1.25rem, 2.5vw, 1.6rem);
-  border-radius: 1rem;
-  border: 1px solid var(--landing-line);
-  background: var(--landing-surface);
-  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.guide-step:hover {
-  border-color: color-mix(in oklab, var(--landing-line), var(--landing-ink) 22%);
-  transform: translateY(-2px);
-  box-shadow: 0 0.9rem 1.8rem rgb(53 34 8 / 0.08);
-}
-
-.guide-step--automate {
-  grid-column: 1 / -1;
-  border-color: color-mix(in oklab, var(--landing-accent), transparent 55%);
-  background: color-mix(in oklab, var(--landing-surface), var(--landing-accent) 6%);
-}
-
-.guide-step__num {
-  display: grid;
-  place-items: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
-  border-radius: 50%;
-  background: var(--landing-accent);
-  color: var(--landing-button-text);
-  font-family: var(--sardrobe-font-family-heading);
-  font-size: 1.1rem;
-  line-height: 1;
-}
-
-.guide-step__body {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.guide-step__heading {
+.guide h3 {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.7rem;
-}
-
-.guide-step__badge {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 1.65rem;
-  padding-inline: 0.65rem;
-  border: 1px solid color-mix(in oklab, var(--landing-accent), transparent 52%);
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--landing-accent), transparent 90%);
-  color: color-mix(in oklab, var(--landing-accent), var(--landing-ink) 38%);
-  font-size: 0.76rem;
-  font-weight: 850;
-  letter-spacing: 0.035em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.guide-step h3 {
+  gap: .6rem;
   margin: 0;
-  color: var(--landing-ink);
-  font-size: clamp(1.05rem, 0.98rem + 0.22vw, 1.2rem);
-  font-weight: 800;
-  line-height: 1.25;
+  font: 400 1.2rem/1.4 var(--sardrobe-font-family);
 }
 
-.guide-step p {
-  margin: 0;
+.guide p {
+  margin: .45rem 0 0;
   color: var(--landing-muted);
-  font-size: 0.98rem;
   line-height: 1.55;
+  text-wrap: pretty;
 }
 
-.guide-step__actions {
+.guide-agent__actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  padding-block-start: 0.55rem;
+  gap: .65rem;
+  flex-wrap: wrap;
+  margin-block-start: .75rem;
 }
 
-.guide-step__link,
-.guide-step__copy {
+.guide-agent__link,
+.guide-agent__copy {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 2.75rem;
-  padding-inline: 0.95rem;
-  border-radius: 0.5rem;
-  font: inherit;
-  font-size: 0.94rem;
-  font-weight: 400;
+  gap: .4rem;
+  min-block-size: 2.5rem;
+  padding-inline: .85rem;
+  border: 1px solid var(--control-stroke);
+  border-radius: var(--sardrobe-border-radius-lg);
+  color: var(--landing-ink);
+  font: 400 .94rem/1.4 var(--sardrobe-font-family);
   text-decoration: none;
 }
 
-.guide-step__link {
-  border: 1px solid transparent;
-  background: var(--landing-accent);
-  color: var(--landing-button-text);
+.guide-agent__link:hover,
+.guide-agent__copy:hover {
+  border-color: var(--field-stroke);
+  background: var(--landing-surface-strong);
 }
 
-.guide-step__link:hover {
-  background: var(--landing-accent-hover);
+.guide-agent__copy {
+  min-inline-size: 6.5rem;
+  padding-inline: .6rem;
 }
 
-.guide-step__copy {
-  border: 1px solid color-mix(in oklab, var(--landing-line), var(--landing-ink) 26%);
-  background: transparent;
-  color: var(--landing-ink);
-  cursor: pointer;
+.guide-agent__copy:not([data-copied]) .lucide-check,
+.guide-agent__copy[data-copied] .lucide-copy,
+.guide-agent__copy[data-copied="link"] .lucide-check {
+  display: none;
 }
 
-.guide-step__copy:hover {
-  border-color: color-mix(in oklab, var(--landing-line), var(--landing-ink) 42%);
-  background: color-mix(in oklab, var(--landing-surface), transparent 12%);
-}
-
-.guide-step__copy-status {
-  min-inline-size: 4.5rem;
+.guide-agent__copy-status {
+  flex-basis: 100%;
   color: var(--landing-muted);
-  font-size: 0.9rem;
+  font-size: .875rem;
 }
 
 .closing__panel {
@@ -814,23 +670,33 @@
   margin: 0;
 }
 
-@media (max-width: 70rem) {
-  .features {
-    gap: clamp(1.1rem, 2.4vw, 1.6rem);
+@media (min-width: 56rem) and (max-width: 70rem) {
+  .hero__action.button,
+  .hero__demo-link {
+    min-inline-size: 0;
+    padding-inline: .75rem;
+    font-size: .94rem;
   }
 
-  .hero,
-  .feature-list,
-  .guide-intro {
-    grid-template-columns: 1fr;
+  .hero__actions {
+    gap: .6rem;
   }
 
-  .guide-intro {
-    align-items: start;
+  .hero__summary {
+    line-height: 1.55;
   }
+}
 
-  .guide-preview {
-    display: none;
+@media (max-width: 62rem) {
+  .guide-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 56rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2rem;
   }
 }
 
@@ -854,22 +720,15 @@
     inline-size: 100%;
   }
 
-  .guide-preview {
-    display: none;
-  }
-
   .guide-steps {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .guide-step__actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .guide-step__link,
-  .guide-step__copy {
-    inline-size: 100%;
+  .guide-agent__link,
+  .guide-agent__copy {
+    min-block-size: 2.75rem;
+    padding-inline: .6rem;
+    font-size: .875rem;
   }
 
   .closing__actions {
@@ -930,10 +789,8 @@
   .hero__visual,
   .site-header__cta,
   .hero__demo-link,
-  .guide-step__link,
-  .guide-step__copy,
-  .guide-step__badge,
-  .feature-item,
+  .guide-agent__link,
+  .guide-agent__copy,
   .site-user-menu__trigger,
   .site-user-menu__popup,
   .site-user-menu__popup .menu__item {

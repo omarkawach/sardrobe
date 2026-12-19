@@ -42,7 +42,7 @@ try {
   await expect(ownerPage.getByRole('heading', { name: 'Wardrobe', exact: true })).toBeVisible()
   await checkRegularControls(ownerPage, '.closet-nav-item, .closet-library__actions .button, .closet-search .input')
   await guestPage.goto(app.origin + '/')
-  await checkRegularControls(guestPage, '.button, .hero__demo-link, .guide-step__link, .guide-step__copy')
+  await checkRegularControls(guestPage, '.button, .hero__demo-link, .guide-agent__link, .guide-agent__copy, .site-footer__bmc')
   const wardrobePanel = await ownerPage.locator('.closet-library__panel').boundingBox()
   const photos = await ownerPage.evaluate(() => ['#d02020', '#2020d0'].map((color) => {
     const canvas = document.createElement('canvas')
