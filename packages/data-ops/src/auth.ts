@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth'
 import type { BetterAuthOptions } from 'better-auth'
+import { dash } from '@better-auth/infra'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import * as schema from './auth-schema'
 import { getDb } from './db/database'
@@ -9,12 +10,14 @@ export interface AuthRuntimeConfig {
   baseURL: string
   googleClientId: string
   googleClientSecret: string
+  dashboardApiKey?: string
 }
 
 type SecretBinding = string | { get(): Promise<string> }
 
 export interface AuthEnvShape {
   BETTER_AUTH_SECRET: SecretBinding
+  BETTER_AUTH_API_KEY?: SecretBinding
   BETTER_AUTH_URL?: string
   GOOGLE_CLIENT_ID: SecretBinding
   GOOGLE_CLIENT_SECRET: SecretBinding
@@ -24,6 +27,23 @@ const SHARED_TRUSTED_ORIGINS = ['http://localhost:4321', 'http://127.0.0.1:4321'
 
 function normalizeBaseURL(baseURL: string) {
   return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
+}
+
+// Signup charts count existing users by createdAt. Keep Dash's signed read
+// endpoints without enabling user administration or per-user event exports.
+function signupDashboard(apiKey: string) {
+  const { id, version, endpoints } = dash({ apiKey })
+  return {
+    id,
+    version,
+    endpoints: {
+      getDashValidate: endpoints.getDashValidate,
+      getDashConfig: endpoints.getDashConfig,
+      dashGetUserStats: endpoints.dashGetUserStats,
+      dashGetUserGraphData: endpoints.dashGetUserGraphData,
+      dashGetUserRetentionData: endpoints.dashGetUserRetentionData,
+    },
+  }
 }
 
 export function createBetterAuth(
@@ -40,6 +60,7 @@ export function createBetterAuth(
     appName: 'Sardrobe',
     baseURL,
     basePath: '/api/auth',
+    plugins: config.dashboardApiKey ? [signupDashboard(config.dashboardApiKey)] : [],
     trustedOrigins,
     emailAndPassword: {
       enabled: false,
@@ -111,9 +132,13 @@ export async function getAuthConfigFromEnv(env: AuthEnvShape): Promise<AuthRunti
 
 export async function getAuth(
   env: AuthEnvShape,
-  overrides?: Partial<Pick<AuthRuntimeConfig, 'baseURL'>>,
+  overrides?: { baseURL?: string; dashboard?: boolean },
 ) {
   const config = await getAuthConfigFromEnv(env)
+  // A missing or unavailable dashboard secret must never block sign-in.
+  if (overrides?.dashboard && env.BETTER_AUTH_API_KEY) {
+    config.dashboardApiKey = (await resolveSecretValue(env.BETTER_AUTH_API_KEY)).trim()
+  }
 
   return createBetterAuth(
     drizzleAdapter(getDb(), {
@@ -122,7 +147,7 @@ export async function getAuth(
     }),
     {
       ...config,
-      ...overrides,
+      baseURL: overrides?.baseURL ?? config.baseURL,
     },
   )
 }

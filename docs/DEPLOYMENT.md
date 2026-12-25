@@ -38,6 +38,12 @@ The frontend forwards the trusted public host to the private backend, and Better
 
 Reference: [Better Auth's Google provider guide](https://better-auth.com/docs/authentication/google).
 
+### Optional signup dashboard
+
+To enable [Better Auth Dashboard](https://better-auth.com/docs/infrastructure/plugins/dashboard), bind the project's `BETTER_AUTH_API_KEY` as a backend secret only in the target environment. Keep it separate from `BETTER_AUTH_SECRET`. Set the dashboard base URL to `https://YOUR-DOMAIN/api/auth` and retry the connection after deployment.
+
+Sardrobe exposes signed verification, configuration and aggregate statistics endpoints. Signup charts use the creation dates of existing accounts. This setup does not enable dashboard account management, individual event exports or a new database table. An unsigned request to `/api/auth/dash/validate` should return 401 when configured and 404 when disabled.
+
 ## 3. Prepare the background-removal model
 
 The pretrained checkpoint and generated ONNX file are intentionally not committed. The upstream project does not state a separate license for its externally hosted checkpoint, so obtain it from the DIS authors and review the terms before redistributing it.

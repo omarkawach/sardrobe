@@ -22,6 +22,7 @@
     "db:migrate:sardrobe:production": "wrangler d1 migrations apply DB --config ../../apps/backend/wrangler.sardrobe.jsonc --env production --remote"
   },
   "dependencies": {
+    "@better-auth/infra": "0.4.36",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "kysely": "^0.29.9",

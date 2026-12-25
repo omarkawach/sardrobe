@@ -2625,7 +2625,10 @@ app.delete('/api/account', async (c) => {
 app.all('/api/auth/*', async (c) => {
   const path = c.req.path
   const signingOutUser = path === '/api/auth/sign-out' ? await resolveUser(c) : null
-  const auth = await getAuth(c.env, { baseURL: getPublicOrigin(c.req.raw, c.env.BETTER_AUTH_URL) })
+  const auth = await getAuth(c.env, {
+    baseURL: getPublicOrigin(c.req.raw, c.env.BETTER_AUTH_URL),
+    dashboard: path.startsWith('/api/auth/dash/'),
+  })
   const response = await auth.handler(c.req.raw)
 
   if (path.startsWith('/api/auth/callback/')) {
