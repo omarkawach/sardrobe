@@ -153,14 +153,6 @@ export default defineConfig({
             'x-forwarded-proto': 'http',
           },
         },
-        // Keep local browser testing same-origin. The production model host is
-        // intentionally separate, but its immutable manifest/ONNX assets do
-        // not need to expose localhost through CORS just to support dev.
-        '/local-models': {
-          target: 'https://models.sardrobe.com',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/local-models/, ''),
-        },
       },
     },
   },

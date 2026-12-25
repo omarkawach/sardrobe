@@ -4,7 +4,7 @@ export const ModelManifestSchema = z
   .object({
     /** Schema version of this manifest document, not the model. */
     schemaVersion: z.literal(1),
-    /** Human-facing model release identifier, e.g. "isnet-general-use-1024-v1". */
+    /** Human-facing model release identifier, e.g. "example-1024-v1". */
     modelId: z.string().min(1),
     /** Model filename, resolved relative to the manifest URL. */
     modelFile: z.string().min(1),

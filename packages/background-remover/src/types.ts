@@ -23,7 +23,7 @@ export interface BackgroundRemovalProgress {
 }
 
 export interface RemoveBackgroundOptions {
-  /** URL of the versioned model manifest (JSON). */
+  /** URL of the pinned U²-NetP file or a versioned model manifest (JSON). */
   manifestUrl: string
   /** Base URL of the same-origin ONNX Runtime WASM/MJS assets directory. */
   wasmBaseUrl: string

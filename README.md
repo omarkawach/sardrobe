@@ -142,7 +142,7 @@ The browser cache stores the model files. On-device planning AI is not available
 
 7. Open [http://localhost:4321](http://localhost:4321).
 
-`pnpm dev` also serves the exported background-removal model on port 8790. If `packages/background-remover/tooling/build` does not contain the model files, use the [model tooling instructions](packages/background-remover/tooling/README.md).
+`pnpm dev` also serves the U²-NetP and clothing models on port 8790. If `packages/background-remover/tooling/build` does not contain the model files, use the [model tooling instructions](packages/background-remover/tooling/README.md).
 
 The [`.mcp.json`](.mcp.json) file is for compatible coding agents. It connects an agent to documentation for Better Auth, Astro, Cloudflare, and Chrome DevTools. Sardrobe does not use this file at runtime.
 
@@ -154,7 +154,7 @@ The instructions include these tasks:
 
 - provision a D1 database and an R2 media bucket;
 - configure Google OAuth and Better Auth;
-- export and upload the background-removal model;
+- verify and upload the image models;
 - apply database migrations;
 - deploy the Workers;
 - configure custom domains;
@@ -179,7 +179,7 @@ The public `wrangler.jsonc` files do not contain Sardrobe account IDs, resource 
 - `apps/frontend`: Astro site, React application, frontend Worker, and model route
 - `apps/backend`: Hono API Worker
 - `packages/data-ops`: Better Auth configuration, Drizzle schema, and D1 migrations
-- `packages/background-remover`: Browser runtime and model export tools
+- `packages/background-remover`: Browser runtime and local model server
 - `packages/design-tokens`: Shared design tokens
 - `packages/react-components`: Shared React components
 

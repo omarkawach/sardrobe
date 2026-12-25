@@ -188,10 +188,10 @@ export function isHeicImageFile(file: File) {
   return file.type === 'image/heic' || file.type === 'image/heif' || heicImageExtensionPattern.test(file.name)
 }
 
-export async function decodeUpload(file: File, compact: boolean) {
+export async function decodeUpload(file: File, mobile: boolean) {
   const { decodeBlob } = await import('@sardrobe/background-remover')
   try {
-    return await decodeBlob(file, compact ? 3072 : 3840)
+    return await decodeBlob(file, mobile ? 3072 : 3840)
   } catch (error) {
     if (isHeicImageFile(file)) throw new Error(heicUnsupportedMessage, { cause: error })
     throw error
@@ -318,24 +318,7 @@ export function backgroundRemovalProgressLabel(event: BackgroundRemovalProgress)
   return labels[event.stage]
 }
 
-function removalModelUrl(compact: boolean) {
-  if (compact) return new URL('/models/u2netp-320-v1/u2netp.onnx', window.location.origin).href
-  const configuredManifestUrl = import.meta.env.PUBLIC_BACKGROUND_REMOVAL_MANIFEST_URL
-
-  if (!configuredManifestUrl) {
-    throw new Error('Background removal is not configured (missing PUBLIC_BACKGROUND_REMOVAL_MANIFEST_URL).')
-  }
-
-  const configuredUrl = new URL(configuredManifestUrl, window.location.origin)
-  const manifestUrl = import.meta.env.DEV
-    && /^(?:localhost|127\.0\.0\.1)$/.test(window.location.hostname)
-    && configuredUrl.origin !== window.location.origin
-    ? new URL(`/local-models${configuredUrl.pathname}${configuredUrl.search}`, window.location.origin).toString()
-    : configuredUrl.toString()
-  return manifestUrl
-}
-
-type RemovalResult = { bitmap: ImageBitmap; matte: ImageData }
+type RemovalResult = { bitmap: ImageBitmap; matte: ImageData; overlay?: ImageData; mirrored: boolean }
 
 // The upload queue is serial. Reuse the session inside a batch and release
 // the worker when the queue drains, a draft is discarded or a pass stalls.
@@ -347,8 +330,7 @@ export class BackgroundRemover {
     this.worker = undefined
   }
 
-  async remove(source: ImageBitmap, name: string, compact: boolean, signal: AbortSignal, onProgress: (event: BackgroundRemovalProgress) => void) {
-    const manifestUrl = removalModelUrl(compact)
+  async remove(source: ImageBitmap, name: string, mobile: boolean, signal: AbortSignal, onProgress: (event: BackgroundRemovalProgress) => void) {
     let output: RemovalResult
     const listeners = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -371,7 +353,7 @@ export class BackgroundRemover {
           } else if (data.error) fail()
           else resolve(data)
         }
-        worker.postMessage({ bitmap: source, compact, manifestUrl }, [source])
+        worker.postMessage({ bitmap: source }, [source])
       })
     } catch (error) {
       this.close()
@@ -381,8 +363,8 @@ export class BackgroundRemover {
       listeners.abort()
       if (this.worker) this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null
     }
-    if (compact) this.close()
-    const { bitmap, matte } = output
+    if (mobile) this.close()
+    const { bitmap, matte, overlay, mirrored } = output
     const canvas = document.createElement('canvas')
     try {
       signal.throwIfAborted()
@@ -392,9 +374,10 @@ export class BackgroundRemover {
       if (!ctx) throw new Error('Could not prepare cutout')
       ctx.drawImage(bitmap, 0, 0)
       bitmap.close()
-      // Remove isolated fragments at model resolution before native scaling.
-      // Avoid two full-photo integer buffers and an intermediate WebP encode.
-      const cleanup = keepLargestVisibleAlphaComponent(matte)
+      // The worker already selected the subject, including matching pairs.
+      let visible = 0
+      for (let i = 3; i < matte.data.length; i += 4) if (matte.data[i] > alphaVisibleThreshold) visible++
+      const tinySubjectWarning = visible > 0 && visible < matte.width * matte.height * tinySubjectVisibleRatioThreshold
       const mask = document.createElement('canvas')
       mask.width = matte.width
       mask.height = matte.height
@@ -404,9 +387,17 @@ export class BackgroundRemover {
       ctx.globalCompositeOperation = 'destination-in'
       ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
       onProgress({ stage: 'encode', ratio: 0.92 })
+      // Preserve an undo point for inferred sleeves. Only the new pixels
+      // come from the small overlay, never the original garment artwork.
+      const before = mirrored ? await canvasToWebp(canvas, name) : undefined
+      signal.throwIfAborted()
+      if (overlay) {
+        layer.putImageData(overlay, 0, 0)
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
+      }
       const result = await canvasToWebp(canvas, name)
-      return { ...result, tinySubjectWarning: cleanup.componentCount > 1 && cleanup.keptVisiblePixelRatio > 0 &&
-        cleanup.keptVisiblePixelRatio < tinySubjectVisibleRatioThreshold }
+      return { ...(before ?? result), tinySubjectWarning, repair: before ? result : undefined }
     } finally {
       bitmap.close()
       canvas.width = canvas.height = 0

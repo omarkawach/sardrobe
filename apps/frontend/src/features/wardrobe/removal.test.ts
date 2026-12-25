@@ -6,7 +6,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function startRemoval() {
+function startRemoval(mobile = true) {
   const terminate = vi.fn()
   const postMessage = vi.fn()
   vi.stubGlobal('window', { location: { origin: 'https://wardrobe.test' } })
@@ -17,13 +17,13 @@ function startRemoval() {
   const remover = new BackgroundRemover()
   const controller = new AbortController()
   const bitmap = {} as ImageBitmap
-  const result = remover.remove(bitmap, 'shirt.jpg', true, controller.signal, vi.fn())
+  const result = remover.remove(bitmap, 'shirt.jpg', mobile, controller.signal, vi.fn())
   return { result, controller, postMessage, terminate }
 }
 
-it('uses the compact model and terminates active removal when a mobile draft is discarded', async () => {
-  const { result, controller, postMessage, terminate } = startRemoval()
-  expect(postMessage.mock.calls[0][0].manifestUrl).toBe('https://wardrobe.test/models/u2netp-320-v1/u2netp.onnx')
+it.each([true, false])('uses the same worker and cancels discarded drafts (mobile %s)', async mobile => {
+  const { result, controller, postMessage, terminate } = startRemoval(mobile)
+  expect(postMessage.mock.calls[0][0]).toEqual({ bitmap: {} })
   controller.abort()
   await expect(result).rejects.toThrow()
   expect(terminate).toHaveBeenCalledOnce()

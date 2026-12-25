@@ -2,7 +2,7 @@
   "name": "@sardrobe/background-remover",
   "version": "0.0.0",
   "private": true,
-  "description": "In-browser garment background removal for Sardrobe, powered by a DIS ISNet ONNX model running on ONNX Runtime Web (WebGPU with WASM fallback).",
+  "description": "In-browser garment background removal for Sardrobe, powered by U²-NetP on ONNX Runtime Web.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -12,13 +12,8 @@
   "files": [
     "src",
     "tooling/README.md",
-    "tooling/pyproject.toml",
-    "tooling/uv.lock",
-    "tooling/export_isnet_onnx.py",
-    "tooling/validate_onnx.py",
     "tooling/build_manifest.mjs",
     "tooling/serve_model.mjs",
-    "tooling/dis/isnet.py",
     "NOTICE"
   ],
   "scripts": {

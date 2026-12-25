@@ -31,7 +31,7 @@ import {
   summarizeDraftCounts,
 } from './import-processing'
 
-export function useImportDrafts(refreshItems: () => Promise<void>, compact: boolean) {
+export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boolean) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const draftsRef = useRef<ImportDraft[]>([])
   const processingQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -267,7 +267,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, compact: bool
 
     let bitmap: ImageBitmap | undefined
     try {
-      bitmap = await decodeUpload(file, compact)
+      bitmap = await decodeUpload(file, mobile)
       const { precut: hasPrecutAlpha, hint, clothing } = inspectBitmap(bitmap, detector ? clothingSample : undefined)
 
       if (!draftsRef.current.some((draft) => draft.id === draftId)) {
@@ -276,16 +276,17 @@ export function useImportDrafts(refreshItems: () => Promise<void>, compact: bool
 
       const controller = new AbortController()
       checking.current = { id: draftId, controller }
-      if (compact && !hasPrecutAlpha) detector?.close()
-      const webp = hasPrecutAlpha
-        ? await bitmapToWebp(bitmap, file.name)
-        : await remover.remove(bitmap, file.name, compact, controller.signal, progress => {
+      if (mobile && !hasPrecutAlpha) detector?.close()
+      const removal = hasPrecutAlpha
+        ? null
+        : await remover.remove(bitmap, file.name, mobile, controller.signal, progress => {
           updateDrafts(current => current.map(draft => draft.id === draftId ? {
             ...draft,
             progress: Math.max(draft.progress, progress.ratio * 0.95),
             message: backgroundRemovalProgressLabel(progress),
           } : draft))
         })
+      const webp = removal ?? await bitmapToWebp(bitmap, file.name)
       let cleaned = null
       if (detector && clothing && draftsRef.current.some(draft => draft.id === draftId)) {
         updateDrafts(current => current.map(draft => draft.id === draftId
@@ -304,8 +305,10 @@ export function useImportDrafts(refreshItems: () => Promise<void>, compact: bool
       }
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
       const original = { ...webp, url: URL.createObjectURL(webp.file) }
-      const cutout = cleaned?.result ? { ...cleaned.result, url: URL.createObjectURL(cleaned.result.file) } : original
+      const proposed = cleaned ? cleaned.result : removal?.repair
+      const cutout = proposed ? { ...proposed, url: URL.createObjectURL(proposed.file) } : original
       const message = cleaned ? (cleaned.result ? 'Clothing isolated. ' : '') + cleaned.hint
+        : proposed ? 'A sleeve was mirrored. Check both sides before saving.'
         : webp.tinySubjectWarning ? 'Tiny subject detected. Try a closer photo.'
         : hint || (hasPrecutAlpha ? 'Precut image detected.' : 'Cutout ready.')
 
@@ -316,7 +319,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, compact: bool
                 ...draft,
                 cutout,
                 outfitDetected: cleaned?.outfitDetected ?? false,
-                beforeCleanup: cleaned?.result ? original : undefined,
+                beforeCleanup: proposed ? original : undefined,
                 status: 'ready',
                 progress: 1,
                 failureStage: null,

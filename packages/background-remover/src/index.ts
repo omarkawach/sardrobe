@@ -9,6 +9,6 @@ export {
 } from './types'
 export { type ModelManifest, ModelManifestSchema, parseManifest } from './manifest'
 export { createClothingSegmenter } from './clothing'
-export { foregroundMask } from './remove-background'
+export { foregroundMask, u2netpPath } from './remove-background'
 export { normalizeMask } from './image-ops'
 export { decodeBlob } from './image-io'

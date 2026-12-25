@@ -26,8 +26,8 @@ async function loadModelUncached(
   onDownloadProgress?: (received: number, total: number) => void,
 ): Promise<LoadedModel> {
   try {
-    const manifest = new URL(manifestUrl).pathname === '/models/u2netp-320-v1/u2netp.onnx'
-      ? compactModel
+    const manifest = new URL(manifestUrl).pathname === u2netpPath
+      ? u2netp
       : await fetchManifest(manifestUrl)
     const bytes = await fetchModelBytes(manifest, manifestUrl, onDownloadProgress)
     return { manifest, modelUrl: resolveModelUrl(manifest, manifestUrl), bytes }
@@ -68,13 +68,15 @@ export async function removeBackground(
 }
 
 // The compact graph and its normalization are pinned together. See NOTICE.
-const compactModel: ModelManifest = {
+const u2netp: ModelManifest = {
   schemaVersion: 1, modelId: 'u2netp-320-v1', modelFile: 'u2netp.onnx',
   inputName: 'input.1', outputName: '1959', resolution: 320, byteSize: 4574861,
   sha256: '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8',
 }
 
-export function mobileTensor(data: Uint8ClampedArray) {
+export const u2netpPath = `/models/${u2netp.modelId}/${u2netp.modelFile}`
+
+export function u2netpTensor(data: Uint8ClampedArray) {
   const count = data.length / 4
   const input = new Float32Array(count * 3)
   let peak = 1
@@ -99,8 +101,8 @@ export async function foregroundMask(bitmap: ImageBitmap, options: RemoveBackgro
   )
   progress('preprocess', 0.45)
   const square = rasterizeToSquare(bitmap, manifest.resolution)
-  const tensor = manifest.modelId === compactModel.modelId
-    ? mobileTensor(square.data)
+  const tensor = manifest.modelId === u2netp.modelId
+    ? u2netpTensor(square.data)
     : buildInputTensor(square.data, manifest.resolution)
 
   progress('init-session', 0.5)

@@ -9,14 +9,14 @@ import {
 } from '../src/pipeline'
 import { BackgroundRemovalError, type ResolvedBackend } from '../src/types'
 import type { ModelManifest } from '../src/manifest'
-import { mobileTensor } from '../src/remove-background'
+import { u2netpTensor } from '../src/remove-background'
 
 it('normalizes the compact model by the peak RGB value, excluding alpha', () => {
-  const tensor = mobileTensor(new Uint8ClampedArray([100, 50, 0, 255, 20, 0, 100, 255]))
+  const tensor = u2netpTensor(new Uint8ClampedArray([100, 50, 0, 255, 20, 0, 100, 255]))
   expect(tensor[0]).toBeCloseTo((1 - 0.485) / 0.229)
   expect(tensor[2]).toBeCloseTo((0.5 - 0.456) / 0.224)
   expect(tensor[5]).toBeCloseTo((1 - 0.406) / 0.225)
-  expect(mobileTensor(new Uint8ClampedArray(4)).every(Number.isFinite)).toBe(true)
+  expect(u2netpTensor(new Uint8ClampedArray(4)).every(Number.isFinite)).toBe(true)
 })
 
 const manifest: ModelManifest = {

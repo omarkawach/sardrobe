@@ -44,7 +44,7 @@ const server = createServer((request, response) => {
 
   if (!staysInBuildDirectory || !supportedFile || !existsSync(filePath) || !statSync(filePath).isFile()) {
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('Model file not found. Export the model first; see tooling/README.md.\n')
+    response.end('Model file not found. Download the model first, see tooling/README.md.\n')
     return
   }
 
@@ -64,5 +64,5 @@ const server = createServer((request, response) => {
 })
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Background-removal model: http://localhost:${port}/manifest.json`)
+  console.log(`Background-removal model: http://localhost:${port}/u2netp-320-v1/u2netp.onnx`)
 })
