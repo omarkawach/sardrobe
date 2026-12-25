@@ -50,8 +50,12 @@ export class ClothingDetector {
   prepare() {
     clearTimeout(this.idle)
     this.worker ??= new Worker(new URL('./cleanup.worker.ts', import.meta.url), { type: 'module' })
-    this.idle = setTimeout(() => this.close(), 90000)
     return this.worker
+  }
+
+  closeWhenIdle() {
+    clearTimeout(this.idle)
+    if (this.worker) this.idle = setTimeout(() => this.close(), 90000)
   }
 
   async detect(input: Blob | ImageData, signal: AbortSignal): Promise<Mask | null> {
@@ -69,7 +73,6 @@ export class ClothingDetector {
     }
     signal.throwIfAborted()
     const worker = this.prepare()
-    clearTimeout(this.idle)
     const listeners = new AbortController()
     try {
       return await new Promise<Mask | null>((resolve, reject) => {
@@ -86,7 +89,6 @@ export class ClothingDetector {
     } finally {
       listeners.abort()
       worker.onmessage = worker.onerror = worker.onmessageerror = null
-      if (this.worker) this.idle = setTimeout(() => this.close(), 90000)
     }
   }
 

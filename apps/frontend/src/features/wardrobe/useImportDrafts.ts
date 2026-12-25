@@ -240,6 +240,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
           setImportMessageTone(currentDrafts.some((draft) => draft.status === 'failed') ? 'error' : 'ready')
         }
       })
+      .finally(() => detectorRef.current?.closeWhenIdle())
   }
 
   async function processDraftFile(draftId: string, file: File, detector: ClothingDetector | null, skipChecks: () => void) {
