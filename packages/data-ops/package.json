@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@better-auth/infra": "0.4.36",
-    "better-auth": "^1.7.30",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "kysely": "^0.29.9",
     "kysely-d1": "^0.4.0",

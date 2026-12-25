@@ -58,7 +58,9 @@ describe('signup dashboard', () => {
     const config = await request('dash/config', bindings, token)
     expect(config.status).toBe(200)
     const settings = await config.json()
-    expect(settings).toMatchObject({ insights: { hasErrorURLConfigured: true } })
+    expect(settings).toMatchObject({
+      insights: { hasErrorURLConfigured: true, hasJoinsEnabled: true },
+    })
     expect(JSON.stringify(settings)).not.toContain(apiKey)
   })
 })

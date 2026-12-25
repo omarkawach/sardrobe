@@ -35,7 +35,7 @@
     "@w3c/webmcp-polyfill": "0.2.2",
     "astro": "catalog:",
     "astro-seo": "^1.2.0",
-    "better-auth": "^1.7.30",
+    "better-auth": "^1.7.32",
     "lucide-react": "^1.92.0",
     "medium-zoom": "1.1.2",
     "react": "catalog:",

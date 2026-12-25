@@ -90,6 +90,7 @@ export function createBetterAuth(
       updateAge: 60 * 60 * 24,
     },
     advanced: {
+      database: { joins: true },
       useSecureCookies,
       ipAddress: {
         ipAddressHeaders: ['cf-connecting-ip'],
