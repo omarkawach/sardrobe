@@ -1,9 +1,9 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle } from '@sardrobe/react-components'
 import { FlipHorizontal2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { cleanCutout, type CleanupTarget } from './cleanup'
+import { cleanCutout, readCutout, repairCutout, type CleanupTarget } from './cleanup'
 import type { CutoutState } from './domain'
-import { blobToWebp, imageHasPrecutAlpha, maxSourceFileBytes } from './import-processing'
+import { blobToWebp, inspectPhoto, maxSourceFileBytes } from './import-processing'
 
 type Result = Omit<CutoutState, 'url'>
 type Props = {
@@ -16,6 +16,8 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
   const [preview, setPreview] = useState<Result | null>(null)
   const [url, setUrl] = useState('')
   const [flipped, setFlipped] = useState(false)
+  const [beforeRepair, setBeforeRepair] = useState<{ preview: Result | null } | null>(null)
+  const [repairNote, setRepairNote] = useState('')
   const [busy, setBusy] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -55,14 +57,44 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
     setBusy(true)
     setError('')
     try {
-      if (file.size > maxSourceFileBytes || !['image/png', 'image/webp'].includes(file.type) || !await imageHasPrecutAlpha(file)) {
+      if (file.size > maxSourceFileBytes || !['image/png', 'image/webp'].includes(file.type) || !(await inspectPhoto(file)).precut) {
         setError('Choose a transparent PNG or WebP up to 12 MB.')
         return
       }
       setPreview(await blobToWebp(file, file.name))
       setFlipped(false)
+      setBeforeRepair(null)
+      setRepairNote('')
     } catch {
       setError('Couldn’t read that image. Choose another cutout.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function repair() {
+    if (busy || saving) return
+    setError('')
+    if (beforeRepair) {
+      setPreview(beforeRepair.preview)
+      setBeforeRepair(null)
+      setRepairNote('')
+      return
+    }
+    setBusy(true)
+    try {
+      const repaired = await repairCutout(preview?.file ?? await readCutout(target))
+      if (!repaired) {
+        setRepairNote('No matching sleeve or small gaps found. Try another photo with the whole item visible.')
+        return
+      }
+      setBeforeRepair({ preview })
+      setPreview(repaired.result)
+      setRepairNote(repaired.sleeve
+        ? 'Part of the opposite sleeve was mirrored. Check the shape and pattern.'
+        : 'Small gaps were filled from nearby fabric. Check the result.')
+    } catch {
+      setError('Couldn’t repair this cutout. The preview is unchanged.')
     } finally {
       setBusy(false)
     }
@@ -103,18 +135,22 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
           <div className="share-dialog__body">
             <div className="cleanup-comparison">
               <figure>
-                <figcaption>Current cutout</figcaption>
+                <figcaption>{target.kind === 'draft' && target.prepared ? 'Before cleanup' : 'Current cutout'}</figcaption>
                 <img src={target.url} alt="Current clothing cutout" />
               </figure>
               <figure>
                 <figcaption>Preview</figcaption>
                 {busy ? <span role="status">Preparing preview…</span> : preview && url ? (
                   <img src={url} alt="Proposed clothing cutout" style={{ transform: flipped ? 'scaleX(-1)' : undefined }} />
-                ) : <span role="status">{error ? 'No preview' : 'No wearer detected. Keep the cutout or choose a replacement.'}</span>}
+                ) : <span role="status">{error ? 'No preview' : 'No wearer detected. Try a repair or choose a replacement.'}</span>}
               </figure>
             </div>
             {error && <p className="share-error" role="alert">{error}</p>}
             <div className="cleanup-options">
+              <Button type="button" size="sm" color="neutral" variant="outline"
+                disabled={busy || saving} onClick={repair}>
+                {beforeRepair ? 'Undo repair' : 'Try repair'}
+              </Button>
               <input hidden ref={picker} type="file" accept="image/png,image/webp" aria-label="Replacement cutout"
                 onChange={event => {
                   const file = event.currentTarget.files?.[0]
@@ -129,6 +165,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
                 <FlipHorizontal2 size={16} aria-hidden="true" /> Flip horizontally
               </Button>}
             </div>
+            {repairNote && <p className="share-message" role="status">{repairNote}</p>}
             <details className="cleanup-rebuild">
               <summary>Missing part of the garment?</summary>
               <p>

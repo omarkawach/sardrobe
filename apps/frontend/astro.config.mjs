@@ -141,6 +141,10 @@ export default defineConfig({
         'Cross-Origin-Embedder-Policy': 'credentialless',
       },
       proxy: {
+        '/models/selfie-multiclass-256-v1/': {
+          target: 'http://localhost:8790',
+          rewrite: (path) => path.replace(/^\/models/, ''),
+        },
         '/api': {
           target: 'http://localhost:8787',
           changeOrigin: true,

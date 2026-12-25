@@ -55,6 +55,7 @@ export type ImportDraft = {
   fileSize: number
   originalUrl: string | null
   cutout: CutoutState | null
+  beforeCleanup?: CutoutState
   form: WardrobeFormState
   status: ImportDraftStatus
   progress: number

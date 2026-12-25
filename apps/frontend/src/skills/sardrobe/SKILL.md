@@ -35,7 +35,7 @@ Call `sardrobe_overview` with `{"includeLabels":true}` in the signed-in app for 
 
 For imports, upload through the Sardrobe interface first. Unsaved drafts live only in that tab. List drafts, inspect each image and update the metadata. Submit only after the user agrees.
 
-On desktop, use `action: "cleanup"` with `import_draft_mutate` and a ready `draftId`, or `wardrobe_item_mutate` and an `itemId`, when asked to isolate clothes being worn. This opens a local preview. Wait for the owner to apply or cancel before continuing. For a reconstructed flat lay, an image-capable agent can use the cutout returned by `image` with the owner's permission. Return a transparent PNG or WebP for **Choose replacement** and flag any inferred details.
+Check `cleanupApplied` and `message` on ready drafts for automatic isolation and photo warnings. On desktop, use `action: "cleanup"` with `import_draft_mutate` and a ready `draftId`, or `wardrobe_item_mutate` and an `itemId`, to open the local comparison. The owner can try a repair, flip the preview or choose a replacement. Wait for the owner to apply or cancel before continuing. For a reconstructed flat lay, an image-capable agent can use the cutout returned by `image` with the owner's permission. Return a transparent PNG or WebP for **Choose replacement** and flag any inferred details.
 
 When asked to label a wardrobe, include a short description of visible details. Check subcategories against the chosen category. Suggest seasons and occasions where the style or cut supports them, taking the owner's preferences into account. Leave uncertain fields blank. Use arrays for `season` and `occasion` and preserve existing selections unless the owner requests a change. Keep private notes untouched.
 

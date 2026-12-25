@@ -224,7 +224,7 @@ try {
     await page.route('**/_astro/cleanup.worker-*.js', async route => route.fulfill({
       response: await route.fetch(),
       contentType: 'text/javascript',
-      body: 'self.onmessage = () => self.postMessage({alpha:new Uint8ClampedArray(256 * 256).fill(255)})',
+      body: 'self.onmessage = () => self.postMessage({worn:true,alpha:new Uint8ClampedArray(256 * 256).fill(255)})',
     }))
     const cleanup = page.getByRole('dialog', { name: 'Clean up cutout' })
     const before = writes.length
@@ -455,9 +455,29 @@ try {
   assert.equal((await app.db.prepare('SELECT id FROM wardrobe_items WHERE id = ?').bind(saved[0].id).first()), null)
   assert.deepEqual((await call('wardrobe_items', { action: 'list' })).items.map((item) => item.id).sort(), saved.slice(1).map((item) => item.id).sort())
   if (!imageDirectory) {
-    // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
+    // Check automatic cleanup independently of optional planning AI.
     await page.setViewportSize({ width: 390, height: 740 })
     await page.goto(app.origin + '/app/#upload')
+    const photo = await page.evaluate(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 })
+      Object.defineProperty(navigator, 'deviceMemory', { value: 8 })
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 256
+      canvas.getContext('2d').fillRect(40, 25, 176, 200)
+      return canvas.toDataURL().split(',')[1]
+    })
+    const sample = { name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') }
+    const beforeCleanup = writes.length
+    await page.locator('input[type=file]').setInputFiles(sample)
+    await expect.poll(async () => (await call('import_drafts', { action: 'list' })).drafts[0]?.cleanupApplied).toBe(true)
+    await page.getByRole('tab', { name: 'Review', exact: true }).click()
+    await page.getByRole('button', { name: 'Undo cleanup' }).click()
+    const [restored] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(restored.cleanupApplied, false)
+    assert.equal(writes.length, beforeCleanup)
+    await call('import_draft_mutate', { action: 'discard', draftId: restored.id, confirm: true })
+
+    // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
     await page.evaluate(() => {
       const nativeExport = HTMLCanvasElement.prototype.toBlob
       HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {

@@ -162,3 +162,19 @@
   background: var(--landing-surface-strong);
   border-color: var(--field-stroke);
 }
+
+@media (max-width: 36rem) {
+  .cleanup-comparison {
+    gap: .5rem;
+  }
+
+  .cleanup-comparison :is(img, span) {
+    block-size: min(46vw, 32dvh);
+    padding: .2rem;
+  }
+
+  .cleanup-options .button,
+  .cleanup-dialog .share-dialog__footer .button {
+    min-block-size: 2.5rem;
+  }
+}

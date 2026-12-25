@@ -1,7 +1,7 @@
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import { Button } from '@sardrobe/react-components'
-import { Scissors } from 'lucide-react'
+import { Scissors, Undo2 } from 'lucide-react'
 import type { RefObject } from 'react'
 import { EditableNameTitle } from '../../components/closet/EditableNameTitle'
 import { ClosetEmptyState, ClosetPanel } from '../../components/closet/ClosetPrimitives'
@@ -27,6 +27,7 @@ import { draftImageLabel, draftImageUrl, draftStatusLabel } from './import-proce
 type ImportViewProps = {
   onCleanup?: (draft: ImportDraft) => void
   showPhotoTip: boolean
+  undoCleanup: (id: string) => void
   labelStatus?: LocalAiStatus
   atLimit: boolean
   limit: number
@@ -298,11 +299,21 @@ export function ImportView(props: ImportViewProps) {
               </figure>
             </div>
 
-            {props.onCleanup && selectedDraft.status === 'ready' && selectedDraft.cutout && (
-              <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
-                onClick={() => props.onCleanup?.(selectedDraft)}>
-                <Scissors size={15} aria-hidden="true" /> Clean up cutout
-              </Button>
+            {(props.onCleanup || selectedDraft.beforeCleanup) && selectedDraft.status === 'ready' && selectedDraft.cutout && (
+              <div className="cleanup-options">
+                {props.onCleanup && (
+                  <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
+                    onClick={() => props.onCleanup?.(selectedDraft)}>
+                    <Scissors size={15} aria-hidden="true" /> {selectedDraft.beforeCleanup ? 'Review cleanup' : 'Clean up cutout'}
+                  </Button>
+                )}
+                {selectedDraft.beforeCleanup && (
+                  <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
+                    onClick={() => props.undoCleanup(selectedDraft.id)}>
+                    <Undo2 size={15} aria-hidden="true" /> Undo cleanup
+                  </Button>
+                )}
+              </div>
             )}
             {selectedDraft.status === 'failed' ? (
               <div className="closet-draft-editor__result closet-draft-editor__result--error">

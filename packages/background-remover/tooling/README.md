@@ -112,3 +112,24 @@ using the commands in [`docs/DEPLOYMENT.md`](../../../docs/DEPLOYMENT.md).
 Keep the source checkpoint, conversion command, validation output, manifest,
 and SHA-256 together in the release record. The browser verifies both the byte
 length and checksum before creating an inference session.
+
+## Optional clothing isolation for worn photos
+
+The browser fetches a separate 16.5 MB ONNX model from the frontend Worker's existing `MODEL_ASSETS` bucket. No inference endpoint or language model is involved. The weights are [Google MediaPipe Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) converted to [ONNX by senty-au](https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX). Both model cards list Apache 2.0. See the package NOTICE for attribution.
+
+From the repository root, prepare and verify the pinned artifact for the local model server.
+
+```sh
+file=packages/background-remover/tooling/build/selfie-multiclass-256-v1/clothing.onnx
+mkdir -p "$(dirname "$file")"
+curl -fL https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX/resolve/6db8421a7150ac20558f2c24675078eb3a1a04d0/onnx/model.onnx -o "$file"
+echo "35ec1ecd9ee7f85073c99c00020b7f6751b69506eeacf683bc8665f6117f85b0  $file" | shasum -a 256 -c -
+```
+
+For a hosted instance, put the verified file under the matching key in your own model bucket. Substitute the bucket configured for the frontend. Serve its license and NOTICE alongside the model.
+
+```sh
+pnpm --filter @sardrobe/frontend exec wrangler r2 object put "sardrobe-models/selfie-multiclass-256-v1/clothing.onnx" --remote --file "../../$file" --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
+```
+
+The application checks size and SHA-256 before inference. Change the versioned object key and the pinned values together when replacing the model. Missing or corrupt weights leave the standard cutout usable.

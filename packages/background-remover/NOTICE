@@ -24,7 +24,7 @@ DIS (Dichotomous Image Segmentation) — ISNet architecture and model
 MediaPipe Selfie Multiclass (optional on-device clothing segmentation)
   Source: https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass
   ONNX conversion: https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX
-  License: Apache License 2.0. Weights are downloaded on demand.
+  License: Apache License 2.0. Weights are served separately from R2.
 
 onnxruntime-web
   License: MIT

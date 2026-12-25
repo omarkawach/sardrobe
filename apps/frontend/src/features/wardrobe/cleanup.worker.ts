@@ -6,7 +6,7 @@ let segmenter: Awaited<ReturnType<typeof createClothingSegmenter>>
 self.onmessage = async ({ data }: MessageEvent<ImageData>) => {
   try {
     segmenter ??= await createClothingSegmenter(wasm.href)
-    self.postMessage({ alpha: await segmenter(data) })
+    self.postMessage(await segmenter(data))
   } catch {
     self.postMessage({ error: true })
   }

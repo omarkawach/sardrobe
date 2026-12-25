@@ -737,6 +737,7 @@ function serializeAgentImportDraft(draft: ImportDraft) {
     fileName: draft.fileName,
     fileSize: draft.fileSize,
     status: draft.status,
+    cleanupApplied: Boolean(draft.beforeCleanup),
     failureStage: draft.failureStage,
     message: draft.message,
     error: draft.error,

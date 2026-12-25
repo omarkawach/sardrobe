@@ -1,4 +1,5 @@
 import type { BackgroundRemovalProgress, BackgroundRemovalStage } from '@sardrobe/background-remover'
+import { photoHint } from './photo-quality'
 import { encodeCutout } from './webp-encoder'
 import type { ImportDraft, ImportDraftCounts, ImportDraftFilter, ImportStatusTone } from './domain'
 
@@ -142,13 +143,13 @@ function hasMeaningfulTransparency(imageData: ImageData) {
   return transparentPixels / totalPixels >= 0.005 && visiblePixels / totalPixels >= 0.02
 }
 
-export async function imageHasPrecutAlpha(blob: Blob) {
+export async function inspectPhoto(blob: Blob, sampleClothing?: (image: ImageBitmap) => ImageData) {
   let bitmap: ImageBitmap
 
   try {
     bitmap = await createImageBitmap(blob)
   } catch {
-    return false
+    return { precut: false, hint: '' }
   }
 
   try {
@@ -163,12 +164,17 @@ export async function imageHasPrecutAlpha(blob: Blob) {
     const context = canvas.getContext('2d', { willReadFrequently: true })
 
     if (!context) {
-      return false
+      return { precut: false, hint: '' }
     }
 
     context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight)
 
-    return hasMeaningfulTransparency(context.getImageData(0, 0, sampleWidth, sampleHeight))
+    const sample = context.getImageData(0, 0, sampleWidth, sampleHeight)
+    return {
+      precut: hasMeaningfulTransparency(sample),
+      hint: photoHint(sample),
+      clothing: Math.min(sampleWidth, sampleHeight) >= 128 ? sampleClothing?.(bitmap) : undefined,
+    }
   } finally {
     bitmap.close()
   }
@@ -242,6 +248,7 @@ export function revokeDraftUrls(draft: ImportDraft) {
     URL.revokeObjectURL(draft.originalUrl)
   }
 
+  if (draft.beforeCleanup) URL.revokeObjectURL(draft.beforeCleanup.url)
   if (draft.cutout?.url) {
     URL.revokeObjectURL(draft.cutout.url)
   }
