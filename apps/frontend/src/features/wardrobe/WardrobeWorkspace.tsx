@@ -64,7 +64,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   const [outfitAgentEvent, setOutfitAgentEvent] = useState<OutfitsAgentEvent | null>(null)
   const [packingAgentEvent, setPackingAgentEvent] = useState<PackingAgentEvent | null>(null)
   const filters = useClosetFilters(items)
-  const imports = useImportDrafts(refreshItems)
+  const imports = useImportDrafts(refreshItems, mobileOrTablet)
   const itemDetail = useItemDetail({ applyItemUpdate, removeItem })
   const [cleanup, setCleanup] = useState<CleanupTarget | null>(null)
   const cleanupAvailable = !mobileOrTablet || canCheckClothing(navigator)

@@ -54,7 +54,7 @@ export async function inferWithFallback<S extends SessionLike>(
   provider: SessionProvider<S>,
   infer: Inferencer<S>,
   hooks?: {
-    onBackendResolved?: (backend: ResolvedBackend) => void
+    onInference?: (backend: ResolvedBackend) => void
     onFallback?: (from: ResolvedBackend, to: ResolvedBackend, error: unknown) => void
   },
 ): Promise<{ mask: Float32Array; backend: ResolvedBackend }> {
@@ -65,8 +65,8 @@ export async function inferWithFallback<S extends SessionLike>(
     const backend = backends[i]!
     try {
       const handle = await provider.getSession(backend)
+      hooks?.onInference?.(backend)
       const mask = await infer(handle, input, manifest)
-      hooks?.onBackendResolved?.(backend)
       return { mask, backend }
     } catch (error) {
       lastError = error

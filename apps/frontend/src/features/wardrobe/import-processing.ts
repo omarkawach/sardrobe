@@ -4,7 +4,6 @@ import { photoHint } from './photo-quality'
 import { encodeCutout } from './webp-encoder'
 import type { ImportDraft, ImportDraftCounts, ImportDraftFilter, ImportStatusTone } from './domain'
 
-const onnxRuntimeWasmBaseUrl = `/vendor/onnxruntime/${__BACKGROUND_ONNX_RUNTIME_VERSION__}/`
 const alphaVisibleThreshold = 8
 const alphaOpaqueThreshold = 248
 const tinySubjectVisibleRatioThreshold = 0.03
@@ -144,7 +143,7 @@ function hasMeaningfulTransparency(imageData: ImageData) {
   return transparentPixels / totalPixels >= 0.005 && visiblePixels / totalPixels >= 0.02
 }
 
-export async function inspectPhoto(blob: Blob, sampleClothing?: (image: ImageBitmap) => ImageData) {
+export async function inspectPhoto(blob: Blob) {
   let bitmap: ImageBitmap
 
   try {
@@ -154,30 +153,34 @@ export async function inspectPhoto(blob: Blob, sampleClothing?: (image: ImageBit
   }
 
   try {
-    const largestSide = Math.max(bitmap.width, bitmap.height)
-    const sampleScale = largestSide > transparencySampleMaxSide ? transparencySampleMaxSide / largestSide : 1
-    const sampleWidth = Math.max(1, Math.round(bitmap.width * sampleScale))
-    const sampleHeight = Math.max(1, Math.round(bitmap.height * sampleScale))
-    const canvas = document.createElement('canvas')
-    canvas.width = sampleWidth
-    canvas.height = sampleHeight
-
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-
-    if (!context) {
-      return { precut: false, hint: '' }
-    }
-
-    context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight)
-
-    const sample = context.getImageData(0, 0, sampleWidth, sampleHeight)
-    return {
-      precut: hasMeaningfulTransparency(sample),
-      hint: photoHint(sample),
-      clothing: Math.min(sampleWidth, sampleHeight) >= 128 ? sampleClothing?.(bitmap) : undefined,
-    }
+    return inspectBitmap(bitmap)
   } finally {
     bitmap.close()
+  }
+}
+
+export function inspectBitmap(bitmap: ImageBitmap, sampleClothing?: (image: ImageBitmap) => ImageData) {
+  const largestSide = Math.max(bitmap.width, bitmap.height)
+  const sampleScale = largestSide > transparencySampleMaxSide ? transparencySampleMaxSide / largestSide : 1
+  const sampleWidth = Math.max(1, Math.round(bitmap.width * sampleScale))
+  const sampleHeight = Math.max(1, Math.round(bitmap.height * sampleScale))
+  const canvas = document.createElement('canvas')
+  canvas.width = sampleWidth
+  canvas.height = sampleHeight
+
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+
+  if (!context) {
+    return { precut: false, hint: '' }
+  }
+
+  context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight)
+
+  const sample = context.getImageData(0, 0, sampleWidth, sampleHeight)
+  return {
+    precut: hasMeaningfulTransparency(sample),
+    hint: photoHint(sample),
+    clothing: Math.min(sampleWidth, sampleHeight) >= 128 ? sampleClothing?.(bitmap) : undefined,
   }
 }
 
@@ -185,17 +188,13 @@ export function isHeicImageFile(file: File) {
   return file.type === 'image/heic' || file.type === 'image/heif' || heicImageExtensionPattern.test(file.name)
 }
 
-export async function isUnsupportedHeic(file: File) {
-  if (!isHeicImageFile(file)) {
-    return false
-  }
-
+export async function decodeUpload(file: File, compact: boolean) {
+  const { decodeBlob } = await import('@sardrobe/background-remover')
   try {
-    const bitmap = await createImageBitmap(file)
-    bitmap.close()
-    return false
-  } catch {
-    return true
+    return await decodeBlob(file, compact ? 3072 : 3840)
+  } catch (error) {
+    if (isHeicImageFile(file)) throw new Error(heicUnsupportedMessage, { cause: error })
+    throw error
   }
 }
 
@@ -304,8 +303,9 @@ export function backgroundRemovalProgressLabel(event: BackgroundRemovalProgress)
   const labels: Record<BackgroundRemovalStage, string> = {
     'fetch-manifest': 'Loading removal model...',
     'fetch-model': `Downloading removal model... ${Math.round(
-      Math.max(0, Math.min(1, (event.ratio - 0.02) / 0.33)) * 100,
+      Math.min(99, Math.max(0, (event.ratio - 0.02) / 0.33) * 100),
     )}%`,
+    'verify-model': 'Checking the download...',
     decode: 'Preparing photo...',
     preprocess: 'Preparing photo...',
     'init-session': 'Starting background remover...',
@@ -318,10 +318,8 @@ export function backgroundRemovalProgressLabel(event: BackgroundRemovalProgress)
   return labels[event.stage]
 }
 
-export async function removeBackgroundFromFile(
-  file: File,
-  onProgress?: (event: BackgroundRemovalProgress) => void,
-): Promise<Blob> {
+function removalModelUrl(compact: boolean) {
+  if (compact) return new URL('/models/u2netp-320-v1/u2netp.onnx', window.location.origin).href
   const configuredManifestUrl = import.meta.env.PUBLIC_BACKGROUND_REMOVAL_MANIFEST_URL
 
   if (!configuredManifestUrl) {
@@ -334,21 +332,93 @@ export async function removeBackgroundFromFile(
     && configuredUrl.origin !== window.location.origin
     ? new URL(`/local-models${configuredUrl.pathname}${configuredUrl.search}`, window.location.origin).toString()
     : configuredUrl.toString()
-  const wasmBaseUrl = new URL(onnxRuntimeWasmBaseUrl, window.location.origin).toString()
+  return manifestUrl
+}
 
-  const { removeBackground } = await import('@sardrobe/background-remover')
+type RemovalResult = { bitmap: ImageBitmap; matte: ImageData }
 
-  return removeBackground(file, {
-    manifestUrl,
-    wasmBaseUrl,
-    backend: 'auto',
-    quality: 0.88,
-    onProgress,
-  })
+// The upload queue is serial. Reuse the session inside a batch and release
+// the worker when the queue drains, a draft is discarded or a pass stalls.
+export class BackgroundRemover {
+  private worker?: Worker
+
+  close() {
+    this.worker?.terminate()
+    this.worker = undefined
+  }
+
+  async remove(source: ImageBitmap, name: string, compact: boolean, signal: AbortSignal, onProgress: (event: BackgroundRemovalProgress) => void) {
+    const manifestUrl = removalModelUrl(compact)
+    let output: RemovalResult
+    const listeners = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      signal.throwIfAborted()
+      const worker = this.worker ??= new Worker(new URL('./removal.worker.ts', import.meta.url), { type: 'module' })
+      output = await new Promise<RemovalResult>((resolve, reject) => {
+        const fail = () => reject(new Error('Background removal failed. Check your connection and retry.'))
+        const armTimeout = () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => reject(new Error('Background removal timed out. Retry or choose another photo.')), 90000)
+        }
+        armTimeout()
+        signal.addEventListener('abort', fail, { signal: listeners.signal })
+        worker.onerror = worker.onmessageerror = fail
+        worker.onmessage = ({ data }) => {
+          if (data.progress) {
+            armTimeout()
+            onProgress(data.progress)
+          } else if (data.error) fail()
+          else resolve(data)
+        }
+        worker.postMessage({ bitmap: source, compact, manifestUrl }, [source])
+      })
+    } catch (error) {
+      this.close()
+      throw error
+    } finally {
+      clearTimeout(timer)
+      listeners.abort()
+      if (this.worker) this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null
+    }
+    if (compact) this.close()
+    const { bitmap, matte } = output
+    const canvas = document.createElement('canvas')
+    try {
+      signal.throwIfAborted()
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (!ctx) throw new Error('Could not prepare cutout')
+      ctx.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      // Remove isolated fragments at model resolution before native scaling.
+      // Avoid two full-photo integer buffers and an intermediate WebP encode.
+      const cleanup = keepLargestVisibleAlphaComponent(matte)
+      const mask = document.createElement('canvas')
+      mask.width = matte.width
+      mask.height = matte.height
+      const layer = mask.getContext('2d')
+      if (!layer) throw new Error('Could not prepare mask')
+      layer.putImageData(matte, 0, 0)
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
+      onProgress({ stage: 'encode', ratio: 0.92 })
+      const result = await canvasToWebp(canvas, name)
+      return { ...result, tinySubjectWarning: cleanup.componentCount > 1 && cleanup.keptVisiblePixelRatio > 0 &&
+        cleanup.keptVisiblePixelRatio < tinySubjectVisibleRatioThreshold }
+    } finally {
+      bitmap.close()
+      canvas.width = canvas.height = 0
+    }
+  }
 }
 
 export async function blobToWebp(blob: Blob, fileName: string, options?: { isolateMainSubject?: boolean; flip?: boolean }) {
-  const bitmap = await createImageBitmap(blob)
+  return bitmapToWebp(await createImageBitmap(blob), fileName, options)
+}
+
+export async function bitmapToWebp(bitmap: ImageBitmap, fileName: string, options?: { isolateMainSubject?: boolean; flip?: boolean }) {
   const sourceCanvas = document.createElement('canvas')
   sourceCanvas.width = bitmap.width
   sourceCanvas.height = bitmap.height

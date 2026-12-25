@@ -8,6 +8,7 @@ export type BackgroundRemovalStage =
   | 'fetch-manifest'
   | 'fetch-model'
   | 'init-session'
+  | 'verify-model'
   | 'decode'
   | 'preprocess'
   | 'inference'

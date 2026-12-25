@@ -13,7 +13,7 @@ import {
   type WardrobeFormState,
 } from './domain'
 import {
-  blobToWebp,
+  bitmapToWebp,
   backgroundRemovalProgressLabel,
   canSubmitDraft,
   countDrafts,
@@ -21,18 +21,17 @@ import {
   draftMatchesFilter,
   draftStatusTone,
   hasRequiredDraftDetails,
-  heicUnsupportedMessage,
-  inspectPhoto,
+  decodeUpload,
+  inspectBitmap,
   isSupportedImageFile,
-  isUnsupportedHeic,
   maxSourceFileBytes,
   nextAvailableDraftFilter,
-  removeBackgroundFromFile,
+  BackgroundRemover,
   revokeDraftUrls,
   summarizeDraftCounts,
 } from './import-processing'
 
-export function useImportDrafts(refreshItems: () => Promise<void>) {
+export function useImportDrafts(refreshItems: () => Promise<void>, compact: boolean) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const draftsRef = useRef<ImportDraft[]>([])
   const processingQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -221,13 +220,18 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       .catch(() => undefined)
       .then(async () => {
         let detector = canCheckClothing(navigator) ? (detectorRef.current ??= new ClothingDetector()) : null
-        for (const draft of draftsToProcess) {
-          const latestDraft = draftsRef.current.find((candidate) => candidate.id === draft.id)
-          if (latestDraft?.status !== 'queued') continue
-          await processDraftFile(draft.id, draft.file, detector, () => {
-            detector?.close()
-            detector = null
-          })
+        const remover = new BackgroundRemover()
+        try {
+          for (const draft of draftsToProcess) {
+            const latestDraft = draftsRef.current.find((candidate) => candidate.id === draft.id)
+            if (latestDraft?.status !== 'queued') continue
+            await processDraftFile(draft.id, draft.file, remover, detector, () => {
+              detector?.close()
+              detector = null
+            })
+          }
+        } finally {
+          remover.close()
         }
 
         const currentDrafts = draftsRef.current
@@ -243,7 +247,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       .finally(() => detectorRef.current?.closeWhenIdle())
   }
 
-  async function processDraftFile(draftId: string, file: File, detector: ClothingDetector | null, skipChecks: () => void) {
+  async function processDraftFile(draftId: string, file: File, remover: BackgroundRemover, detector: ClothingDetector | null, skipChecks: () => void) {
     updateDrafts((current) =>
       current.map((draft) =>
         draft.id === draftId
@@ -261,65 +265,31 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
     setImportMessage(`Processing ${file.name}...`)
     setImportMessageTone('processing')
 
+    let bitmap: ImageBitmap | undefined
     try {
-      if (await isUnsupportedHeic(file)) {
-        throw new Error(heicUnsupportedMessage)
-      }
-
-      const { precut: hasPrecutAlpha, hint, clothing } = await inspectPhoto(file, detector ? clothingSample : undefined)
+      bitmap = await decodeUpload(file, compact)
+      const { precut: hasPrecutAlpha, hint, clothing } = inspectBitmap(bitmap, detector ? clothingSample : undefined)
 
       if (!draftsRef.current.some((draft) => draft.id === draftId)) {
         return
       }
 
-      let cutoutSource: Blob = file
-
-      if (!hasPrecutAlpha) {
-        if (clothing && detector) {
-          try {
-            detector.prepare()
-          } catch {
-            skipChecks()
-            detector = null
-          }
-        }
-        updateDrafts((current) =>
-          current.map((draft) =>
-            draft.id === draftId
-              ? {
-                  ...draft,
-                  message: 'Removing background...',
-                }
-              : draft,
-          ),
-        )
-
-        cutoutSource = await removeBackgroundFromFile(file, (progress) => {
-          updateDrafts((current) =>
-            current.map((draft) =>
-              draft.id === draftId
-                ? {
-                    ...draft,
-                    progress: Math.max(draft.progress, progress.ratio * 0.95),
-                    message: backgroundRemovalProgressLabel(progress),
-                  }
-                : draft,
-            ),
-          )
+      const controller = new AbortController()
+      checking.current = { id: draftId, controller }
+      if (compact && !hasPrecutAlpha) detector?.close()
+      const webp = hasPrecutAlpha
+        ? await bitmapToWebp(bitmap, file.name)
+        : await remover.remove(bitmap, file.name, compact, controller.signal, progress => {
+          updateDrafts(current => current.map(draft => draft.id === draftId ? {
+            ...draft,
+            progress: Math.max(draft.progress, progress.ratio * 0.95),
+            message: backgroundRemovalProgressLabel(progress),
+          } : draft))
         })
-      }
-
-      if (!draftsRef.current.some((draft) => draft.id === draftId)) {
-        return
-      }
-
-      const webp = await blobToWebp(cutoutSource, file.name, { isolateMainSubject: !hasPrecutAlpha })
       let cleaned = null
       if (detector && clothing && draftsRef.current.some(draft => draft.id === draftId)) {
         updateDrafts(current => current.map(draft => draft.id === draftId
           ? { ...draft, message: 'Checking clothing…', progress: 0.96 } : draft))
-        const controller = new AbortController()
-        checking.current = { id: draftId, controller }
         const timeout = setTimeout(() => controller.abort(), 45000)
         try {
           cleaned = await detector.assess(clothing, file, webp.file, controller.signal, hasPrecutAlpha || webp.touchesSide)
@@ -330,7 +300,6 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
           else detector.close()
         } finally {
           clearTimeout(timeout)
-          checking.current = null
         }
       }
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
@@ -359,8 +328,6 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       setImportMessage(`${file.name} is ready.`)
       setImportMessageTone('ready')
     } catch (error) {
-      console.error('Background removal failed.', error)
-
       if (!draftsRef.current.some((draft) => draft.id === draftId)) {
         return
       }
@@ -382,6 +349,9 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       )
       setImportMessage(`${file.name} failed. Retry or remove it.`)
       setImportMessageTone('error')
+    } finally {
+      bitmap?.close()
+      checking.current = null
     }
   }
 

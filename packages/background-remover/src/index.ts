@@ -10,3 +10,6 @@ export {
 export { type ModelManifest, ModelManifestSchema, parseManifest } from './manifest'
 export { createClothingSegmenter } from './clothing'
 export { inpaintFabric } from './inpaint'
+export { foregroundMask } from './remove-background'
+export { normalizeMask } from './image-ops'
+export { decodeBlob } from './image-io'

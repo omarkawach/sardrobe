@@ -40,7 +40,7 @@ export function shirtShape({ data, width, height }: Pixels) {
   // Estimate tilt from the intact side. The other edge can disappear behind the phone.
   const chest = median(rows.slice(Math.floor(h * 0.49), Math.floor(h * 0.55))
     .map(row => side === -1 ? row.left + span / 2 : row.right - span / 2))
-  const lean = Math.max(-0.14, Math.min(0.14, (center - chest) / (h * 0.16)))
+  const lean = Math.max(-0.105, Math.min(0.105, (center - chest) / (h * 0.16)))
   const axis = (y: number) => center + lean * (y - top - 0.68 * h)
   // Reject broken masks and central obstructions. Keep artwork out of the fill.
   for (let y = top + Math.floor(0.12 * h); y < top + h * 0.9; y += 4) {
@@ -68,8 +68,8 @@ export function layOutShirt(source: Pixels) {
   const alpha = (x: number, y: number) => source.data[pixel(x, y) + 3]
 
   // Follow the visible neckline and curved hem column by column.
-  const bounds = (x: number, y: number, step: number) => {
-    while (y >= top && y < top + h && alpha(x, y) < 96) y += step
+  const bounds = (x: number, y: number, step: number, threshold = 96) => {
+    while (y >= top && y < top + h && alpha(x, y) < threshold) y += step
     return y
   }
   const neck = axis(top)
@@ -105,7 +105,7 @@ export function layOutShirt(source: Pixels) {
     const end = 0.996 - 0.016 * q * q - 0.005 * q ** 50
     const offset = u * span * 0.468
     const collar = Math.min(top + h * 0.10, bounds(neck + offset, top, 1))
-    const bottom = Math.max(top + h * 0.9, bounds(hem + offset, top + h - 1, -1) - 3)
+    const bottom = Math.max(top + h * 0.9, bounds(hem + offset, top + h - 1, -1, 200) - 3)
     for (let y = Math.ceil(start * scale); y < end * scale; y++) {
       const v = y / scale
       const to = y * width + width / 2 + dx

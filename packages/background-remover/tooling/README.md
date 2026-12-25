@@ -150,3 +150,18 @@ curl -fL "$base/LICENSE" -o "$dir/LICENSE"
 ```
 
 For a hosted instance, use the frontend model bucket keys `migan-512-v1/migan.onnx` and `migan-512-v1/LICENSE`. The browser fetches the 29,546,882-byte model at `/models/migan-512-v1/migan.onnx` and verifies its length and checksum. The MIT license is included in NOTICE. The worker terminates after each preview or cancellation. Test performance on a trusted origin, since WebKit can be significantly slower on a plain HTTP LAN address.
+
+## Mobile background removal
+
+Phones and tablets use the compact 320 × 320 [U²-NetP](https://github.com/xuebinqin/U-2-Net) graph from [rembg](https://github.com/danielgatis/rembg/blob/main/rembg/sessions/u2netp.py). The worker checks its size and SHA-256 and uses the graph's RGB normalization. The graph produces a mask only. The browser applies that mask to the larger photo. Desktop imports continue to use the configured ISNet manifest.
+
+Prepare the model from the repository root for the local model server.
+
+```sh
+dir=packages/background-remover/tooling/build/u2netp-320-v1
+mkdir -p "$dir"
+curl -fL https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx -o "$dir/u2netp.onnx"
+echo "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8  $dir/u2netp.onnx" | shasum -a 256 -c -
+```
+
+On hosted instances, the frontend model bucket must contain `u2netp-320-v1/u2netp.onnx` (4,574,861 bytes) and the applicable licenses. Missing or corrupt mobile weights surface a retryable error. The app will not silently request the 88 MB desktop model on a phone.

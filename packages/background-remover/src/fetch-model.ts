@@ -80,30 +80,31 @@ async function readBodyWithProgress(
   total: number,
   onChunk?: (received: number, total: number) => void,
 ): Promise<ArrayBuffer> {
-  // Without a readable stream (or a progress callback) just buffer the body.
-  if (!response.body || !onChunk) {
+  if (!response.body) {
     return response.arrayBuffer()
   }
 
   const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
+  // Avoid retaining every chunk while allocating a second model-sized buffer.
+  const out = new Uint8Array(total)
   let received = 0
 
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
     if (value) {
-      chunks.push(value)
+      if (value.byteLength > total - received) {
+        await reader.cancel()
+        throw new BackgroundRemovalError('Model size mismatch: response exceeds declared size')
+      }
+      out.set(value, received)
       received += value.byteLength
-      onChunk(received, total)
+      onChunk?.(received, total)
     }
   }
 
-  const out = new Uint8Array(received)
-  let offset = 0
-  for (const chunk of chunks) {
-    out.set(chunk, offset)
-    offset += chunk.byteLength
+  if (received !== total) {
+    throw new BackgroundRemovalError(`Model size mismatch: expected ${total} bytes, got ${received}`)
   }
   return out.buffer
 }
