@@ -101,7 +101,7 @@ export class ClothingDetector {
     const result = await isolate(useOriginal ? original : cutout, mask)
     if (result.tinySubjectWarning) return null
     return { result, hint: result.canReconstruct
-      ? 'A sleeve looks incomplete. Try on-device reconstruction (30 MB).'
+      ? 'A sleeve looks incomplete. Preview a reconstruction using the other sleeve.'
       : reviewHint(mask) }
   }
 }

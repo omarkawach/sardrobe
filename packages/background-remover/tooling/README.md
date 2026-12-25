@@ -136,20 +136,7 @@ The application checks size and SHA-256 before inference. Change the versioned o
 
 ## Optional on-device shirt reconstruction
 
-[MI-GAN](https://huggingface.co/andraniksargsyan/migan) runs in a separate browser worker when the owner chooses **Reconstruct shirt**. Use the original ONNX graph with RGB and keep-mask inputs at 512 × 512. The browser lays out the panels from the photographed short-sleeved shirt and composites generated pixels only into missing areas and seams. Check the result for asymmetric designs, distorted text, incorrect colors and hidden details. The user can cancel without changing the draft.
-
-Prepare the model for the same local server as the clothing model. The pinned export needs no Python conversion.
-
-```sh
-dir=packages/background-remover/tooling/build/migan-512-v1
-base=https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64
-mkdir -p "$dir"
-curl -fL "$base/migan.onnx" -o "$dir/migan.onnx"
-echo "593eba0b7e04730f1b61c0a3cbca68d97d8d6a7ff5c6a44a7b9d7fcd880fc5ae  $dir/migan.onnx" | shasum -a 256 -c -
-curl -fL "$base/LICENSE" -o "$dir/LICENSE"
-```
-
-For a hosted instance, use the frontend model bucket keys `migan-512-v1/migan.onnx` and `migan-512-v1/LICENSE`. The browser fetches the 29,546,882-byte model at `/models/migan-512-v1/migan.onnx` and verifies its length and checksum. The MIT license is included in NOTICE. The worker terminates after each preview or cancellation. Test performance on a trusted origin, since WebKit can be significantly slower on a plain HTTP LAN address.
+The frontend reconstruction worker uses the photographed panels and the intact sleeve. It fills masked seams and gaps from neighboring fabric at the working resolution. This step needs no additional model files or inference service. The owner can compare, flip and approve the preview or cancel without changing the draft. Check for asymmetric designs, distorted text, incorrect colors and hidden details.
 
 ## Mobile background removal
 

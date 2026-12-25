@@ -52,7 +52,7 @@ export function shirtShape({ data, width, height }: Pixels) {
 }
 
 // Map the photographed panels into a front-facing, short-sleeved silhouette.
-// Keep the front at source detail. Only the gaps and joins go through MI-GAN.
+// Keep the front at source detail. Mark gaps and joins for local blending.
 export function layOutShirt(source: Pixels) {
   const shape = shirtShape(source)
   if (!shape) return null

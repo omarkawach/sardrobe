@@ -494,8 +494,7 @@ try {
     assert.equal(writes.length, beforeCleanup)
     await call('import_draft_mutate', { action: 'discard', draftId: outfitDraft.id, confirm: true })
 
-    // A short-sleeved silhouette with one missing sleeve. Use deterministic
-    // worker output here so CI exercises the review without loading weights.
+    // Exercise the real reconstruction worker on a one-sleeved cutout.
     const shirt = await page.evaluate(() => {
       const canvas = document.createElement('canvas')
       canvas.width = 360
@@ -505,21 +504,16 @@ try {
       ctx.fillRect(25, 35, 65, 160)
       return canvas.toDataURL().split(',')[1]
     })
-    let reconstructions = 0
-    await page.route('**/_astro/reconstruct.worker-*.js', async route => {
-      reconstructions++
-      await route.fulfill({
-        response: await route.fetch(),
-        contentType: 'text/javascript',
-        body: 'self.onmessage = ({data}) => self.postMessage(data)',
-      })
-    })
+    const modelRequests = []
+    const trackModel = request => {
+      if (new URL(request.url()).pathname.startsWith('/models/')) modelRequests.push(request.url())
+    }
+    page.on('request', trackModel)
     await page.locator('input[type=file]').setInputFiles({ ...sample, name: 'shirt.png', buffer: Buffer.from(shirt, 'base64') })
     const reconstruct = page.getByRole('button', { name: 'Reconstruct shirt' })
     await expect(reconstruct).toBeVisible()
     const current = page.locator('.closet-preview--cutout img')
     const prior = await current.getAttribute('src')
-    assert.equal(reconstructions, 0)
     const dialog = page.getByRole('dialog', { name: 'Reconstruct shirt' })
     const approve = dialog.getByRole('button', { name: 'Approve cutout' })
     await reconstruct.press('Enter')
@@ -534,6 +528,10 @@ try {
     await approve.click()
     await expect(dialog).toBeHidden()
     await expect(current).not.toHaveAttribute('src', prior)
+    await current.evaluate(img => img.decode())
+    assert.ok(await current.evaluate(img => img.naturalWidth > img.naturalHeight))
+    page.off('request', trackModel)
+    assert.deepEqual(modelRequests, [])
     assert.equal(writes.length, beforeCleanup)
     const [shirtDraft] = (await call('import_drafts', { action: 'list' })).drafts
     await call('import_draft_mutate', { action: 'discard', draftId: shirtDraft.id, confirm: true })

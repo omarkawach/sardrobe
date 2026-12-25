@@ -41,7 +41,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
       setBeforeRepair({ preview: source, generated: true })
       setPreview(result)
       setFlipped(true)
-      setRepairNote('The opposite sleeve was copied and AI filled missing fabric. Check the trim, lettering and logos.')
+      setRepairNote('The opposite sleeve was mirrored and gaps were filled from nearby fabric. Check the trim, lettering and logos.')
     } catch {
       if (!controller.signal.aborted) {
         setError('Couldn’t reconstruct this shirt. The cutout is unchanged.')
@@ -175,7 +175,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
             </div>
             <DialogDescription className="share-dialog__description">
               {generated ? 'Compare the reconstruction with your cutout before approving it.'
-                : flatLay ? 'Use the intact sleeve and generate missing fabric on this device.'
+                : flatLay ? 'Rebuilding the shirt from the visible fabric on this device.'
                 : hint || 'Check the edges and any details hidden by hands or a phone.'}
             </DialogDescription>
           </div>
