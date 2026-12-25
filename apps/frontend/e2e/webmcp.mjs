@@ -224,7 +224,11 @@ try {
     await page.route('**/_astro/cleanup.worker-*.js', async route => route.fulfill({
       response: await route.fetch(),
       contentType: 'text/javascript',
-      body: 'self.onmessage = () => self.postMessage({worn:true,alpha:new Uint8ClampedArray(256 * 256).fill(255)})',
+      body: `let passes = 0
+        self.onmessage = () => self.postMessage({
+          worn: true, issue: ++passes === 2 ? 'outfit' : undefined,
+          alpha: new Uint8ClampedArray(256 * 256).fill(255)
+        })`,
     }))
     const cleanup = page.getByRole('dialog', { name: 'Clean up cutout' })
     const before = writes.length
@@ -476,6 +480,15 @@ try {
     assert.equal(restored.cleanupApplied, false)
     assert.equal(writes.length, beforeCleanup)
     await call('import_draft_mutate', { action: 'discard', draftId: restored.id, confirm: true })
+
+    // Only the second inference on the same worker returns an outfit.
+    await page.locator('input[type=file]').setInputFiles({ ...sample, name: 'outfit.png' })
+    await expect.poll(async () => (await call('import_drafts', { action: 'list' })).drafts[0]?.message)
+      .toContain('separate photo')
+    const [outfitDraft] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(outfitDraft.cleanupApplied, false)
+    assert.equal(writes.length, beforeCleanup)
+    await call('import_draft_mutate', { action: 'discard', draftId: outfitDraft.id, confirm: true })
 
     // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
     await page.evaluate(() => {

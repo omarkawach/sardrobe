@@ -36,6 +36,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const draftsRef = useRef<ImportDraft[]>([])
   const processingQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const detectorRef = useRef<ClothingDetector | null>(null)
   const checking = useRef<{ id: string; controller: AbortController } | null>(null)
   const [drafts, setDrafts] = useState<ImportDraft[]>([])
   const [selectedDraftId, setSelectedDraftId] = useState<string | null>(null)
@@ -102,6 +103,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
   useEffect(
     () => () => {
       checking.current?.controller.abort()
+      detectorRef.current?.close()
       draftsRef.current.forEach(revokeDraftUrls)
       draftsRef.current = []
     },
@@ -218,18 +220,14 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
     processingQueueRef.current = processingQueueRef.current
       .catch(() => undefined)
       .then(async () => {
-        let detector = canCheckClothing(navigator) ? new ClothingDetector() : null
-        try {
-          for (const draft of draftsToProcess) {
-            const latestDraft = draftsRef.current.find((candidate) => candidate.id === draft.id)
-            if (latestDraft?.status !== 'queued') continue
-            await processDraftFile(draft.id, draft.file, detector, () => {
-              detector?.close()
-              detector = null
-            })
-          }
-        } finally {
-          detector?.close()
+        let detector = canCheckClothing(navigator) ? (detectorRef.current ??= new ClothingDetector()) : null
+        for (const draft of draftsToProcess) {
+          const latestDraft = draftsRef.current.find((candidate) => candidate.id === draft.id)
+          if (latestDraft?.status !== 'queued') continue
+          await processDraftFile(draft.id, draft.file, detector, () => {
+            detector?.close()
+            detector = null
+          })
         }
 
         const currentDrafts = draftsRef.current
@@ -276,6 +274,14 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       let cutoutSource: Blob = file
 
       if (!hasPrecutAlpha) {
+        if (clothing && detector) {
+          try {
+            detector.prepare()
+          } catch {
+            skipChecks()
+            detector = null
+          }
+        }
         updateDrafts((current) =>
           current.map((draft) =>
             draft.id === draftId
@@ -313,11 +319,12 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
           ? { ...draft, message: 'Checking clothing…', progress: 0.96 } : draft))
         const controller = new AbortController()
         checking.current = { id: draftId, controller }
-        const timeout = setTimeout(() => controller.abort(), 15000)
+        const timeout = setTimeout(() => controller.abort(), 45000)
         try {
-          cleaned = await detector.assess(clothing, file, webp.file, controller.signal)
+          cleaned = await detector.assess(clothing, file, webp.file, controller.signal, hasPrecutAlpha || webp.touchesSide)
         } catch {
           // Optional inference must never prevent saving the normal cutout.
+          cleaned = { result: null, hint: 'Clothing check unavailable. Review the original cutout before saving.' }
           if (draftsRef.current.some(draft => draft.id === draftId)) skipChecks()
           else detector.close()
         } finally {
@@ -327,8 +334,8 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       }
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
       const original = { ...webp, url: URL.createObjectURL(webp.file) }
-      const cutout = cleaned ? { ...cleaned.result, url: URL.createObjectURL(cleaned.result.file) } : original
-      const message = cleaned ? 'Clothing isolated. ' + cleaned.hint
+      const cutout = cleaned?.result ? { ...cleaned.result, url: URL.createObjectURL(cleaned.result.file) } : original
+      const message = cleaned ? (cleaned.result ? 'Clothing isolated. ' : '') + cleaned.hint
         : webp.tinySubjectWarning ? 'Tiny subject detected. Try a closer photo.'
         : hint || (hasPrecutAlpha ? 'Precut image detected.' : 'Cutout ready.')
 
@@ -338,7 +345,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
             ? {
                 ...draft,
                 cutout,
-                beforeCleanup: cleaned ? original : undefined,
+                beforeCleanup: cleaned?.result ? original : undefined,
                 status: 'ready',
                 progress: 1,
                 failureStage: null,

@@ -480,6 +480,7 @@ export async function canvasToWebp(sourceCanvas: HTMLCanvasElement, fileName: st
     : false
 
   return {
+    touchesSide: bounds !== null && (bounds.left <= 1 || bounds.right >= sourceCanvas.width - 2),
     file: new File([selectedBlob], fileName.replace(/\.[^.]+$/, '') + '-cutout.webp', {
       type: 'image/webp',
     }),

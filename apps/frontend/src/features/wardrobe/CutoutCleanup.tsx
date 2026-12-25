@@ -18,6 +18,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
   const [flipped, setFlipped] = useState(false)
   const [beforeRepair, setBeforeRepair] = useState<{ preview: Result | null } | null>(null)
   const [repairNote, setRepairNote] = useState('')
+  const [hint, setHint] = useState('')
   const [busy, setBusy] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -33,7 +34,10 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
     }, 60000)
     cleanCutout(target, controller.signal).then(result => {
       if (controller.signal.aborted) return
-      if (result) setPreview(result)
+      if (result) {
+        setPreview(result.preview)
+        setHint(result.hint ?? '')
+      }
     }).catch(() => {
       if (!controller.signal.aborted) setError('Couldn’t clean up this photo. Check your connection and try again.')
     }).finally(() => {
@@ -62,6 +66,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
         return
       }
       setPreview(await blobToWebp(file, file.name))
+      setHint('')
       setFlipped(false)
       setBeforeRepair(null)
       setRepairNote('')
@@ -129,7 +134,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
               </div>
             </div>
             <DialogDescription className="share-dialog__description">
-              On-device AI isolates visible clothing. Check the edges before applying.
+              {hint || 'Check sleeves and edges. Cleanup can’t separate layers or recover hidden fabric.'}
             </DialogDescription>
           </div>
           <div className="share-dialog__body">

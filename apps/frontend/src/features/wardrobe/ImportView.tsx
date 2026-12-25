@@ -122,8 +122,8 @@ export function ImportView(props: ImportViewProps) {
           <div>
             <h1 id="import-title">Upload clothes</h1>
             <p id="photo-guide">{props.showPhotoTip
-              ? 'Lay one item flat on a plain, contrasting surface. Take the photo from above with the whole item in view.'
-              : 'Choose one photo or a batch, then review the cutouts before saving.'}</p>
+              ? 'Lay one item flat on a plain, contrasting surface. Keep the whole garment in view and your hands and phone clear.'
+              : 'Use one item per photo. Choose a batch to review several cutouts at once.'}</p>
           </div>
           <div className="closet-imports__actions">
             <Button

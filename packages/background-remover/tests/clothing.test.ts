@@ -25,6 +25,28 @@ describe('clothing segmentation', () => {
     expect(clothingMask(worn)).toMatchObject({ worn: true, cropped: true, obstructed: true })
   })
 
+  it('flags a likely full-length outfit only with skin at both ends', () => {
+    const classes = Array(400).fill(4)
+    classes.fill(2, 0, 12)
+    expect(clothingMask(logits(...classes))?.issue).toBeUndefined()
+    classes.fill(2, 388)
+    expect(clothingMask(logits(...classes))).toMatchObject({ issue: 'outfit', worn: false })
+  })
+
+  it('distinguishes a central obstruction from one off to the side', () => {
+    function photo(start: number) {
+      const classes = Array(400).fill(4)
+      for (let y = 5; y < 14; y++) {
+        const index = y * 20 + start
+        classes.fill(2, index, index + 5)
+        classes.fill(5, index + 5, index + 7)
+      }
+      return clothingMask(logits(...classes))
+    }
+    expect(photo(0)?.issue).toBeUndefined()
+    expect(photo(7)).toMatchObject({ issue: 'blocked', worn: true })
+  })
+
   it('preserves a soft boundary and is invariant to a shared logit offset', () => {
     const scores = logits(2, 4, 4)
     scores[16] = 3.5

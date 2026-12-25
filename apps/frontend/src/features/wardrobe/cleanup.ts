@@ -7,7 +7,15 @@ export type CleanupTarget = { id: string; url: string } & (
   | { kind: 'item'; mediaId: string }
 )
 
-type Mask = { alpha: Uint8ClampedArray; worn: boolean; cropped: boolean; obstructed: boolean }
+type Mask = { alpha: Uint8ClampedArray; worn: boolean; cropped: boolean; obstructed: boolean; issue?: 'outfit' | 'blocked' }
+
+function reviewHint(mask: Mask) {
+  if (mask.issue === 'outfit') return 'This looks like an outfit. Take a separate photo of each item.'
+  if (mask.issue === 'blocked') return 'Part of the garment is hidden. Try a photo with your hands and phone out of the way.'
+  if (mask.cropped) return 'Part of the garment may be out of frame. Try a wider photo.'
+  if (mask.obstructed) return 'Check for missing sleeves or hidden details. A flat photo may work better.'
+  return 'Check the edges before saving.'
+}
 
 function surface(width: number, height: number) {
   const canvas = document.createElement('canvas')
@@ -27,14 +35,23 @@ export function clothingSample(bitmap: ImageBitmap) {
   return sample.getImageData(0, 0, 256, 256)
 }
 
-// Each upload queue runs serially, so one short-lived worker can reuse the
-// session across the batch. Manual previews get their own cancellation scope.
+// Requests from the upload queue are serialized. Keep the model warm across
+// consecutive photo selections, then release its memory when idle.
 export class ClothingDetector {
   private worker?: Worker
+  private idle?: ReturnType<typeof setTimeout>
 
   close() {
+    clearTimeout(this.idle)
     this.worker?.terminate()
     this.worker = undefined
+  }
+
+  prepare() {
+    clearTimeout(this.idle)
+    this.worker ??= new Worker(new URL('./cleanup.worker.ts', import.meta.url), { type: 'module' })
+    this.idle = setTimeout(() => this.close(), 90000)
+    return this.worker
   }
 
   async detect(input: Blob | ImageData, signal: AbortSignal): Promise<Mask | null> {
@@ -51,30 +68,37 @@ export class ClothingDetector {
       pixels = input
     }
     signal.throwIfAborted()
-    const worker = this.worker ??= new Worker(new URL('./cleanup.worker.ts', import.meta.url), { type: 'module' })
-    return new Promise<Mask | null>((resolve, reject) => {
-      const fail = () => reject(new Error('Cleanup unavailable'))
-      signal.addEventListener('abort', fail, { once: true })
-      worker.onerror = worker.onmessageerror = fail
-      worker.onmessage = ({ data }) => data?.error ? fail() : resolve(data)
-      worker.postMessage(pixels, [pixels.data.buffer])
-    })
+    const worker = this.prepare()
+    clearTimeout(this.idle)
+    const listeners = new AbortController()
+    try {
+      return await new Promise<Mask | null>((resolve, reject) => {
+        const fail = () => reject(new Error('Cleanup unavailable'))
+        signal.addEventListener('abort', fail, { signal: listeners.signal })
+        worker.onerror = worker.onmessageerror = fail
+        worker.onmessage = ({ data }) => data?.error ? fail() : resolve(data)
+        worker.postMessage(pixels, [pixels.data.buffer])
+      })
+    } catch (error) {
+      // A cancelled inference must never answer the next photo's request.
+      this.close()
+      throw error
+    } finally {
+      listeners.abort()
+      worker.onmessage = worker.onerror = worker.onmessageerror = null
+      if (this.worker) this.idle = setTimeout(() => this.close(), 90000)
+    }
   }
 
-  async assess(sample: ImageData, original: File, cutout: File, signal: AbortSignal) {
-    const source = await this.detect(sample, signal)
-    if (!source?.worn) return null
-    // The existing cutout often frames the wearer better. Fall back to the
-    // original if background removal took the wearer and some clothing away.
-    const framed = await this.detect(cutout, signal)
-    const result = framed?.worn
-      ? await isolate(cutout, framed.alpha)
-      : await isolate(original, source.alpha)
+  async assess(sample: ImageData, original: File, cutout: File, signal: AbortSignal, useOriginal = false) {
+    // A cropped sleeve may have been partly lost during background removal.
+    // Otherwise the tighter cutout excludes distractions and uses one pass.
+    const mask = await this.detect(useOriginal ? sample : cutout, signal)
+    if (mask?.issue) return { hint: reviewHint(mask), result: null }
+    if (!mask?.worn) return null
+    const result = await isolate(useOriginal ? original : cutout, mask.alpha)
     if (result.tinySubjectWarning) return null
-    const hint = source.cropped ? 'Part of the garment may be out of frame. Try a wider photo.'
-      : source.obstructed || framed?.obstructed ? 'Check for hidden fabric. A flat photo may work better.'
-      : 'Check the edges before saving.'
-    return { result, hint }
+    return { result, hint: reviewHint(mask) }
   }
 }
 
@@ -86,15 +110,18 @@ export async function readCutout(target: CleanupTarget, signal?: AbortSignal) {
 }
 
 export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
-  if (target.kind === 'draft' && target.prepared) return target.prepared
+  if (target.kind === 'draft' && target.prepared) return { preview: target.prepared }
   const cutout = await readCutout(target, signal)
   const detector = new ClothingDetector()
   try {
-    const mask = await detector.detect(cutout, signal)
-    if (mask) return await isolate(cutout, mask.alpha)
-    if (target.kind === 'item') return null
-    const source = await detector.detect(target.original, signal)
-    return source ? await isolate(target.original, source.alpha) : null
+    let source = cutout
+    let mask = await detector.detect(source, signal)
+    if (!mask && target.kind === 'draft') {
+      source = target.original
+      mask = await detector.detect(source, signal)
+    }
+    if (!mask) return null
+    return { preview: await isolate(source, mask.alpha), hint: reviewHint(mask) }
   } finally {
     detector.close()
   }
