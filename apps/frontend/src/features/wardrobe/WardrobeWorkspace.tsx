@@ -76,7 +76,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       if (!draft?.cutout || draft.status !== 'ready' || draft.outfitDetected) return false
       setCleanup({
         kind, id, url: draft.cutout.url,
-        original: draft.file, cutout: draft.cutout.file,
+        original: draft.file, cutout: draft.cutout.file, shoulderRepaired: draft.cutout.shoulderRepaired,
       })
     } else {
       const media = items.find(item => item.id === id)?.media

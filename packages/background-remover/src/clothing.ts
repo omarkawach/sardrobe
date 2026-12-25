@@ -53,6 +53,11 @@ export function clothingMask(logits: Float32Array) {
   let middle = 0
   let upperSkin = 0
   let lowerSkin = 0
+  let neck = 0
+  let hair = 0
+  let hairAtTop = 0
+  let hem = 0
+  const hairMask = new Uint8Array(alpha.length)
   const weights = new Float64Array(6)
   for (let i = 0; i < alpha.length; i++) {
     const p = i * 6
@@ -67,12 +72,19 @@ export function clothingMask(logits: Float32Array) {
     const probability = weights[4]! / sum
     if (probability > 0.75) {
       clothing++
+      if (i >= alpha.length - side * 3) hem++
       if (i < side || i >= alpha.length - side || i % side === 0 || i % side === side - 1) clipped++
+    }
+    if (i < alpha.length * 0.22 && weights[1]! > sum * 0.7) {
+      hairMask[i] = 1
+      hair++
+      if (i < side * 3) hairAtTop++
     }
     const body = weights[2]! + weights[3]! > sum * 0.75
     const accessory = weights[5]! > sum * 0.75
     if (body) {
       skin++
+      if (i < alpha.length * 0.22) neck++
       if (i < alpha.length * 0.4) upperSkin++
       if (i > alpha.length * 0.75) lowerSkin++
     }
@@ -81,7 +93,13 @@ export function clothingMask(logits: Float32Array) {
         i > alpha.length * 0.2 && i < alpha.length * 0.7) middle++
     alpha[i] = 255 * (probability - 0.82) / 0.11
   }
-  if (skin < alpha.length * 0.005 || clothing < alpha.length * 0.025) return null
+  // In a tight product photo, hair and a small patch of neck may be
+  // the only evidence of a wearer. Require both in the upper crop and
+  // substantial clothing continuing to the lower edge.
+  const portrait = clothing > alpha.length * 0.25 && hem > side * 0.1 &&
+    hairAtTop > side * 0.1 && hair > alpha.length * 0.004 &&
+    neck > alpha.length * 0.002 && neck >= skin * 0.9
+  if ((!portrait && skin < alpha.length * 0.005) || clothing < alpha.length * 0.025) return null
   // One clothing class cannot separate layers. A covered figure with skin at
   // both ends, or an obstruction across the center, needs the owner's review.
   const fullLength = skin < clothing * 0.12 && Math.min(upperSkin, lowerSkin) > alpha.length * 0.005
@@ -90,8 +108,9 @@ export function clothingMask(logits: Float32Array) {
   // for an automatic edit than a manually requested comparison.
   return {
     alpha,
+    upperHair: portrait ? hairMask : undefined,
     issue: fullLength ? 'outfit' : blocked ? 'blocked' : undefined,
-    worn: skin >= alpha.length * 0.01 && skin >= clothing * 0.12,
+    worn: portrait || (skin >= alpha.length * 0.01 && skin >= clothing * 0.12),
     cropped: clipped > side * 0.05,
     obstructed: accessories > clothing * 0.02,
   }

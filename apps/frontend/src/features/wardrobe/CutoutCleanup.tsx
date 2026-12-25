@@ -184,7 +184,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
             {!outfitDetected && <details>
               <summary>More options</summary>
               <div className="cleanup-options">
-                {!checkPerson && !changed && <Button type="button" size="sm" color="neutral" variant="outline"
+                {!checkPerson && !changed && target.kind === 'draft' && !target.shoulderRepaired && <Button type="button" size="sm" color="neutral" variant="outline"
                   disabled={busy || saving} onClick={() => { setError(''); setBusy(true); setCheckPerson(true) }}>
                   Remove person
                 </Button>}

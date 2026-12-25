@@ -1,12 +1,15 @@
+import { refineNeckline } from './neckline'
 import { canvasToWebp } from './import-processing'
 import { mendPinholes, mendSleeve } from './repair'
 
+export const shoulderMessage = 'We filled in the shoulder where hair covered it. Check the cropped edges.'
+
 export type CleanupTarget = { id: string; url: string } & (
-  | { kind: 'draft'; original: File; cutout: File }
+  | { kind: 'draft'; original: File; cutout: File; shoulderRepaired?: boolean }
   | { kind: 'item'; mediaId: string }
 )
 
-type Mask = { alpha: Uint8ClampedArray; worn: boolean; cropped: boolean; obstructed: boolean; issue?: 'outfit' | 'blocked' }
+type Mask = { alpha: Uint8ClampedArray; upperHair?: Uint8Array; worn: boolean; cropped: boolean; obstructed: boolean; issue?: 'outfit' | 'blocked' }
 
 function reviewHint(mask: Mask) {
   if (mask.issue === 'outfit') return 'This looks like an outfit. Take a separate photo of each item.'
@@ -92,7 +95,7 @@ export class ClothingDetector {
   }
 
   async assess(sample: ImageData, original: File, cutout: File, signal: AbortSignal, useOriginal = false) {
-    // A cropped sleeve may have been partly lost during background removal.
+    // The first pass can trim away a sleeve or the only visible patch of neck.
     // Otherwise the tighter cutout excludes distractions and uses one pass.
     const mask = await this.detect(useOriginal ? sample : cutout, signal)
     if (mask?.issue) return { hint: reviewHint(mask), result: null, outfitDetected: mask.issue === 'outfit' }
@@ -137,7 +140,8 @@ export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
     }
     if (!mask) return null
     if (mask.issue === 'outfit') return { preview: null, hint: reviewHint(mask), outfitDetected: true }
-    return { preview: await isolate(source, mask), hint: reviewHint(mask) }
+    const preview = await isolate(source, mask)
+    return { preview, hint: preview.shoulderRepaired ? shoulderMessage : reviewHint(mask) }
   } finally {
     detector.close()
   }
@@ -150,16 +154,24 @@ async function isolate(blob: Blob, detection: Mask) {
     const matte = mask.createImageData(256, 256)
     detection.alpha.forEach((value, i) => { matte.data[i * 4 + 3] = value })
     mask.putImageData(matte, 0, 0)
-    const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height))
+    const scale = Math.min(1, (detection.upperHair ? 1536 : 2560) / Math.max(bitmap.width, bitmap.height))
     const ctx = surface(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
     const { width, height } = ctx.canvas
     ctx.drawImage(bitmap, 0, 0, width, height)
+    const source = detection.upperHair && !detection.issue ? ctx.getImageData(0, 0, width, height) : null
     ctx.globalCompositeOperation = 'destination-in'
     ctx.drawImage(mask.canvas, 0, 0, width, height)
-    return await canvasToWebp(ctx.canvas, 'clothing', {
+    let shoulderRepaired = false
+    if (source && detection.upperHair) {
+      const cutout = ctx.getImageData(0, 0, width, height)
+      shoulderRepaired = refineNeckline(source, cutout, detection.upperHair)
+      ctx.putImageData(cutout, 0, 0)
+    }
+    const result = await canvasToWebp(ctx.canvas, 'clothing', {
       isolateMainSubject: true,
-      checkShirt: detection.worn && !detection.issue && !detection.cropped,
+      checkShirt: detection.worn && !detection.issue && !detection.cropped && !detection.upperHair,
     })
+    return { ...result, shoulderRepaired }
   } finally {
     bitmap.close()
   }

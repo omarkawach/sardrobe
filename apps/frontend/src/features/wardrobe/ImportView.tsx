@@ -312,8 +312,8 @@ export function ImportView(props: ImportViewProps) {
                   <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
                     onClick={() => props.undoCleanup(selectedDraft.id)}>
                     {selectedDraft.afterCleanup
-                      ? <><Redo2 size={15} aria-hidden="true" /> {selectedDraft.afterCleanup.sleeveRepaired ? 'Redo repair' : 'Redo edit'}</>
-                      : <><Undo2 size={15} aria-hidden="true" /> {selectedDraft.cutout.sleeveRepaired ? 'Undo repair' : 'Undo edit'}</>}
+                      ? <><Redo2 size={15} aria-hidden="true" /> {selectedDraft.afterCleanup.sleeveRepaired || selectedDraft.afterCleanup.shoulderRepaired ? 'Redo repair' : 'Redo edit'}</>
+                      : <><Undo2 size={15} aria-hidden="true" /> {selectedDraft.cutout.sleeveRepaired || selectedDraft.cutout.shoulderRepaired ? 'Undo repair' : 'Undo edit'}</>}
                   </Button>
                 )}
               </div>

@@ -35,7 +35,7 @@ Call `sardrobe_overview` with `{"includeLabels":true}` in the signed-in app for 
 
 For imports, upload through the Sardrobe interface first. Unsaved drafts live only in that tab. List drafts, inspect each image and update the metadata. Submit only after the user agrees.
 
-Wait for each draft to be ready. Sardrobe automatically prepares the cutout and repairs eligible sleeves on the device. Use the ready image for labeling. Check `message`, `cleanupApplied` and `sleeveRepaired` for warnings and edits. Leave uncertain labels blank. Drafts need no separate cleanup request or repair approval. For a saved item only, the desktop `wardrobe_item_mutate` action `cleanup` opens the cutout editor when the owner requests it. Wait for the owner to apply or cancel that edit.
+Wait for each draft to be ready. Sardrobe automatically prepares the cutout and repairs eligible sleeves and small shoulder gaps on the device. Use the ready image for labeling. Check `message`, `cleanupApplied`, `sleeveRepaired` and `shoulderRepaired` for warnings and edits. Leave uncertain labels blank. Drafts need no separate cleanup request or repair approval. For a saved item only, the desktop `wardrobe_item_mutate` action `cleanup` opens the cutout editor when the owner requests it. Wait for the owner to apply or cancel that edit.
 
 When asked to label a wardrobe, include a short description of visible details. Check subcategories against the chosen category. Suggest seasons and occasions where the style or cut supports them, taking the owner's preferences into account. Leave uncertain fields blank. Use arrays for `season` and `occasion` and preserve existing selections unless the owner requests a change. Keep private notes untouched.
 

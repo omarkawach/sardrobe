@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { persistWardrobeDraft } from './api'
-import { ClothingDetector, clothingSample, reconstructShirt } from './cleanup'
+import { ClothingDetector, clothingSample, reconstructShirt, shoulderMessage } from './cleanup'
 import { canCheckClothing } from './photo-quality'
 import {
   formFromFile,
@@ -33,8 +33,8 @@ import {
 
 const sleeveMessage = 'We used the other sleeve to fill the missing part. Check the pattern and lettering.'
 
-function withUrl({ file, width, height, canReconstruct }: Omit<CutoutState, 'url'>): CutoutState {
-  return { file, width, height, canReconstruct, url: URL.createObjectURL(file) }
+function withUrl({ file, width, height, canReconstruct, shoulderRepaired }: Omit<CutoutState, 'url'>): CutoutState {
+  return { file, width, height, canReconstruct, shoulderRepaired, url: URL.createObjectURL(file) }
 }
 
 export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boolean) {
@@ -143,7 +143,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
         ...draft, cutout,
         beforeCleanup: draft.afterCleanup ? draft.cutout : undefined,
         afterCleanup: draft.beforeCleanup ? draft.cutout : undefined,
-        message: cutout.sleeveRepaired ? sleeveMessage : 'Cutout restored.',
+        message: cutout.shoulderRepaired ? shoulderMessage : cutout.sleeveRepaired ? sleeveMessage : 'Cutout restored.',
       }
     }))
   }
@@ -307,7 +307,8 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
           ? { ...draft, message: 'Checking clothing…', progress: 0.96 } : draft))
         const timeout = setTimeout(() => controller.abort(), 45000)
         try {
-          cleaned = await detector.assess(clothing, file, webp.file, controller.signal, hasPrecutAlpha || webp.touchesSide)
+          const useOriginal = hasPrecutAlpha || webp.touchesSide || webp.touchesTopAndBottom
+          cleaned = await detector.assess(clothing, file, webp.file, controller.signal, useOriginal)
         } catch {
           // Optional inference must never prevent saving the normal cutout.
           cleaned = { result: null, hint: 'Clothing check unavailable. Review the original cutout before saving.' }
@@ -335,6 +336,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
       }
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
       const cutout = withUrl(repair ?? isolated ?? webp)
+      if (cutout.shoulderRepaired) message = shoulderMessage
       if (repair) {
         cutout.sleeveRepaired = true
         message = sleeveMessage

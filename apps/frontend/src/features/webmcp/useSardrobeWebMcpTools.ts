@@ -738,6 +738,7 @@ function serializeAgentImportDraft(draft: ImportDraft) {
     status: draft.status,
     cleanupApplied: Boolean(draft.beforeCleanup || draft.cutout?.canReconstruct),
     sleeveRepaired: Boolean(draft.cutout?.sleeveRepaired),
+    shoulderRepaired: Boolean(draft.cutout?.shoulderRepaired),
     failureStage: draft.failureStage,
     message: draft.message,
     error: draft.error,

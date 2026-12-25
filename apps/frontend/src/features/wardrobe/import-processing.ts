@@ -548,6 +548,7 @@ export async function canvasToWebp(
 
   return {
     canReconstruct: options?.checkShirt && Boolean(shirtShape(sourceImageData)),
+    touchesTopAndBottom: bounds !== null && bounds.top <= 1 && bounds.bottom >= sourceCanvas.height - 2,
     touchesSide: bounds !== null && (bounds.left <= 1 || bounds.right >= sourceCanvas.width - 2),
     file: new File([selectedBlob], fileName.replace(/\.[^.]+$/, '') + '-cutout.webp', {
       type: 'image/webp',
