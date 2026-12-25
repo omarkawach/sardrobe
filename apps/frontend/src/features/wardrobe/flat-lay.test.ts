@@ -51,4 +51,13 @@ describe('on-device shirt reconstruction', () => {
     long.rect(25, 185, 65, 170, [20, 80, 124, 255])
     expect(layOutShirt(long)).toBeNull()
   })
+
+  it('keeps the collar and chest aligned when the phone obscures one side', () => {
+    const source = shirt('left')
+    const before = shirtShape(source)!
+    source.rect(245, 202, 25, 42, [0, 0, 0, 0])
+    const after = shirtShape(source)!
+    expect(after.axis(after.top)).toBeCloseTo(before.axis(before.top))
+    expect(after.lean).toBeCloseTo(before.lean)
+  })
 })

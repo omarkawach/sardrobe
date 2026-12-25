@@ -37,7 +37,9 @@ export function shirtShape({ data, width, height }: Pixels) {
     (side === -1 ? base - row.left : row.right - base) > reach * 0.65)
   if (cuff < h * 0.28 || cuff > h * 0.51) return null
   const center = (left + right) / 2
-  const chest = median(rows.slice(Math.floor(h * 0.49), Math.floor(h * 0.55)).map(row => (row.left + row.right) / 2))
+  // Estimate tilt from the intact side. The other edge can disappear behind the phone.
+  const chest = median(rows.slice(Math.floor(h * 0.49), Math.floor(h * 0.55))
+    .map(row => side === -1 ? row.left + span / 2 : row.right - span / 2))
   const lean = Math.max(-0.14, Math.min(0.14, (center - chest) / (h * 0.16)))
   const axis = (y: number) => center + lean * (y - top - 0.68 * h)
   // Reject broken masks and central obstructions. Keep artwork out of the fill.
