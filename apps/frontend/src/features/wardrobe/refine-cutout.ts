@@ -1,5 +1,6 @@
 import { backgroundColor, refineEdges, studioShade, studioMask } from './background-edges'
 import { keepSubject, checkColors, protectEdges, supportsOutline } from './subject-mask'
+import { refineScene } from './refine-scene'
 import { refineDarkFabric } from './refine-dark-fabric'
 import { restoreFabric } from './restore-fabric'
 
@@ -82,7 +83,7 @@ export async function refineCutout(
 
   if (studio !== null) {
     studioMask(rgb, mask, n, studio)
-    return { alpha: keepSubject(mask, n), preserve: false, patch: null, studio }
+    return { alpha: refineScene(rgb, keepSubject(mask, n), n, true, true), preserve: false, patch: null, studio }
   }
   const outline = refineEdges(rgb, mask, n, backdrop)
   let alpha: Uint8ClampedArray = mask
@@ -104,7 +105,10 @@ export async function refineCutout(
   }
   alpha = keepSubject(alpha, n)
   if (!backdrop && !replaced && !supportsOutline(rgb, original, alpha, n)) alpha = keepSubject(original, n)
-  if (!info.cropped) alpha = refineDarkFabric(rgb, alpha, n, !!backdrop)
+  if (!info.cropped) {
+    alpha = refineDarkFabric(rgb, alpha, n, !!backdrop)
+    alpha = refineScene(rgb, alpha, n, !!backdrop)
+  }
   const patch = restoreFabric(rgb, alpha, n, info.cropped ? null : outline)
   return { alpha, preserve: false, patch }
 }

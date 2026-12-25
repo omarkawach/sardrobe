@@ -1,3 +1,4 @@
+import { precutPlan, trimPrecut, type WearerEvidence } from './precut-cleanup'
 import { refineNeckline } from './neckline'
 import { canvasToWebp } from './import-processing'
 import { mendPinholes, mendSleeve } from './repair'
@@ -9,7 +10,7 @@ export type CleanupTarget = { id: string; url: string } & (
   | { kind: 'item'; mediaId: string }
 )
 
-type Mask = { alpha: Uint8ClampedArray; upperHair?: Uint8Array; worn: boolean; cropped: boolean; obstructed: boolean; issue?: 'outfit' | 'blocked' }
+type Mask = { evidence?: WearerEvidence; alpha: Uint8ClampedArray; upperHair?: Uint8Array; worn: boolean; cropped: boolean; obstructed: boolean; issue?: 'outfit' | 'blocked' }
 
 function reviewHint(mask: Mask) {
   if (mask.issue === 'outfit') return 'This looks like an outfit. Take a separate photo of each item.'
@@ -94,11 +95,15 @@ export class ClothingDetector {
     }
   }
 
-  async assess(sample: ImageData, original: File, cutout: File, signal: AbortSignal, useOriginal = false) {
+  async assess(sample: ImageData, original: File, cutout: File, signal: AbortSignal, useOriginal = false, precut?: ImageData) {
     // The first pass can trim away a sleeve or the only visible patch of neck.
     // Otherwise the tighter cutout excludes distractions and uses one pass.
     const mask = await this.detect(useOriginal ? sample : cutout, signal)
     if (mask?.issue) return { hint: reviewHint(mask), result: null, outfitDetected: mask.issue === 'outfit' }
+    if (precut && !mask?.worn && precutPlan(precut, mask?.evidence)) {
+      const trimmed = await trimTransparent(original, mask?.evidence, signal)
+      if (trimmed) return { ...trimmed, mirror: false, outfitDetected: false }
+    }
     if (!mask?.worn) return null
     // An accessory near the edge can be mistaken for a wearer. Avoid
     // replacing the main subject with a small or off-center fragment.
@@ -106,6 +111,28 @@ export class ClothingDetector {
     const result = await isolate(useOriginal ? original : cutout, mask)
     if (result.tinySubjectWarning) return null
     return { result, hint: reviewHint(mask), mirror: mask.obstructed }
+  }
+}
+
+async function trimTransparent(file: Blob, evidence: WearerEvidence | undefined, signal: AbortSignal) {
+  const bitmap = await createImageBitmap(file)
+  try {
+    signal.throwIfAborted()
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height))
+    const ctx = surface(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
+    const { width, height } = ctx.canvas
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    const pixels = ctx.getImageData(0, 0, width, height)
+    const removed = trimPrecut(pixels, evidence)
+    if (!removed) return null
+    ctx.putImageData(pixels, 0, 0)
+    return {
+      result: await canvasToWebp(ctx.canvas, 'clothing'),
+      hint: removed === 'hanger' ? 'Hanger removed. Check the collar.' :
+        removed === 'mannequin' ? 'Mannequin removed. Check the collar and hem.' : 'Check the edges where the clothing was covered.',
+    }
+  } finally {
+    bitmap.close()
   }
 }
 
@@ -137,6 +164,10 @@ export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
     if (!mask && target.kind === 'draft') {
       source = target.original
       mask = await detector.detect(source, signal)
+    }
+    if (!mask?.issue && !mask?.worn) {
+      const trimmed = await trimTransparent(cutout, mask?.evidence, signal)
+      if (trimmed) return { preview: trimmed.result, hint: trimmed.hint }
     }
     if (!mask) return null
     if (mask.issue === 'outfit') return { preview: null, hint: reviewHint(mask), outfitDetected: true }

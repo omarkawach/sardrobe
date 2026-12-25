@@ -53,6 +53,8 @@ export function clothingMask(logits: Float32Array) {
   let middle = 0
   let upperSkin = 0
   let lowerSkin = 0
+  let leftSkin = 0
+  let rightSkin = 0
   let neck = 0
   let hair = 0
   let hairAtTop = 0
@@ -84,6 +86,8 @@ export function clothingMask(logits: Float32Array) {
     const accessory = weights[5]! > sum * 0.75
     if (body) {
       skin++
+      if (i % side < side * 0.22) leftSkin++
+      if (i % side >= side * 0.78) rightSkin++
       if (i < alpha.length * 0.22) neck++
       if (i < alpha.length * 0.4) upperSkin++
       if (i > alpha.length * 0.75) lowerSkin++
@@ -106,8 +110,14 @@ export function clothingMask(logits: Float32Array) {
   const blocked = accessories > clothing * 0.02 && middle > clothing * 0.08
   // Small accents on a flat garment can resemble skin. Require more evidence
   // for an automatic edit than a manually requested comparison.
+  // These low-coverage detections are only supporting evidence for
+  // transparent inputs. They never trigger full person isolation alone.
+  const evidence = Math.min(leftSkin, rightSkin) > alpha.length * 0.004 ? 'sides'
+    : hair > alpha.length * 0.006 && neck > alpha.length * 0.005 && lowerSkin > alpha.length * 0.001 ? 'upper'
+    : neck > alpha.length * 0.013 && neck > skin * 0.85 ? 'neck' : undefined
   return {
     alpha,
+    evidence,
     upperHair: portrait ? hairMask : undefined,
     issue: fullLength ? 'outfit' : blocked ? 'blocked' : undefined,
     worn: portrait || (skin >= alpha.length * 0.01 && skin >= clothing * 0.12),

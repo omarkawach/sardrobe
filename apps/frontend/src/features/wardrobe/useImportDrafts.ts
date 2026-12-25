@@ -282,7 +282,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
     let bitmap: ImageBitmap | undefined
     try {
       bitmap = await decodeUpload(file, mobile)
-      const { precut: hasPrecutAlpha, hint, clothing } = inspectBitmap(bitmap, detector ? clothingSample : undefined)
+      const { precut: hasPrecutAlpha, transparentSample, hint, clothing } = inspectBitmap(bitmap, detector ? clothingSample : undefined)
 
       if (!draftsRef.current.some((draft) => draft.id === draftId)) {
         return
@@ -308,7 +308,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
         const timeout = setTimeout(() => controller.abort(), 45000)
         try {
           const useOriginal = hasPrecutAlpha || webp.touchesSide || webp.touchesTopAndBottom
-          cleaned = await detector.assess(clothing, file, webp.file, controller.signal, useOriginal)
+          cleaned = await detector.assess(clothing, file, webp.file, controller.signal, useOriginal, transparentSample)
         } catch {
           // Optional inference must never prevent saving the normal cutout.
           cleaned = { result: null, hint: 'Clothing check unavailable. Review the original cutout before saving.' }

@@ -177,8 +177,10 @@ export function inspectBitmap(bitmap: ImageBitmap, sampleClothing?: (image: Imag
   context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight)
 
   const sample = context.getImageData(0, 0, sampleWidth, sampleHeight)
+  const precut = hasMeaningfulTransparency(sample)
   return {
-    precut: hasMeaningfulTransparency(sample),
+    precut,
+    transparentSample: precut ? sample : undefined,
     hint: photoHint(sample),
     clothing: Math.min(sampleWidth, sampleHeight) >= 128 ? sampleClothing?.(bitmap) : undefined,
   }

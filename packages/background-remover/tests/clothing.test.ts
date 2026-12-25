@@ -72,3 +72,20 @@ it('recognizes a close crop only with hair, neck and a garment reaching the lowe
   scene.fill(0, 9600)
   expect(clothingMask(logits(...scene))).toBeNull()
 })
+
+it('reports limited wearer evidence without authorizing an automatic full person cutout', () => {
+  const jacket = Array(10000).fill(4)
+  for (let y = 0; y < 12; y++) jacket.fill(2, y * 100 + 40, y * 100 + 60)
+  expect(clothingMask(logits(...jacket))).toMatchObject({ evidence: 'neck', worn: false })
+  const trousers = Array(10000).fill(4)
+  for (let y = 20; y < 30; y++) {
+    trousers.fill(2, y * 100, y * 100 + 7)
+    trousers.fill(2, y * 100 + 93, y * 100 + 100)
+  }
+  expect(clothingMask(logits(...trousers))).toMatchObject({ evidence: 'sides', worn: false })
+  const cardigan = Array(10000).fill(4)
+  cardigan.fill(1, 300, 510)
+  for (let y = 6; y < 12; y++) cardigan.fill(2, y * 100 + 40, y * 100 + 60)
+  cardigan.fill(2, 8130, 8160)
+  expect(clothingMask(logits(...cardigan))).toMatchObject({ evidence: 'upper', worn: false })
+})
