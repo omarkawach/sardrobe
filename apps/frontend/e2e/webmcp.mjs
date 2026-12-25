@@ -234,13 +234,13 @@ try {
     const before = writes.length
     const request = { action: 'cleanup', draftId: drafts[0].id }
     assert.equal((await call('import_draft_mutate', request)).saved, false)
-    await expect(cleanup.getByRole('button', { name: 'Use cutout' })).toBeEnabled()
+    await expect(cleanup.getByRole('button', { name: 'Approve cutout' })).toBeEnabled()
     await rejectedWithoutWrite('import_draft_mutate', { ...request, action: 'discard', confirm: true })
     await cleanup.getByRole('button', { name: 'Cancel' }).click()
     await expect(cleanup).toBeHidden()
     await page.getByRole('button', { name: 'Clean up cutout' }).click()
     await cleanup.getByRole('button', { name: 'Flip horizontally' }).click()
-    await cleanup.getByRole('button', { name: 'Use cutout' }).click()
+    await cleanup.getByRole('button', { name: 'Approve cutout' }).click()
     await expect(cleanup).toBeHidden()
     assert.equal(writes.length, before)
     assert.equal((await app.media.list()).objects.length, 0)
@@ -489,6 +489,50 @@ try {
     assert.equal(outfitDraft.cleanupApplied, false)
     assert.equal(writes.length, beforeCleanup)
     await call('import_draft_mutate', { action: 'discard', draftId: outfitDraft.id, confirm: true })
+
+    // A short-sleeved silhouette with one missing sleeve. Use deterministic
+    // worker output here so CI exercises the review without loading weights.
+    const shirt = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 360
+      canvas.height = 440
+      const ctx = canvas.getContext('2d')
+      ctx.fillRect(90, 20, 180, 400)
+      ctx.fillRect(25, 35, 65, 160)
+      return canvas.toDataURL().split(',')[1]
+    })
+    let reconstructions = 0
+    await page.route('**/_astro/reconstruct.worker-*.js', async route => {
+      reconstructions++
+      await route.fulfill({
+        response: await route.fetch(),
+        contentType: 'text/javascript',
+        body: 'self.onmessage = ({data}) => self.postMessage(data)',
+      })
+    })
+    await page.locator('input[type=file]').setInputFiles({ ...sample, name: 'shirt.png', buffer: Buffer.from(shirt, 'base64') })
+    const reconstruct = page.getByRole('button', { name: 'Reconstruct shirt' })
+    await expect(reconstruct).toBeVisible()
+    const current = page.locator('.closet-preview--cutout img')
+    const prior = await current.getAttribute('src')
+    assert.equal(reconstructions, 0)
+    const dialog = page.getByRole('dialog', { name: 'Reconstruct shirt' })
+    const approve = dialog.getByRole('button', { name: 'Approve cutout' })
+    await reconstruct.press('Enter')
+    await dialog.getByRole('button', { name: 'Show cutout' }).click()
+    await expect(approve).toBeDisabled()
+    await expect(dialog.getByAltText('Current clothing cutout')).toHaveAttribute('src', prior)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(current).toHaveAttribute('src', prior)
+    await reconstruct.click()
+    await dialog.getByRole('button', { name: 'Mirror selfie' }).click()
+    await approve.click()
+    await expect(dialog).toBeHidden()
+    await expect(current).not.toHaveAttribute('src', prior)
+    assert.equal(writes.length, beforeCleanup)
+    const [shirtDraft] = (await call('import_drafts', { action: 'list' })).drafts
+    await call('import_draft_mutate', { action: 'discard', draftId: shirtDraft.id, confirm: true })
 
     // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
     await page.evaluate(() => {

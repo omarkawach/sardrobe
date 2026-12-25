@@ -1,4 +1,5 @@
 import type { BackgroundRemovalProgress, BackgroundRemovalStage } from '@sardrobe/background-remover'
+import { shirtShape } from './flat-lay'
 import { photoHint } from './photo-quality'
 import { encodeCutout } from './webp-encoder'
 import type { ImportDraft, ImportDraftCounts, ImportDraftFilter, ImportStatusTone } from './domain'
@@ -363,10 +364,14 @@ export async function blobToWebp(blob: Blob, fileName: string, options?: { isola
   sourceContext.drawImage(bitmap, 0, 0)
   bitmap.close()
 
-  return canvasToWebp(sourceCanvas, fileName, options?.isolateMainSubject)
+  return canvasToWebp(sourceCanvas, fileName, options)
 }
 
-export async function canvasToWebp(sourceCanvas: HTMLCanvasElement, fileName: string, isolatedMainSubject = false) {
+export async function canvasToWebp(
+  sourceCanvas: HTMLCanvasElement,
+  fileName: string,
+  options?: { isolateMainSubject?: boolean; checkShirt?: boolean },
+) {
   const MAX_CUTOUT_EDGE_PX = 2048
   const TARGET_CUTOUT_BYTES = 700 * 1024
   const MIN_CUTOUT_EDGE_PX = 720
@@ -376,7 +381,7 @@ export async function canvasToWebp(sourceCanvas: HTMLCanvasElement, fileName: st
   const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true })
   if (!sourceContext) throw new Error('Could not read the cutout.')
   const sourceImageData = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height)
-  const cleanupResult = isolatedMainSubject ? keepLargestVisibleAlphaComponent(sourceImageData) : null
+  const cleanupResult = options?.isolateMainSubject ? keepLargestVisibleAlphaComponent(sourceImageData) : null
 
   if (cleanupResult) {
     sourceContext.putImageData(sourceImageData, 0, 0)
@@ -480,6 +485,7 @@ export async function canvasToWebp(sourceCanvas: HTMLCanvasElement, fileName: st
     : false
 
   return {
+    canReconstruct: options?.checkShirt && Boolean(shirtShape(sourceImageData)),
     touchesSide: bounds !== null && (bounds.left <= 1 || bounds.right >= sourceCanvas.width - 2),
     file: new File([selectedBlob], fileName.replace(/\.[^.]+$/, '') + '-cutout.webp', {
       type: 'image/webp',

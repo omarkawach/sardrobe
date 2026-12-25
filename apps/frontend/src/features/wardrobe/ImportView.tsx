@@ -25,7 +25,7 @@ import {
 import { draftImageLabel, draftImageUrl, draftStatusLabel } from './import-processing'
 
 type ImportViewProps = {
-  onCleanup?: (draft: ImportDraft) => void
+  onCleanup?: (draft: ImportDraft, reconstruct?: boolean) => void
   showPhotoTip: boolean
   undoCleanup: (id: string) => void
   labelStatus?: LocalAiStatus
@@ -290,7 +290,7 @@ export function ImportView(props: ImportViewProps) {
                 {selectedDraft.originalUrl ? <img src={selectedDraft.originalUrl} alt="" /> : <span>{draftImageLabel(selectedDraft)}</span>}
               </figure>
               <figure className="closet-preview closet-preview--cutout">
-                <figcaption>Final cutout</figcaption>
+                <figcaption>Cutout</figcaption>
                 {selectedDraft.cutout ? (
                   <img src={selectedDraft.cutout.url} alt="" />
                 ) : (
@@ -303,8 +303,8 @@ export function ImportView(props: ImportViewProps) {
               <div className="cleanup-options">
                 {props.onCleanup && (
                   <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
-                    onClick={() => props.onCleanup?.(selectedDraft)}>
-                    <Scissors size={15} aria-hidden="true" /> {selectedDraft.beforeCleanup ? 'Review cleanup' : 'Clean up cutout'}
+                    onClick={() => props.onCleanup?.(selectedDraft, selectedDraft.cutout?.canReconstruct)}>
+                    <Scissors size={15} aria-hidden="true" /> {selectedDraft.cutout.canReconstruct ? 'Reconstruct shirt' : selectedDraft.beforeCleanup ? 'Review cleanup' : 'Clean up cutout'}
                   </Button>
                 )}
                 {selectedDraft.beforeCleanup && (

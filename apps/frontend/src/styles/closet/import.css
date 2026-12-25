@@ -136,24 +136,6 @@
   gap: .5rem;
 }
 
-.cleanup-rebuild {
-  font-size: .875rem;
-}
-
-.cleanup-rebuild summary {
-  cursor: pointer;
-  padding-block: .25rem;
-}
-
-.cleanup-rebuild p {
-  margin: .35rem 0 0;
-  color: var(--landing-muted);
-}
-
-.cleanup-rebuild a {
-  color: var(--landing-ink);
-}
-
 .cleanup-dialog.share-dialog .button--outline {
   border-color: var(--control-stroke);
 }
@@ -177,4 +159,18 @@
   .cleanup-dialog .share-dialog__footer .button {
     min-block-size: 2.5rem;
   }
+}
+
+.cleanup-comparison--shirt {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cleanup-comparison--shirt img {
+  block-size: min(82vw, 49dvh, 30rem);
+  padding: 0;
+}
+
+.cleanup-comparison--shirt .cleanup-options .button {
+  flex: 1 1 auto;
+  min-block-size: 2.5rem;
 }

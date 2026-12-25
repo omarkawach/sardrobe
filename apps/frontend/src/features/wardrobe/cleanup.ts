@@ -3,7 +3,7 @@ import type { CutoutState } from './domain'
 import { mendPinholes, mendSleeve } from './repair'
 
 export type CleanupTarget = { id: string; url: string } & (
-  | { kind: 'draft'; original: File; cutout: File; prepared?: CutoutState }
+  | { kind: 'draft'; original: File; cutout: File; prepared?: CutoutState; reconstruct?: boolean }
   | { kind: 'item'; mediaId: string }
 )
 
@@ -98,9 +98,11 @@ export class ClothingDetector {
     const mask = await this.detect(useOriginal ? sample : cutout, signal)
     if (mask?.issue) return { hint: reviewHint(mask), result: null }
     if (!mask?.worn) return null
-    const result = await isolate(useOriginal ? original : cutout, mask.alpha)
+    const result = await isolate(useOriginal ? original : cutout, mask)
     if (result.tinySubjectWarning) return null
-    return { result, hint: reviewHint(mask) }
+    return { result, hint: result.canReconstruct
+      ? 'A sleeve looks incomplete. Try on-device reconstruction (30 MB).'
+      : reviewHint(mask) }
   }
 }
 
@@ -123,18 +125,18 @@ export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
       mask = await detector.detect(source, signal)
     }
     if (!mask) return null
-    return { preview: await isolate(source, mask.alpha), hint: reviewHint(mask) }
+    return { preview: await isolate(source, mask), hint: reviewHint(mask) }
   } finally {
     detector.close()
   }
 }
 
-async function isolate(blob: Blob, alpha: Uint8ClampedArray) {
+async function isolate(blob: Blob, detection: Mask) {
   const bitmap = await createImageBitmap(blob)
   try {
     const mask = surface(256, 256)
     const matte = mask.createImageData(256, 256)
-    alpha.forEach((value, i) => { matte.data[i * 4 + 3] = value })
+    detection.alpha.forEach((value, i) => { matte.data[i * 4 + 3] = value })
     mask.putImageData(matte, 0, 0)
     const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height))
     const ctx = surface(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
@@ -142,7 +144,10 @@ async function isolate(blob: Blob, alpha: Uint8ClampedArray) {
     ctx.drawImage(bitmap, 0, 0, width, height)
     ctx.globalCompositeOperation = 'destination-in'
     ctx.drawImage(mask.canvas, 0, 0, width, height)
-    return await canvasToWebp(ctx.canvas, 'clothing', true)
+    return await canvasToWebp(ctx.canvas, 'clothing', {
+      isolateMainSubject: true,
+      checkShirt: detection.worn && !detection.issue && !detection.cropped,
+    })
   } finally {
     bitmap.close()
   }
@@ -162,4 +167,38 @@ export async function repairCutout(file: Blob) {
   } finally {
     image.close()
   }
+}
+
+export async function reconstructShirt(file: Blob, signal: AbortSignal) {
+  const image = await createImageBitmap(file)
+  const ctx = surface(image.width, image.height)
+  try {
+    ctx.drawImage(image, 0, 0)
+  } finally {
+    image.close()
+  }
+  signal.throwIfAborted()
+  const input = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
+  const worker = new Worker(new URL('./reconstruct.worker.ts', import.meta.url), { type: 'module' })
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), 120000)
+  try {
+    const pixels = await new Promise<ImageData>((resolve, reject) => {
+      const fail = () => reject(new Error('Couldn’t reconstruct this shirt. The cutout is unchanged.'))
+      worker.onerror = worker.onmessageerror = fail
+      signal.addEventListener('abort', fail, { signal: timeout.signal })
+      timeout.signal.addEventListener('abort', fail, { once: true })
+      worker.onmessage = ({ data }) => data instanceof ImageData ? resolve(data) : fail()
+      worker.postMessage(input, [input.data.buffer])
+    })
+    ctx.canvas.width = pixels.width
+    ctx.canvas.height = pixels.height
+    ctx.putImageData(pixels, 0, 0)
+  } finally {
+    clearTimeout(timer)
+    timeout.abort()
+    worker.terminate()
+  }
+  signal.throwIfAborted()
+  return canvasToWebp(ctx.canvas, 'reconstructed')
 }

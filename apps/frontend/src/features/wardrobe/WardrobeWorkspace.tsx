@@ -69,13 +69,13 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   const [cleanup, setCleanup] = useState<CleanupTarget | null>(null)
   const cleanupAvailable = !mobileOrTablet || canCheckClothing(navigator)
 
-  function previewCleanup(kind: CleanupTarget['kind'], id: string) {
+  function previewCleanup(kind: CleanupTarget['kind'], id: string, reconstruct = false) {
     if (!cleanupAvailable || cleanup) return false
     if (kind === 'draft') {
       const draft = imports.drafts.find(entry => entry.id === id)
       if (!draft?.cutout || draft.status !== 'ready') return false
       setCleanup({
-        kind, id, url: draft.beforeCleanup?.url ?? draft.cutout.url,
+        kind, id, reconstruct, url: draft.beforeCleanup?.url ?? draft.cutout.url,
         original: draft.file, cutout: draft.cutout.file,
         prepared: draft.beforeCleanup ? draft.cutout : undefined,
       })
@@ -302,7 +302,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           <ImportView
             {...imports}
             showPhotoTip={mobileOrTablet || isMobileViewport}
-            onCleanup={cleanupAvailable ? draft => previewCleanup('draft', draft.id) : undefined}
+            onCleanup={cleanupAvailable ? (draft, reconstruct) => previewCleanup('draft', draft.id, reconstruct) : undefined}
             labelStatus={privateAiEnabled ? localAiStatus : undefined}
             atLimit={atLimit}
             itemCount={items.length}

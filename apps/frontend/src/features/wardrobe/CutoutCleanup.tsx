@@ -1,7 +1,7 @@
 import { Button, Dialog, DialogBackdrop, DialogDescription, DialogPopup, DialogPortal, DialogTitle } from '@sardrobe/react-components'
 import { FlipHorizontal2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { cleanCutout, readCutout, repairCutout, type CleanupTarget } from './cleanup'
+import { cleanCutout, readCutout, reconstructShirt, repairCutout, type CleanupTarget } from './cleanup'
 import type { CutoutState } from './domain'
 import { blobToWebp, inspectPhoto, maxSourceFileBytes } from './import-processing'
 
@@ -15,17 +15,49 @@ type Props = {
 export function CutoutCleanup({ target, onClose, onApply }: Props) {
   const [preview, setPreview] = useState<Result | null>(null)
   const [url, setUrl] = useState('')
+  const [compare, setCompare] = useState(false)
   const [flipped, setFlipped] = useState(false)
-  const [beforeRepair, setBeforeRepair] = useState<{ preview: Result | null } | null>(null)
+  const [beforeRepair, setBeforeRepair] = useState<{ preview: Result | null; generated?: boolean } | null>(null)
   const [repairNote, setRepairNote] = useState('')
   const [hint, setHint] = useState('')
   const [busy, setBusy] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const picker = useRef<HTMLInputElement>(null)
+  const generating = useRef<AbortController | null>(null)
+  const flatLay = target.kind === 'draft' && target.reconstruct
+  const generated = Boolean(beforeRepair?.generated)
   const saved = target.kind === 'item'
 
+  async function reconstruct(source: Result) {
+    const controller = new AbortController()
+    generating.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      const result = await reconstructShirt(source.file, controller.signal)
+      if (controller.signal.aborted) return
+      setBeforeRepair({ preview: source, generated: true })
+      setPreview(result)
+      setFlipped(true)
+      setRepairNote('The opposite sleeve was copied and AI filled missing fabric. Check the trim, lettering and logos.')
+    } catch {
+      if (!controller.signal.aborted) {
+        setError('Couldn’t reconstruct this shirt. The cutout is unchanged.')
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        generating.current = null
+        setBusy(false)
+      }
+    }
+  }
+
   useEffect(() => {
+    if (target.kind === 'draft' && target.prepared && target.reconstruct) {
+      void reconstruct(target.prepared)
+      return () => generating.current?.abort()
+    }
     const controller = new AbortController()
     const timeout = window.setTimeout(() => {
       controller.abort()
@@ -47,6 +79,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
     return () => {
       window.clearTimeout(timeout)
       controller.abort()
+      generating.current?.abort()
     }
   }, [target])
 
@@ -60,6 +93,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
   async function choose(file: File) {
     setBusy(true)
     setError('')
+    setCompare(false)
     try {
       if (file.size > maxSourceFileBytes || !['image/png', 'image/webp'].includes(file.type) || !(await inspectPhoto(file)).precut) {
         setError('Choose a transparent PNG or WebP up to 12 MB.')
@@ -80,12 +114,15 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
   async function repair() {
     if (busy || saving) return
     setError('')
+    setCompare(false)
     if (beforeRepair) {
+      if (beforeRepair.generated) setFlipped(false)
       setPreview(beforeRepair.preview)
       setBeforeRepair(null)
       setRepairNote('')
       return
     }
+    if (preview?.canReconstruct) return reconstruct(preview)
     setBusy(true)
     try {
       const repaired = await repairCutout(preview?.file ?? await readCutout(target))
@@ -106,7 +143,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
   }
 
   async function apply() {
-    if (!preview || saving || busy) return
+    if (!preview || saving || busy || compare) return
     setSaving(true)
     setError('')
     try {
@@ -126,7 +163,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
         <DialogPopup className="share-dialog cleanup-dialog">
           <div className="share-dialog__header">
             <div className="share-dialog__heading">
-              <DialogTitle>Clean up cutout</DialogTitle>
+              <DialogTitle>{flatLay ? 'Reconstruct shirt' : 'Clean up cutout'}</DialogTitle>
               <div className="share-dialog__header-actions">
                 <Button type="button" variant="ghost" color="neutral" size="icon" aria-label="Close cleanup" disabled={saving} onClick={onClose}>
                   <X size={18} aria-hidden="true" />
@@ -134,27 +171,52 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
               </div>
             </div>
             <DialogDescription className="share-dialog__description">
-              {hint || 'Check sleeves and edges. Cleanup can’t separate layers or recover hidden fabric.'}
+              {generated ? 'Compare the reconstruction with your cutout before approving it.'
+                : flatLay ? 'Use the intact sleeve and generate missing fabric on this device.'
+                : hint || 'Check the edges and any details hidden by hands or a phone.'}
             </DialogDescription>
           </div>
           <div className="share-dialog__body">
-            <div className="cleanup-comparison">
-              <figure>
-                <figcaption>{target.kind === 'draft' && target.prepared ? 'Before cleanup' : 'Current cutout'}</figcaption>
-                <img src={target.url} alt="Current clothing cutout" />
-              </figure>
-              <figure>
-                <figcaption>Preview</figcaption>
-                {busy ? <span role="status">Preparing preview…</span> : preview && url ? (
-                  <img src={url} alt="Proposed clothing cutout" style={{ transform: flipped ? 'scaleX(-1)' : undefined }} />
-                ) : <span role="status">{error ? 'No preview' : 'No wearer detected. Try a repair or choose a replacement.'}</span>}
-              </figure>
-            </div>
+            {flatLay && target.prepared ? (
+              <div className="cleanup-comparison cleanup-comparison--shirt">
+                <figure>
+                  {busy || !url || compare
+                    ? <img src={target.prepared.url} alt="Current clothing cutout" />
+                    : <img src={url} alt="Proposed clothing cutout" style={{ transform: flipped ? 'scaleX(-1)' : undefined }} />}
+                </figure>
+                {busy && <p className="share-message" role="status">Reconstructing on this device…</p>}
+                {preview && !busy && <div className="cleanup-options">
+                  <Button type="button" size="sm" color="neutral" variant="outline" aria-pressed={compare}
+                    disabled={saving} onClick={() => setCompare(!compare)}>
+                    {compare ? 'Show preview' : 'Show cutout'}
+                  </Button>
+                  <Button type="button" size="sm" color="neutral" variant="outline" aria-pressed={flipped}
+                    disabled={saving || compare} onClick={() => setFlipped(!flipped)}>
+                    <FlipHorizontal2 size={16} aria-hidden="true" /> Mirror selfie
+                  </Button>
+                </div>}
+                {error && !preview && <Button type="button" size="sm" color="neutral" variant="outline"
+                  onClick={() => void reconstruct(target.prepared!)}>Try again</Button>}
+              </div>
+            ) : (
+              <div className="cleanup-comparison">
+                <figure>
+                  <figcaption>{target.kind === 'draft' && target.prepared ? 'Before cleanup' : 'Current cutout'}</figcaption>
+                  <img src={target.url} alt="Current clothing cutout" />
+                </figure>
+                <figure>
+                  <figcaption>Preview</figcaption>
+                  {busy ? <span role="status">Preparing preview…</span> : preview && url ? (
+                    <img src={url} alt="Proposed clothing cutout" style={{ transform: flipped ? 'scaleX(-1)' : undefined }} />
+                  ) : <span role="status">{error ? 'No preview' : 'No wearer detected. Try a repair or choose a replacement.'}</span>}
+                </figure>
+              </div>
+            )}
             {error && <p className="share-error" role="alert">{error}</p>}
-            <div className="cleanup-options">
+            {!flatLay && <div className="cleanup-options">
               <Button type="button" size="sm" color="neutral" variant="outline"
                 disabled={busy || saving} onClick={repair}>
-                {beforeRepair ? 'Undo repair' : 'Try repair'}
+                {beforeRepair ? 'Undo repair' : preview?.canReconstruct ? 'Reconstruct shirt' : 'Try repair'}
               </Button>
               <input hidden ref={picker} type="file" accept="image/png,image/webp" aria-label="Replacement cutout"
                 onChange={event => {
@@ -169,24 +231,16 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
                 disabled={busy || saving} onClick={() => setFlipped(!flipped)}>
                 <FlipHorizontal2 size={16} aria-hidden="true" /> Flip horizontally
               </Button>}
-            </div>
+            </div>}
             {repairNote && <p className="share-message" role="status">{repairNote}</p>}
-            <details className="cleanup-rebuild">
-              <summary>Missing part of the garment?</summary>
-              <p>
-                <a href={target.url} download="cutout.webp">Download the cutout</a> and ask an image editor like ChatGPT
-                to recreate the garment laid flat on a transparent background. Check any details it guessed,
-                then choose the PNG or WebP as a replacement. Only share photos you’re comfortable sending.
-              </p>
-            </details>
             <p className="share-dialog__description">
-              {saved ? 'This replaces the saved image in your wardrobe, outfits and shared views. It can’t be undone.' : 'Only this draft changes. Your original photo stays on this device.'}
+              {saved ? 'This replaces the saved image in your wardrobe, outfits and shared views. It can’t be undone.' : 'Approval updates this draft. Save the item to add it to your wardrobe.'}
             </p>
           </div>
           <div className="share-dialog__footer">
             <Button type="button" size="sm" color="neutral" variant="outline" disabled={saving} onClick={onClose}>Cancel</Button>
-            <Button type="button" size="sm" disabled={!preview || !url || busy || saving} onClick={apply}>
-              {saving ? 'Applying…' : saved ? 'Replace cutout' : 'Use cutout'}
+            <Button type="button" size="sm" disabled={!preview || !url || busy || saving || compare} onClick={apply}>
+              {saving ? 'Applying…' : saved ? 'Replace cutout' : 'Approve cutout'}
             </Button>
           </div>
         </DialogPopup>

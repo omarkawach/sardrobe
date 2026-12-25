@@ -9,3 +9,4 @@ export {
 } from './types'
 export { type ModelManifest, ModelManifestSchema, parseManifest } from './manifest'
 export { createClothingSegmenter } from './clothing'
+export { inpaintFabric } from './inpaint'

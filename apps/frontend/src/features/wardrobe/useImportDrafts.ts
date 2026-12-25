@@ -201,7 +201,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
       updateDrafts((current) => [...acceptedDrafts, ...current])
       setDraftFilter('processing')
       setSelectedDraftId(acceptedDrafts[0].id)
-      setImportMobileView('gallery')
+      setImportMobileView(acceptedDrafts.length === 1 ? 'review' : 'gallery')
       enqueueDraftProcessing(acceptedDrafts)
     }
 

@@ -32,6 +32,7 @@ export type WardrobeFormState = {
 }
 
 export type CutoutState = {
+  canReconstruct?: boolean
   file: File
   url: string
   width: number
