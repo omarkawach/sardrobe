@@ -87,13 +87,14 @@ async function serveModelAsset(pathname: string, env: FrontendEnv) {
 function buildBackendRequest(request: Request) {
   const url = new URL(request.url)
   const backendURL = new URL(url.pathname + url.search, 'https://sardrobe-backend.internal')
+  // OAuth redirects belong to the browser, including their state cookies.
   const proxyRequest = new Request(backendURL, request)
   const headers = new Headers(proxyRequest.headers)
 
   headers.set('x-forwarded-host', url.host)
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''))
 
-  return new Request(proxyRequest, { headers })
+  return new Request(proxyRequest, { headers, redirect: 'manual' })
 }
 
 async function proxyToBackend(request: Request, env: FrontendEnv) {
@@ -257,7 +258,13 @@ const handler = {
     }
     const response = await env.ASSETS.fetch(request)
 
-    return withSecurityResponse(response, { isolate, preventIndexing })
+    const result = withSecurityResponse(response, { isolate, preventIndexing })
+    if (url.pathname === '/auth/error/' || url.pathname === '/auth/error') {
+      result.headers.set('Cache-Control', 'private, no-store')
+      result.headers.set('Referrer-Policy', 'no-referrer')
+      result.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    }
+    return result
   },
 }
 

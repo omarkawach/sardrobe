@@ -1,0 +1,57 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { LandingAuthControls } from "../../components/LandingAuthControls";
+import { ThemeToggle } from "../../components/ThemeMenu";
+---
+
+<BaseLayout
+  title="Sign-in interrupted | Sardrobe"
+  description="Try signing in to Sardrobe again or return home."
+  noindex
+  nofollow
+>
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <div class="landing-page">
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a href="/" class="site-logo">Sardrobe</a>
+        <ThemeToggle client:load />
+      </div>
+    </header>
+    <main id="main-content" class="sign-in-recovery">
+      <h1>Couldn’t sign you in</h1>
+      <p id="sign-in-reason">Google sign-in didn’t finish. Please try again.</p>
+      <div class="hero__actions">
+        <LandingAuthControls client:load placement="retry" />
+        <a class="hero__demo-link" href="/">Back to home</a>
+      </div>
+      <p id="sign-in-notice" role="status"></p>
+    </main>
+  </div>
+  <script is:inline data-astro-rerun>
+    (() => {
+      const code = new URLSearchParams(location.search).get("error");
+      if (location.search || location.hash) history.replaceState(history.state, "", "/auth/error/");
+      const reason = document.getElementById("sign-in-reason");
+      switch (code) {
+        case "access_denied":
+          location.replace("/#sign-in-denied");
+          break;
+        case "state_not_found":
+          reason.textContent = "Your sign-in session expired. Please start again.";
+          break;
+        case "state_mismatch":
+          reason.textContent = "We couldn’t verify this sign-in. Please start again in this tab.";
+          break;
+        case "email_not_found":
+          reason.textContent = "Google didn’t provide an email address. Try a different Google account.";
+          break;
+        case "unable_to_create_session":
+          reason.textContent = "We couldn’t start your session. Please try again in a moment.";
+          break;
+        case "invalid_code":
+          reason.textContent = "We couldn’t verify Google’s response. Please start again.";
+      }
+    })();
+  </script>
+</BaseLayout>

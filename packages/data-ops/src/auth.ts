@@ -23,7 +23,8 @@ export interface AuthEnvShape {
   GOOGLE_CLIENT_SECRET: SecretBinding
 }
 
-const SHARED_TRUSTED_ORIGINS = ['http://localhost:4321', 'http://127.0.0.1:4321']
+const LOCAL_ORIGINS = ['http://localhost:4321', 'http://127.0.0.1:4321']
+export const AUTH_ERROR_PATH = '/auth/error/'
 
 function normalizeBaseURL(baseURL: string) {
   return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
@@ -51,7 +52,7 @@ export function createBetterAuth(
   config: AuthRuntimeConfig,
 ) {
   const baseURL = normalizeBaseURL(config.baseURL)
-  const trustedOrigins = Array.from(new Set([...SHARED_TRUSTED_ORIGINS, baseURL]))
+  const trustedOrigins = LOCAL_ORIGINS.includes(baseURL) ? LOCAL_ORIGINS : [baseURL]
   const useSecureCookies = baseURL.startsWith('https://')
 
   return betterAuth({
@@ -60,6 +61,7 @@ export function createBetterAuth(
     appName: 'Sardrobe',
     baseURL,
     basePath: '/api/auth',
+    onAPIError: { errorURL: AUTH_ERROR_PATH },
     plugins: config.dashboardApiKey ? [signupDashboard(config.dashboardApiKey)] : [],
     trustedOrigins,
     emailAndPassword: {

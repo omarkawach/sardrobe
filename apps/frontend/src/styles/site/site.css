@@ -351,6 +351,47 @@
   gap: 1rem;
 }
 
+.sign-in-recovery {
+  display: grid;
+  gap: 1rem;
+  margin: auto;
+  padding: 2rem 1.2rem max(12vh, 3rem);
+  max-inline-size: 32rem;
+  text-align: center;
+}
+
+.sign-in-recovery h1 {
+  margin: 0;
+  font: 400 clamp(2rem, 5vw, 2.6rem)/1.15 var(--sardrobe-font-family);
+}
+
+#sign-in-reason {
+  margin: 0;
+  color: var(--landing-muted);
+  text-wrap: balance;
+}
+
+.sign-in-recovery .hero__actions {
+  justify-content: center;
+  margin-block-start: .5rem;
+}
+
+#sign-in-notice {
+  margin: 0;
+}
+
+#sign-in-notice:empty {
+  position: absolute;
+}
+
+#sign-in-notice:not(:empty) {
+  padding: .75rem 1rem;
+  color: var(--landing-ink);
+  background: var(--landing-surface);
+  border: 1px solid var(--landing-line);
+  border-radius: .5rem;
+}
+
 .hero__title,
 .section-heading__title,
 .closing__title {

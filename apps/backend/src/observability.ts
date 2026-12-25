@@ -88,6 +88,8 @@ export function sentryOptions(env: SentryEnv) {
 
 export type AuditEvent =
   | 'auth.sign_in'
+  | 'auth.sign_in_denied'
+  | 'auth.sign_in_start_failed'
   | 'auth.sign_in_failed'
   | 'auth.sign_out'
   | 'item.delete'
@@ -97,6 +99,8 @@ export type AuditEvent =
   | 'account.delete'
 
 type AuditAttributes = {
+  provider?: 'google'
+  category?: string
   userId?: string | null
   mediaCount?: number
   deletedMediaCount?: number

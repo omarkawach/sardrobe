@@ -22,6 +22,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { auditEvent, sentryOptions } from './observability'
+import { handleSignInResponse } from './sign-in'
 import { createSharingRoutes } from './sharing'
 
 type BackendEnv = { Bindings: Env }
@@ -2631,18 +2632,11 @@ app.all('/api/auth/*', async (c) => {
   })
   const response = await auth.handler(c.req.raw)
 
-  if (path.startsWith('/api/auth/callback/')) {
-    const setCookie = response.headers.get('set-cookie') ?? ''
-    if (setCookie.includes('better-auth.session_token=')) {
-      auditEvent('auth.sign_in')
-    } else {
-      auditEvent('auth.sign_in_failed')
-    }
-  } else if (path === '/api/auth/sign-out' && response.ok) {
+  if (path === '/api/auth/sign-out' && response.ok) {
     auditEvent('auth.sign_out', { userId: signingOutUser?.id })
   }
 
-  return response
+  return handleSignInResponse(c.req.raw, response)
 })
 
   app.notFound((c) => c.json({ error: 'Not found' }, 404))

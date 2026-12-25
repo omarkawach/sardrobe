@@ -43,6 +43,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: OAuth recovery
+        timeout-minutes: 2
+        run: pnpm --filter @sardrobe/frontend exec node e2e/oauth.mjs
+
       - name: WebMCP integration
         timeout-minutes: 5
         run: pnpm --filter @sardrobe/frontend exec node e2e/webmcp.mjs

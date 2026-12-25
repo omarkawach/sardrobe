@@ -7,78 +7,74 @@ import { ThemeToggle } from "./ThemeMenu";
 import { UserMenu } from "./UserMenu";
 
 type LandingAuthControlsProps = {
-  placement: "header" | "hero" | "closing";
+  placement: "header" | "hero" | "closing" | "retry";
 };
-
-async function startGoogleSignIn(button: HTMLButtonElement | null) {
-  if (button) {
-    button.disabled = true;
-    button.dataset.pending = "true";
-  }
-
-  try {
-    await authClient.signIn.social({
-      provider: "google",
-      callbackURL: "/app/",
-      errorCallbackURL: "/",
-    });
-  } catch (error) {
-    console.error(error);
-
-    if (button) {
-      button.disabled = false;
-      button.dataset.pending = "false";
-    }
-
-    window.alert(
-      "Google sign-in could not be started. Check the backend dev server and provider secrets.",
-    );
-  }
-}
-
-function openApp() {
-  navigate("/app/");
-}
 
 export function LandingAuthControls({ placement }: LandingAuthControlsProps) {
   const [session, setSession] = useState<SessionPayload | null>();
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-
+    // Back from Google's page can restore the pending button from the page cache.
+    const restore = () => setPending(false);
+    window.addEventListener("pageshow", restore);
     void loadSession().then((nextSession) => {
-      if (!cancelled) {
-        setSession(nextSession);
-      }
+      if (!cancelled) setSession(nextSession);
     });
-
     return () => {
       cancelled = true;
+      window.removeEventListener("pageshow", restore);
     };
   }, []);
 
+  async function startGoogleSignIn() {
+    if (pending) return;
+    const notice = document.getElementById("sign-in-notice");
+    if (notice) notice.textContent = "";
+    setPending(true);
+
+    try {
+      const { data, error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/app/",
+        errorCallbackURL: "/auth/error/",
+      });
+      if (!error && data?.redirect && data.url) return;
+    } catch {
+      // A network failure may never reach the backend's sign-in audit.
+      void import("@sentry/astro").then((sentry) => {
+        sentry.captureMessage("auth.sign_in_start_failed", {
+          level: "warning",
+          tags: { provider: "google", category: "network" },
+        });
+      }).catch(() => { /* An offline browser may also fail to load telemetry. */ });
+    }
+
+    setPending(false);
+    if (notice?.isConnected) {
+      notice.textContent = "Couldn’t start Google sign-in. Please try again.";
+      notice.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   const user = session?.user;
-
   if (placement === "header") {
-    // Wait for the session so signed-in visitors never see the guest controls.
     if (session === undefined) return null;
-
     if (user) {
       return <UserMenu name={user.name} email={user.email} image={user.image} showOpenWardrobe showEmail />;
     }
-
     return (
       <>
         <ThemeToggle />
         <Button
           className="site-header__cta auth-action"
-          color="primary"
           size="md"
           type="button"
           aria-label="Sign in with Google"
-          onClick={(event) => {
-            void startGoogleSignIn(event.currentTarget);
-          }}
+          disabled={pending}
+          aria-busy={pending}
+          onClick={startGoogleSignIn}
         >
           <span>Sign in<span className="site-header__provider"> with Google</span></span>
         </Button>
@@ -86,57 +82,16 @@ export function LandingAuthControls({ placement }: LandingAuthControlsProps) {
     );
   }
 
-  if (placement === "hero") {
-    return (
-      <>
-        {user ? (
-          <Button
-            className="hero__action auth-action"
-            color="primary"
-            size="lg"
-            type="button"
-            onClick={openApp}
-          >
-            Open your wardrobe
-          </Button>
-        ) : (
-          <Button
-            className="hero__action auth-action"
-            color="primary"
-            size="lg"
-            type="button"
-            onClick={(event) => {
-              void startGoogleSignIn(event.currentTarget);
-            }}
-          >
-            Sign in with Google
-          </Button>
-        )}
-      </>
-    );
-  }
-
-  return user ? (
+  return (
     <Button
-      className="closing__action auth-action"
-      color="primary"
+      className={placement === "closing" ? "closing__action auth-action" : "hero__action auth-action"}
       size="lg"
       type="button"
-      onClick={openApp}
+      disabled={pending}
+      aria-busy={pending}
+      onClick={user ? () => navigate("/app/") : startGoogleSignIn}
     >
-      Open your wardrobe
-    </Button>
-  ) : (
-    <Button
-      className="closing__action auth-action"
-      color="primary"
-      size="lg"
-      type="button"
-      onClick={(event) => {
-        void startGoogleSignIn(event.currentTarget);
-      }}
-    >
-      Sign in with Google
+      {user ? "Open your wardrobe" : placement === "retry" ? "Try again with Google" : "Sign in with Google"}
     </Button>
   );
 }

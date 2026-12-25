@@ -101,6 +101,7 @@ const guideSteps = [
       <section class="hero">
         <div class="hero__copy">
           <h1 class="hero__title">Your digital wardrobe, simplified.</h1>
+          <p id="sign-in-notice" role="status"></p>
           <p class="hero__summary">
             Upload photos of your clothes, plan outfits and build a capsule
             wardrobe without a social feed or pressure to shop. On desktop,
@@ -193,6 +194,11 @@ const guideSteps = [
 
   <script is:inline data-astro-rerun>
     (() => {
+      if (location.hash === "#sign-in-denied") {
+        history.replaceState(history.state, "", "/");
+        document.getElementById("sign-in-notice").textContent = "Google sign-in wasn’t completed.";
+      }
+
       const link = document.querySelector("[data-agent-guide-link]");
       const button = document.querySelector("[data-agent-guide-copy]");
       const label = button?.querySelector("[data-copy-label]");

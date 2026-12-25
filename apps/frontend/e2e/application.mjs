@@ -85,7 +85,7 @@ export async function startApplication({ allowRemoteModels = false, frontendWork
           response = await fetch(new URL(url.pathname + url.search, 'https://sardrobe.com'))
         } else if (frontendWorker || url.pathname.startsWith('/api/')) {
           response = await fetcher.fetch(url.toString(), {
-            method: incoming.method, headers: incoming.headers,
+            method: incoming.method, headers: incoming.headers, redirect: 'manual',
             ...(!['GET', 'HEAD'].includes(incoming.method) ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}),
           })
         } else if (url.pathname.startsWith('/models/')) {
