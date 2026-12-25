@@ -108,7 +108,7 @@ const itemUpdateFields = {
 
 export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   const itemActions = options.previewCleanup ? ['update', 'delete', 'cleanup'] : ['update', 'delete']
-  const draftActions = options.previewCleanup ? ['update', 'submit', 'discard', 'cleanup'] : ['update', 'submit', 'discard']
+  const draftActions = ['update', 'submit', 'discard']
   const cleanupHint = options.previewCleanup ? ' Cleanup opens a local preview for the owner to approve.' : ''
 
   function preview(kind: CleanupTarget['kind'], id: string) {
@@ -257,7 +257,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_drafts',
     title: 'Read import drafts',
-    description: 'List uploads in this tab, get draft details, or inspect a cutout or original image.',
+    description: 'List uploads or inspect a draft. Wait for ready status to read the automatically prepared cutout.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -294,7 +294,7 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_draft_mutate',
     title: 'Change an import draft',
-    description: 'Edit a draft. Saving or discarding requires approval.' + cleanupHint,
+    description: 'Edit draft details. Sardrobe prepares cutouts automatically. Saving or discarding requires approval.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -313,7 +313,6 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       if (options.cleanup?.kind === 'draft' && options.cleanup.id === draftId) {
         throw new ToolCallError('Wait for the owner to apply or cancel cleanup.', 'invalid_state')
       }
-      if (action === 'cleanup') return preview('draft', draftId)
       const draft = options.drafts.find((candidate) => candidate.id === draftId)
       if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
 
@@ -737,7 +736,8 @@ function serializeAgentImportDraft(draft: ImportDraft) {
     fileName: draft.fileName,
     fileSize: draft.fileSize,
     status: draft.status,
-    cleanupApplied: Boolean(draft.beforeCleanup),
+    cleanupApplied: Boolean(draft.beforeCleanup || draft.cutout?.canReconstruct),
+    sleeveRepaired: Boolean(draft.cutout?.sleeveRepaired),
     failureStage: draft.failureStage,
     message: draft.message,
     error: draft.error,

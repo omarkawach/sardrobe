@@ -1,9 +1,8 @@
 import { canvasToWebp } from './import-processing'
-import type { CutoutState } from './domain'
 import { mendPinholes, mendSleeve } from './repair'
 
 export type CleanupTarget = { id: string; url: string } & (
-  | { kind: 'draft'; original: File; cutout: File; prepared?: CutoutState; reconstruct?: boolean }
+  | { kind: 'draft'; original: File; cutout: File }
   | { kind: 'item'; mediaId: string }
 )
 
@@ -98,12 +97,25 @@ export class ClothingDetector {
     const mask = await this.detect(useOriginal ? sample : cutout, signal)
     if (mask?.issue) return { hint: reviewHint(mask), result: null, outfitDetected: mask.issue === 'outfit' }
     if (!mask?.worn) return null
+    // An accessory near the edge can be mistaken for a wearer. Avoid
+    // replacing the main subject with a small or off-center fragment.
+    if (!coversSubject(mask.alpha)) return { result: null, hint: 'Check that the cutout shows the right item.' }
     const result = await isolate(useOriginal ? original : cutout, mask)
     if (result.tinySubjectWarning) return null
-    return { result, hint: result.canReconstruct
-      ? 'A sleeve looks incomplete. Preview a reconstruction using the other sleeve.'
-      : reviewHint(mask) }
+    return { result, hint: reviewHint(mask), mirror: mask.obstructed }
   }
+}
+
+export function coversSubject(alpha: Uint8ClampedArray) {
+  const size = Math.sqrt(alpha.length)
+  let area = 0
+  let center = 0
+  for (let i = 0; i < alpha.length; i++) {
+    if (alpha[i] < 128) continue
+    area++
+    if (Math.abs(i % size - size / 2) < size / 4 && Math.abs(i / size - size / 2) < size / 4) center++
+  }
+  return area >= alpha.length * 0.08 && center >= alpha.length * 0.04
 }
 
 export async function readCutout(target: CleanupTarget, signal?: AbortSignal) {
@@ -114,7 +126,6 @@ export async function readCutout(target: CleanupTarget, signal?: AbortSignal) {
 }
 
 export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
-  if (target.kind === 'draft' && target.prepared) return { preview: target.prepared }
   const cutout = await readCutout(target, signal)
   const detector = new ClothingDetector()
   try {
@@ -170,7 +181,7 @@ export async function repairCutout(file: Blob) {
   }
 }
 
-export async function reconstructShirt(file: Blob, signal: AbortSignal) {
+export async function reconstructShirt(file: Blob, signal: AbortSignal, mirror = false) {
   const image = await createImageBitmap(file)
   const ctx = surface(image.width, image.height)
   try {
@@ -182,10 +193,10 @@ export async function reconstructShirt(file: Blob, signal: AbortSignal) {
   const input = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
   const worker = new Worker(new URL('./reconstruct.worker.ts', import.meta.url), { type: 'module' })
   const timeout = new AbortController()
-  const timer = setTimeout(() => timeout.abort(), 120000)
+  const timer = setTimeout(() => timeout.abort(), 15000)
   try {
     const pixels = await new Promise<ImageData>((resolve, reject) => {
-      const fail = () => reject(new Error('Couldn’t reconstruct this shirt. The cutout is unchanged.'))
+      const fail = () => reject(new Error('Couldn’t repair this sleeve. The cutout is unchanged.'))
       worker.onerror = worker.onmessageerror = fail
       signal.addEventListener('abort', fail, { signal: timeout.signal })
       timeout.signal.addEventListener('abort', fail, { once: true })
@@ -194,6 +205,14 @@ export async function reconstructShirt(file: Blob, signal: AbortSignal) {
     })
     ctx.canvas.width = pixels.width
     ctx.canvas.height = pixels.height
+    // Correct likely mirror selfies before the single WebP encode.
+    if (mirror) {
+      const rgba = new Uint32Array(pixels.data.buffer, pixels.data.byteOffset, pixels.width * pixels.height)
+      for (let y = 0; y < pixels.height; y++) {
+        const start = y * pixels.width
+        rgba.subarray(start, start + pixels.width).reverse()
+      }
+    }
     ctx.putImageData(pixels, 0, 0)
   } finally {
     clearTimeout(timer)

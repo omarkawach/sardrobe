@@ -40,6 +40,6 @@ pnpm --filter @sardrobe/frontend exec wrangler r2 object put "sardrobe-models/se
 
 The application checks size and SHA-256 before inference. Change the versioned object key and the pinned values together when replacing the model. Missing or corrupt weights leave the standard cutout usable.
 
-## Optional on-device shirt reconstruction
+## Automatic sleeve repair
 
-The frontend reconstruction worker uses the photographed panels and the intact sleeve. It fills masked seams and gaps from neighboring fabric at the working resolution. This step needs no additional model files or inference service. The owner can compare, flip and approve the preview or cancel without changing the draft. Check for asymmetric designs, distorted text, incorrect colors and hidden details.
+The frontend reconstruction worker uses the photographed panels and the intact sleeve. It fills masked seams and gaps from neighboring fabric at the working resolution. This step needs no additional model files or inference service. Eligible uploads are repaired before the draft is ready. The owner can undo or redo the repair, flip the cutout or replace it before saving. Check for asymmetric designs, distorted text, incorrect colors and hidden details.

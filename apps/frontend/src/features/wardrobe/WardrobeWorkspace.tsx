@@ -69,15 +69,14 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   const [cleanup, setCleanup] = useState<CleanupTarget | null>(null)
   const cleanupAvailable = !mobileOrTablet || canCheckClothing(navigator)
 
-  function previewCleanup(kind: CleanupTarget['kind'], id: string, reconstruct = false) {
+  function previewCleanup(kind: CleanupTarget['kind'], id: string) {
     if (!cleanupAvailable || cleanup) return false
     if (kind === 'draft') {
       const draft = imports.drafts.find(entry => entry.id === id)
       if (!draft?.cutout || draft.status !== 'ready' || draft.outfitDetected) return false
       setCleanup({
-        kind, id, reconstruct, url: draft.beforeCleanup?.url ?? draft.cutout.url,
+        kind, id, url: draft.cutout.url,
         original: draft.file, cutout: draft.cutout.file,
-        prepared: draft.beforeCleanup ? draft.cutout : undefined,
       })
     } else {
       const media = items.find(item => item.id === id)?.media
@@ -302,7 +301,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
           <ImportView
             {...imports}
             showPhotoTip={mobileOrTablet || isMobileViewport}
-            onCleanup={cleanupAvailable ? (draft, reconstruct) => previewCleanup('draft', draft.id, reconstruct) : undefined}
+            onCleanup={cleanupAvailable ? draft => previewCleanup('draft', draft.id) : undefined}
             labelStatus={privateAiEnabled ? localAiStatus : undefined}
             atLimit={atLimit}
             itemCount={items.length}
@@ -396,7 +395,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       {cleanup && (
         <CutoutCleanup target={cleanup} onClose={() => setCleanup(null)} onApply={async result => {
           if (cleanup.kind === 'draft') {
-            imports.replaceDraftCutout(cleanup.id, cleanup.prepared?.url ?? cleanup.url, result)
+            imports.replaceDraftCutout(cleanup.id, cleanup.url, result)
           } else {
             itemDetail.applyCutout(await replaceCutout(cleanup.id, cleanup.mediaId, result.file))
           }

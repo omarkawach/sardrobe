@@ -230,17 +230,22 @@ try {
           alpha: new Uint8ClampedArray(256 * 256).fill(255)
         })`,
     }))
-    const cleanup = page.getByRole('dialog', { name: 'Clean up cutout' })
+    const cleanup = page.getByRole('dialog', { name: 'Edit cutout' })
     const before = writes.length
-    const request = { action: 'cleanup', draftId: drafts[0].id }
-    assert.equal((await call('import_draft_mutate', request)).saved, false)
-    await expect(cleanup.getByRole('button', { name: 'Approve cutout' })).toBeEnabled()
-    await rejectedWithoutWrite('import_draft_mutate', { ...request, action: 'discard', confirm: true })
-    await cleanup.getByRole('button', { name: 'Cancel' }).click()
+    await rejectedWithoutWrite('import_draft_mutate', { action: 'cleanup', draftId: drafts[0].id })
     await expect(cleanup).toBeHidden()
-    await page.getByRole('button', { name: 'Clean up cutout' }).click()
+    const edit = page.getByRole('button', { name: 'Edit cutout' })
+    await edit.press('Enter')
+    await expect(cleanup.locator('img')).toHaveCount(1)
+    await expect(cleanup.getByText('Preview')).toHaveCount(0)
+    await expect(cleanup.getByRole('button', { name: 'Apply changes' })).toHaveCount(0)
+    await rejectedWithoutWrite('import_draft_mutate', { draftId: drafts[0].id, action: 'discard', confirm: true })
+    await page.keyboard.press('Escape')
+    await expect(cleanup).toBeHidden()
+    await page.getByRole('button', { name: 'Edit cutout' }).click()
     await cleanup.getByRole('button', { name: 'Flip horizontally' }).click()
-    await cleanup.getByRole('button', { name: 'Approve cutout' }).click()
+    await expect(cleanup.locator('img')).toHaveCount(2)
+    await cleanup.getByRole('button', { name: 'Apply changes' }).click()
     await expect(cleanup).toBeHidden()
     assert.equal(writes.length, before)
     assert.equal((await app.media.list()).objects.length, 0)
@@ -317,7 +322,7 @@ try {
     const itemId = saved[0].id
     const original = await readItem(itemId)
     const before = writes.length
-    const cleanup = page.getByRole('dialog', { name: 'Clean up cutout' })
+    const cleanup = page.getByRole('dialog', { name: 'Edit cutout' })
     assert.equal((await call('wardrobe_item_mutate', { action: 'cleanup', itemId, confirm: true })).saved, false)
     await expect(cleanup.getByRole('button', { name: 'Replace cutout' })).toBeEnabled()
     await rejectedWithoutWrite('wardrobe_item_mutate', { action: 'delete', itemId, confirm: true })
@@ -475,7 +480,7 @@ try {
     await page.locator('input[type=file]').setInputFiles(sample)
     await expect.poll(async () => (await call('import_drafts', { action: 'list' })).drafts[0]?.cleanupApplied).toBe(true)
     await page.getByRole('tab', { name: 'Review', exact: true }).click()
-    await page.getByRole('button', { name: 'Undo cleanup' }).click()
+    await page.getByRole('button', { name: 'Undo edit' }).click()
     const [restored] = (await call('import_drafts', { action: 'list' })).drafts
     assert.equal(restored.cleanupApplied, false)
     assert.equal(writes.length, beforeCleanup)
@@ -510,31 +515,64 @@ try {
     }
     page.on('request', trackModel)
     await page.locator('input[type=file]').setInputFiles({ ...sample, name: 'shirt.png', buffer: Buffer.from(shirt, 'base64') })
-    const reconstruct = page.getByRole('button', { name: 'Reconstruct shirt' })
-    await expect(reconstruct).toBeVisible()
     const current = page.locator('.closet-preview--cutout img')
-    const prior = await current.getAttribute('src')
-    const dialog = page.getByRole('dialog', { name: 'Reconstruct shirt' })
-    const approve = dialog.getByRole('button', { name: 'Approve cutout' })
-    await reconstruct.press('Enter')
-    await dialog.getByRole('button', { name: 'Show cutout' }).click()
-    await expect(approve).toBeDisabled()
-    await expect(dialog.getByAltText('Current clothing cutout')).toHaveAttribute('src', prior)
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-    await expect(current).toHaveAttribute('src', prior)
-    await reconstruct.click()
-    await dialog.getByRole('button', { name: 'Mirror selfie' }).click()
-    await approve.click()
-    await expect(dialog).toBeHidden()
-    await expect(current).not.toHaveAttribute('src', prior)
+    const undoRepair = page.getByRole('button', { name: 'Undo repair' })
+    await expect(undoRepair).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByText(/reconstruct/i)).toHaveCount(0)
+    const [automatic] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(automatic.status, 'ready')
+    assert.equal(automatic.sleeveRepaired, true)
+    await inspectImage('import_drafts', { draftId: automatic.id })
+    const repaired = await current.getAttribute('src')
     await current.evaluate(img => img.decode())
     assert.ok(await current.evaluate(img => img.naturalWidth > img.naturalHeight))
+    await undoRepair.press('Enter')
+    await expect(current).not.toHaveAttribute('src', repaired)
+    const restoredShirt = await call('import_drafts', { action: 'get', draftId: automatic.id })
+    assert.equal(restoredShirt.draft.sleeveRepaired, false)
+    await page.getByRole('button', { name: 'Redo repair' }).click()
+    await expect(current).toHaveAttribute('src', repaired)
     page.off('request', trackModel)
     assert.deepEqual(modelRequests, [])
     assert.equal(writes.length, beforeCleanup)
     const [shirtDraft] = (await call('import_drafts', { action: 'list' })).drafts
     await call('import_draft_mutate', { action: 'discard', draftId: shirtDraft.id, confirm: true })
+
+    // A failed repair must keep the isolated cutout ready and usable.
+    await page.evaluate(() => {
+      const NativeWorker = window.Worker
+      let attempts = 0
+      window.Worker = class extends NativeWorker {
+        constructor(url, options) {
+          super(url, options)
+          if (String(url).includes('reconstruct.worker-')) {
+            this.postMessage = () => {
+              if (++attempts === 1) this.dispatchEvent(new MessageEvent('message', { data: { error: 'shape' } }))
+              else window.Worker = NativeWorker
+            }
+          }
+        }
+      }
+    })
+    const repairFixture = { ...sample, name: 'repair.png', buffer: Buffer.from(shirt, 'base64') }
+    await page.locator('input[type=file]').setInputFiles(repairFixture)
+    await expect(page.locator('.closet-draft-editor__status')).toContainText('sleeve may be missing')
+    const [fallback] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(fallback.status, 'ready')
+    assert.equal(fallback.sleeveRepaired, false)
+    await inspectImage('import_drafts', { draftId: fallback.id })
+    await call('import_draft_mutate', { action: 'discard', draftId: fallback.id, confirm: true })
+
+    // A pending repair cannot be saved. Discarding it releases the queue.
+    await page.locator('input[type=file]').setInputFiles(repairFixture)
+    await expect(page.locator('.closet-draft-editor__status')).toContainText('Filling in')
+    const [pending] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(pending.status, 'processing')
+    assert.equal(pending.canSave, false)
+    await rejectedWithoutWrite('import_draft_mutate', { action: 'submit', draftId: pending.id, confirm: true })
+    await call('import_draft_mutate', { action: 'discard', draftId: pending.id, confirm: true })
+    assert.equal(writes.length, beforeCleanup)
 
     // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
     await page.evaluate(() => {

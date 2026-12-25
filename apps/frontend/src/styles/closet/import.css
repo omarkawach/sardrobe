@@ -161,16 +161,22 @@
   }
 }
 
-.cleanup-comparison--shirt {
+.cleanup-comparison--single {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.cleanup-comparison--shirt img {
-  block-size: min(82vw, 49dvh, 30rem);
-  padding: 0;
+.cleanup-comparison--single img {
+  block-size: min(82vw, 46dvh, 28rem);
 }
 
-.cleanup-comparison--shirt .cleanup-options .button {
-  flex: 1 1 auto;
-  min-block-size: 2.5rem;
+.cleanup-dialog summary {
+  cursor: pointer;
+  color: var(--landing-ink);
+  font: 400 .875rem/1.4 var(--sardrobe-font-family);
+  padding-block: .65rem;
+}
+
+.cleanup-dialog summary:focus-visible {
+  outline: var(--sardrobe-focus-width) solid var(--sardrobe-focus-color);
+  outline-offset: var(--sardrobe-focus-offset);
 }

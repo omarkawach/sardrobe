@@ -249,6 +249,7 @@ export function revokeDraftUrls(draft: ImportDraft) {
   }
 
   if (draft.beforeCleanup) URL.revokeObjectURL(draft.beforeCleanup.url)
+  if (draft.afterCleanup) URL.revokeObjectURL(draft.afterCleanup.url)
   if (draft.cutout?.url) {
     URL.revokeObjectURL(draft.cutout.url)
   }

@@ -1,5 +1,5 @@
 import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
-import { Scissors } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import {
@@ -195,7 +195,7 @@ function ItemDetailBody({
           {onCleanup && selectedItem.media && detailState === 'idle' && !confirmingDelete && (
             <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
               onClick={() => onCleanup(selectedItem)}>
-              <Scissors size={15} aria-hidden="true" /> Clean up cutout
+              <Pencil size={15} aria-hidden="true" /> Edit cutout
             </Button>
           )}
           {labelStatus && selectedItem.media && detailState === 'idle' && !confirmingDelete && (

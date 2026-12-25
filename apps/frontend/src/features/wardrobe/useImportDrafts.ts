@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { persistWardrobeDraft } from './api'
-import { ClothingDetector, clothingSample } from './cleanup'
+import { ClothingDetector, clothingSample, reconstructShirt } from './cleanup'
 import { canCheckClothing } from './photo-quality'
 import {
   formFromFile,
@@ -30,6 +30,12 @@ import {
   revokeDraftUrls,
   summarizeDraftCounts,
 } from './import-processing'
+
+const sleeveMessage = 'We used the other sleeve to fill the missing part. Check the pattern and lettering.'
+
+function withUrl({ file, width, height, canReconstruct }: Omit<CutoutState, 'url'>): CutoutState {
+  return { file, width, height, canReconstruct, url: URL.createObjectURL(file) }
+}
 
 export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boolean) {
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -121,17 +127,25 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
       throw new Error('This draft changed. Reopen it and try again.')
     }
     const cutout = { ...result, url: URL.createObjectURL(result.file) }
+    if (draft.beforeCleanup) URL.revokeObjectURL(draft.beforeCleanup.url)
+    if (draft.afterCleanup) URL.revokeObjectURL(draft.afterCleanup.url)
     updateDrafts(current => current.map(entry => entry.id === id
-      ? { ...entry, cutout, beforeCleanup: entry.beforeCleanup ?? entry.cutout!, message: 'Cutout updated. Review before saving.' } : entry))
-    if (draft.beforeCleanup) URL.revokeObjectURL(previousUrl)
+      ? { ...entry, cutout, beforeCleanup: entry.cutout!, afterCleanup: undefined, message: 'Cutout updated.' } : entry))
   }
 
+  // Keep both versions until the next edit or discard. Undo and redo are
+  // immediate and never restart either model or the repair worker.
   function undoCleanup(id: string) {
-    const draft = draftsRef.current.find(entry => entry.id === id)
-    if (draft?.status !== 'ready' || !draft.beforeCleanup || !draft.cutout) return
-    URL.revokeObjectURL(draft.cutout.url)
-    updateDrafts(current => current.map(entry => entry.id === id
-      ? { ...entry, cutout: draft.beforeCleanup!, beforeCleanup: undefined, message: 'Original cutout restored.' } : entry))
+    updateDrafts(current => current.map(draft => {
+      const cutout = draft.beforeCleanup ?? draft.afterCleanup
+      if (draft.id !== id || draft.status !== 'ready' || !draft.cutout || !cutout) return draft
+      return {
+        ...draft, cutout,
+        beforeCleanup: draft.afterCleanup ? draft.cutout : undefined,
+        afterCleanup: draft.beforeCleanup ? draft.cutout : undefined,
+        message: cutout.sleeveRepaired ? sleeveMessage : 'Cutout restored.',
+      }
+    }))
   }
 
   function updateDraftForm(draftId: string, key: keyof WardrobeFormState, value: string) {
@@ -304,13 +318,28 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
         }
       }
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
-      const original = { ...webp, url: URL.createObjectURL(webp.file) }
-      const proposed = cleaned ? cleaned.result : removal?.repair
-      const cutout = proposed ? { ...proposed, url: URL.createObjectURL(proposed.file) } : original
-      const message = cleaned ? (cleaned.result ? 'Clothing isolated. ' : '') + cleaned.hint
-        : proposed ? 'A sleeve was mirrored. Check both sides before saving.'
-        : webp.tinySubjectWarning ? 'Tiny subject detected. Try a closer photo.'
-        : hint || (hasPrecutAlpha ? 'Precut image detected.' : 'Cutout ready.')
+      // Finish eligible repairs before exposing a ready draft to the UI,
+      // autofill or WebMCP. Keep the isolated shirt if the repair fails.
+      const isolated = cleaned?.result
+      let repair = cleaned ? undefined : removal?.repair
+      let message = cleaned?.hint || (webp.tinySubjectWarning ? 'Tiny subject detected. Try a closer photo.'
+        : hint || 'Cutout ready.')
+      if (isolated?.canReconstruct) {
+        updateDrafts(current => current.map(draft => draft.id === draftId
+          ? { ...draft, message: 'Filling in the missing sleeve…', progress: 0.98 } : draft))
+        try {
+          repair = await reconstructShirt(isolated.file, controller.signal, cleaned?.mirror)
+        } catch {
+          message = 'Part of a sleeve may be missing. Check the cutout before saving.'
+        }
+      }
+      if (!draftsRef.current.some(draft => draft.id === draftId)) return
+      const cutout = withUrl(repair ?? isolated ?? webp)
+      if (repair) {
+        cutout.sleeveRepaired = true
+        message = sleeveMessage
+      }
+      const beforeCleanup = repair || isolated ? withUrl(repair && isolated ? isolated : webp) : undefined
 
       updateDrafts((current) =>
         current.map((draft) =>
@@ -319,7 +348,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
                 ...draft,
                 cutout,
                 outfitDetected: cleaned?.outfitDetected ?? false,
-                beforeCleanup: proposed ? original : undefined,
+                beforeCleanup,
                 status: 'ready',
                 progress: 1,
                 failureStage: null,

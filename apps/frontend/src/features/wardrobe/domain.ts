@@ -33,6 +33,7 @@ export type WardrobeFormState = {
 
 export type CutoutState = {
   canReconstruct?: boolean
+  sleeveRepaired?: boolean
   file: File
   url: string
   width: number
@@ -57,6 +58,7 @@ export type ImportDraft = {
   originalUrl: string | null
   cutout: CutoutState | null
   beforeCleanup?: CutoutState
+  afterCleanup?: CutoutState
   outfitDetected?: boolean
   form: WardrobeFormState
   status: ImportDraftStatus
