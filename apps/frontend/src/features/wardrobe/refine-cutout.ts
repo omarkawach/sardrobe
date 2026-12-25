@@ -1,5 +1,6 @@
 import { backgroundColor, refineEdges, studioShade, studioMask } from './background-edges'
 import { keepSubject, checkColors, protectEdges, supportsOutline } from './subject-mask'
+import { refineDarkFabric } from './refine-dark-fabric'
 import { restoreFabric } from './restore-fabric'
 
 export const analysisSize = 512
@@ -103,6 +104,7 @@ export async function refineCutout(
   }
   alpha = keepSubject(alpha, n)
   if (!backdrop && !replaced && !supportsOutline(rgb, original, alpha, n)) alpha = keepSubject(original, n)
+  if (!info.cropped) alpha = refineDarkFabric(rgb, alpha, n, !!backdrop)
   const patch = restoreFabric(rgb, alpha, n, info.cropped ? null : outline)
   return { alpha, preserve: false, patch }
 }
