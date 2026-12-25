@@ -73,7 +73,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
     if (!cleanupAvailable || cleanup) return false
     if (kind === 'draft') {
       const draft = imports.drafts.find(entry => entry.id === id)
-      if (!draft?.cutout || draft.status !== 'ready') return false
+      if (!draft?.cutout || draft.status !== 'ready' || draft.outfitDetected) return false
       setCleanup({
         kind, id, reconstruct, url: draft.beforeCleanup?.url ?? draft.cutout.url,
         original: draft.file, cutout: draft.cutout.file,

@@ -96,7 +96,7 @@ export class ClothingDetector {
     // A cropped sleeve may have been partly lost during background removal.
     // Otherwise the tighter cutout excludes distractions and uses one pass.
     const mask = await this.detect(useOriginal ? sample : cutout, signal)
-    if (mask?.issue) return { hint: reviewHint(mask), result: null }
+    if (mask?.issue) return { hint: reviewHint(mask), result: null, outfitDetected: mask.issue === 'outfit' }
     if (!mask?.worn) return null
     const result = await isolate(useOriginal ? original : cutout, mask)
     if (result.tinySubjectWarning) return null
@@ -125,6 +125,7 @@ export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
       mask = await detector.detect(source, signal)
     }
     if (!mask) return null
+    if (mask.issue === 'outfit') return { preview: null, hint: reviewHint(mask), outfitDetected: true }
     return { preview: await isolate(source, mask), hint: reviewHint(mask) }
   } finally {
     detector.close()

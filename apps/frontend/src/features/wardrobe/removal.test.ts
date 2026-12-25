@@ -38,6 +38,7 @@ it('releases a stalled worker instead of leaving the queue blocked', async () =>
   expect(terminate).toHaveBeenCalledOnce()
 })
 
-it('distinguishes model verification from the last download percentage', () => {
-  expect(backgroundRemovalProgressLabel({ stage: 'verify-model', ratio: 0.36 })).toMatch(/Checking/)
+it('describes reading and checking model bytes without claiming a network transfer', () => {
+  expect(backgroundRemovalProgressLabel({ stage: 'fetch-model', ratio: 0.185 })).toBe('Loading removal model... 50%')
+  expect(backgroundRemovalProgressLabel({ stage: 'verify-model', ratio: 0.36 })).toBe('Checking removal model...')
 })

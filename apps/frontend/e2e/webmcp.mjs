@@ -487,6 +487,10 @@ try {
       .toContain('separate photo')
     const [outfitDraft] = (await call('import_drafts', { action: 'list' })).drafts
     assert.equal(outfitDraft.cleanupApplied, false)
+    await expect(page.locator('.closet-draft-editor__status')).toContainText('separate photo')
+    await expect(page.locator('.closet-draft-editor .cutout-cleanup')).toHaveCount(0)
+    await rejectedWithoutWrite('import_draft_mutate', { action: 'cleanup', draftId: outfitDraft.id })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     assert.equal(writes.length, beforeCleanup)
     await call('import_draft_mutate', { action: 'discard', draftId: outfitDraft.id, confirm: true })
 

@@ -20,6 +20,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
   const [beforeRepair, setBeforeRepair] = useState<{ preview: Result | null; generated?: boolean } | null>(null)
   const [repairNote, setRepairNote] = useState('')
   const [hint, setHint] = useState('')
+  const [outfitDetected, setOutfitDetected] = useState(false)
   const [busy, setBusy] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -68,6 +69,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
       if (controller.signal.aborted) return
       if (result) {
         setPreview(result.preview)
+        setOutfitDetected(result.outfitDetected ?? false)
         setHint(result.hint ?? '')
       }
     }).catch(() => {
@@ -100,6 +102,7 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
         return
       }
       setPreview(await blobToWebp(file, file.name))
+      setOutfitDetected(false)
       setHint('')
       setFlipped(false)
       setBeforeRepair(null)
@@ -208,16 +211,16 @@ export function CutoutCleanup({ target, onClose, onApply }: Props) {
                   <figcaption>Preview</figcaption>
                   {busy ? <span role="status">Preparing preview…</span> : preview && url ? (
                     <img src={url} alt="Proposed clothing cutout" style={{ transform: flipped ? 'scaleX(-1)' : undefined }} />
-                  ) : <span role="status">{error ? 'No preview' : 'No wearer detected. Try a repair or choose a replacement.'}</span>}
+                  ) : <span role="status">{error || outfitDetected ? 'No preview' : 'No wearer detected. Try a repair or choose a replacement.'}</span>}
                 </figure>
               </div>
             )}
             {error && <p className="share-error" role="alert">{error}</p>}
             {!flatLay && <div className="cleanup-options">
-              <Button type="button" size="sm" color="neutral" variant="outline"
+              {!outfitDetected && <Button type="button" size="sm" color="neutral" variant="outline"
                 disabled={busy || saving} onClick={repair}>
                 {beforeRepair ? 'Undo repair' : preview?.canReconstruct ? 'Reconstruct shirt' : 'Try repair'}
-              </Button>
+              </Button>}
               <input hidden ref={picker} type="file" accept="image/png,image/webp" aria-label="Replacement cutout"
                 onChange={event => {
                   const file = event.currentTarget.files?.[0]

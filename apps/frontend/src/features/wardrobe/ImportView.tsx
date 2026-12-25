@@ -299,7 +299,7 @@ export function ImportView(props: ImportViewProps) {
               </figure>
             </div>
 
-            {(props.onCleanup || selectedDraft.beforeCleanup) && selectedDraft.status === 'ready' && selectedDraft.cutout && (
+            {!selectedDraft.outfitDetected && (props.onCleanup || selectedDraft.beforeCleanup) && selectedDraft.status === 'ready' && selectedDraft.cutout && (
               <div className="cleanup-options">
                 {props.onCleanup && (
                   <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"

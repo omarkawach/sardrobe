@@ -302,10 +302,10 @@ export function nextAvailableDraftFilter(drafts: ImportDraft[], preferred: Impor
 export function backgroundRemovalProgressLabel(event: BackgroundRemovalProgress) {
   const labels: Record<BackgroundRemovalStage, string> = {
     'fetch-manifest': 'Loading removal model...',
-    'fetch-model': `Downloading removal model... ${Math.round(
+    'fetch-model': `Loading removal model... ${Math.round(
       Math.min(99, Math.max(0, (event.ratio - 0.02) / 0.33) * 100),
     )}%`,
-    'verify-model': 'Checking the download...',
+    'verify-model': 'Checking removal model...',
     decode: 'Preparing photo...',
     preprocess: 'Preparing photo...',
     'init-session': 'Starting background remover...',

@@ -315,6 +315,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, compact: bool
             ? {
                 ...draft,
                 cutout,
+                outfitDetected: cleaned?.outfitDetected ?? false,
                 beforeCleanup: cleaned?.result ? original : undefined,
                 status: 'ready',
                 progress: 1,
