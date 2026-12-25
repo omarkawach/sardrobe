@@ -1,6 +1,7 @@
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import { Button } from '@sardrobe/react-components'
+import { Scissors } from 'lucide-react'
 import type { RefObject } from 'react'
 import { EditableNameTitle } from '../../components/closet/EditableNameTitle'
 import { ClosetEmptyState, ClosetPanel } from '../../components/closet/ClosetPrimitives'
@@ -24,6 +25,8 @@ import {
 import { draftImageLabel, draftImageUrl, draftStatusLabel } from './import-processing'
 
 type ImportViewProps = {
+  onCleanup?: (draft: ImportDraft) => void
+  showPhotoTip: boolean
   labelStatus?: LocalAiStatus
   atLimit: boolean
   limit: number
@@ -117,14 +120,16 @@ export function ImportView(props: ImportViewProps) {
         <div className="closet-imports__header">
           <div>
             <h1 id="import-title">Upload clothes</h1>
-            <p>Choose one photo or a batch, then review the cutouts before saving.</p>
+            <p id="photo-guide">{props.showPhotoTip
+              ? 'Lay one item flat on a plain, contrasting surface. Take the photo from above with the whole item in view.'
+              : 'Choose one photo or a batch, then review the cutouts before saving.'}</p>
           </div>
           <div className="closet-imports__actions">
             <Button
               color="primary"
               type="button"
               disabled={atLimit}
-              aria-describedby={atLimit ? 'import-limit-note' : undefined}
+              aria-describedby={atLimit ? 'import-limit-note' : 'photo-guide'}
               onClick={() => fileInputRef.current?.click()}
             >
               Choose photos
@@ -293,6 +298,12 @@ export function ImportView(props: ImportViewProps) {
               </figure>
             </div>
 
+            {props.onCleanup && selectedDraft.status === 'ready' && selectedDraft.cutout && (
+              <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
+                onClick={() => props.onCleanup?.(selectedDraft)}>
+                <Scissors size={15} aria-hidden="true" /> Clean up cutout
+              </Button>
+            )}
             {selectedDraft.status === 'failed' ? (
               <div className="closet-draft-editor__result closet-draft-editor__result--error">
                 <strong>{selectedDraft.failureStage === 'saving' ? 'Save failed.' : 'Processing failed.'}</strong>

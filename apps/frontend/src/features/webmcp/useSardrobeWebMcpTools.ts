@@ -17,6 +17,7 @@ import {
   type WardrobeItem,
 } from '../wardrobe/domain'
 import { draftImageUrl } from '../wardrobe/import-processing'
+import type { CleanupTarget } from '../wardrobe/cleanup'
 import { createOutfit, deleteOutfit, listOutfits, updateOutfit } from '../outfits/api'
 import { clampUnit, defaultZIndexForPlacement, legacyPositionFor, wardrobeCategoryToRole, type CreateOutfitItemPayload, type CreateOutfitPayload, type Outfit, type OutfitItem, type OutfitRole } from '../outfits/domain'
 import {
@@ -39,6 +40,8 @@ import type { WorkspaceUser } from '../wardrobe/WorkspaceNavigation'
 type ItemUpdateFields = Partial<Pick<WardrobeFormState, 'name' | 'category' | 'subcategory' | 'color' | 'description' | 'occasion' | 'season' | 'notes'>>
 
 type UseSardrobeWebMcpToolsOptions = {
+  cleanup: CleanupTarget | null
+  previewCleanup?: (kind: CleanupTarget['kind'], id: string) => boolean
   applyItemUpdate: (item: WardrobeItem) => void
   drafts: ImportDraft[]
   revealImportDraft: (draftId: string) => void
@@ -104,6 +107,16 @@ const itemUpdateFields = {
 } as const
 
 export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
+  const itemActions = options.previewCleanup ? ['update', 'delete', 'cleanup'] : ['update', 'delete']
+  const draftActions = options.previewCleanup ? ['update', 'submit', 'discard', 'cleanup'] : ['update', 'submit', 'discard']
+  const cleanupHint = options.previewCleanup ? ' Cleanup opens a local preview for the owner to approve.' : ''
+
+  function preview(kind: CleanupTarget['kind'], id: string) {
+    if (!options.previewCleanup?.(kind, id)) {
+      throw new ToolCallError('Choose a ready cutout and close any open cleanup preview.', 'invalid_state')
+    }
+    return { kind: 'cutout.review_requested', target: kind, id, saved: false }
+  }
   // --- Wardrobe ---
 
   useWebMcpTool({
@@ -181,11 +194,11 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'wardrobe_item_mutate',
     title: 'Change a wardrobe item',
-    description: 'Patch item metadata or permanently delete an item and its cutout after approval.',
+    description: 'Edit labels or delete an item after approval.' + cleanupHint,
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['update', 'delete'] },
+        action: { type: 'string', enum: itemActions },
         itemId: { type: 'string' },
         fields: itemUpdateFields,
         confirm: { type: 'boolean', description: 'Required true for action "delete".' },
@@ -195,8 +208,12 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
     } as const,
     annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
-      const action = readAction(args, ['update', 'delete'] as const)
+      const action = readAction(args, itemActions)
       const itemId = requiredString(args.itemId, 'itemId')
+      if (options.cleanup?.kind === 'item' && options.cleanup.id === itemId) {
+        throw new ToolCallError('Wait for the owner to apply or cancel cleanup.', 'invalid_state')
+      }
+      if (action === 'cleanup') return preview('item', itemId)
 
       if (action === 'delete') {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to permanently delete this item.', 'confirmation_required')
@@ -277,11 +294,11 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_draft_mutate',
     title: 'Change an import draft',
-    description: 'Edit a draft in this tab. Saving to the wardrobe or discarding requires approval.',
+    description: 'Edit a draft. Saving or discarding requires approval.' + cleanupHint,
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['update', 'submit', 'discard'] },
+        action: { type: 'string', enum: draftActions },
         draftId: { type: 'string' },
         fields: itemUpdateFields,
         confirm: { type: 'boolean', description: 'Required true for "submit" and "discard".' },
@@ -291,8 +308,12 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
     } as const,
     annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
-      const action = readAction(args, ['update', 'submit', 'discard'] as const)
+      const action = readAction(args, draftActions)
       const draftId = requiredString(args.draftId, 'draftId')
+      if (options.cleanup?.kind === 'draft' && options.cleanup.id === draftId) {
+        throw new ToolCallError('Wait for the owner to apply or cancel cleanup.', 'invalid_state')
+      }
+      if (action === 'cleanup') return preview('draft', draftId)
       const draft = options.drafts.find((candidate) => candidate.id === draftId)
       if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
 

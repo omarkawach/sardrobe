@@ -219,6 +219,27 @@ try {
 
   const drafts = (await call('import_drafts', { action: 'list' })).drafts
   if (!imageDirectory) {
+    // Exercise the preview, cancellation and approval boundaries without
+    // downloading segmentation weights or sending a photo off-device in CI.
+    await page.route('**/_astro/cleanup.worker-*.js', async route => route.fulfill({
+      response: await route.fetch(),
+      contentType: 'text/javascript',
+      body: 'self.onmessage = () => self.postMessage({alpha:new Uint8ClampedArray(256 * 256).fill(255)})',
+    }))
+    const cleanup = page.getByRole('dialog', { name: 'Clean up cutout' })
+    const before = writes.length
+    const request = { action: 'cleanup', draftId: drafts[0].id }
+    assert.equal((await call('import_draft_mutate', request)).saved, false)
+    await expect(cleanup.getByRole('button', { name: 'Use cutout' })).toBeEnabled()
+    await rejectedWithoutWrite('import_draft_mutate', { ...request, action: 'discard', confirm: true })
+    await cleanup.getByRole('button', { name: 'Cancel' }).click()
+    await expect(cleanup).toBeHidden()
+    await page.getByRole('button', { name: 'Clean up cutout' }).click()
+    await cleanup.getByRole('button', { name: 'Flip horizontally' }).click()
+    await cleanup.getByRole('button', { name: 'Use cutout' }).click()
+    await expect(cleanup).toBeHidden()
+    assert.equal(writes.length, before)
+    assert.equal((await app.media.list()).objects.length, 0)
     await menu.click()
     await small.click()
     await expect(page.locator('.site-user-menu__ai-status')).toHaveText('Ready on this device')
@@ -245,6 +266,7 @@ try {
     const undo = editor.getByRole('button', { name: 'Undo', exact: true })
     await expect(undo).toBeVisible()
     await page.setViewportSize({ width: 320, height: 820 })
+    await expect(page.locator('#photo-guide')).toContainText('flat on a plain, contrasting surface')
     await page.getByRole('tab', { name: 'Review', exact: true }).click()
     await checkReviewText()
     const filled = editor.getByRole('status').filter({ hasText: 'Details autofilled' })
@@ -287,6 +309,22 @@ try {
   assert.doesNotMatch(JSON.stringify(first.items), /Casual chic/)
   assert.equal(first.totalMatches, files.length)
   assert.equal(first.count, 1)
+  if (!imageDirectory) {
+    const itemId = saved[0].id
+    const original = await readItem(itemId)
+    const before = writes.length
+    const cleanup = page.getByRole('dialog', { name: 'Clean up cutout' })
+    assert.equal((await call('wardrobe_item_mutate', { action: 'cleanup', itemId, confirm: true })).saved, false)
+    await expect(cleanup.getByRole('button', { name: 'Replace cutout' })).toBeEnabled()
+    await rejectedWithoutWrite('wardrobe_item_mutate', { action: 'delete', itemId, confirm: true })
+    assert.equal(writes.length, before)
+    await cleanup.getByRole('button', { name: 'Replace cutout' }).click()
+    await expect(cleanup).toBeHidden()
+    const updated = await readItem(itemId)
+    assert.notEqual(updated.media.reference.id, original.media.reference.id)
+    assert.deepEqual(updated.metadata, original.metadata)
+    assert.equal((await app.media.list()).objects.length, files.length)
+  }
   assert.ok(first.nextCursor)
   assert.ok(!('authenticatedUser' in first) && !('notes' in first.items[0]))
   const rest = await call('wardrobe_items', { action: 'list', compact: true, cursor: first.nextCursor, limit: 500 })

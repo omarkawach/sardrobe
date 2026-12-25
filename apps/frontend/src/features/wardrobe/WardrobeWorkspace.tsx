@@ -8,6 +8,9 @@ import { PackingView, type PackingAgentEvent } from '../packing/PackingView'
 import type { PackingPlan } from '../packing/domain'
 import { FiltersDrawer } from './FiltersDrawer'
 import { ImportView } from './ImportView'
+import { CutoutCleanup } from './CutoutCleanup'
+import type { CleanupTarget } from './cleanup'
+import { replaceCutout } from './api'
 import { ItemDetailOverlay } from './ItemDetailOverlay'
 import { WardrobeLibraryView } from './WardrobeLibraryView'
 import { WorkspaceMobileHeader, WorkspaceMobileNav, WorkspaceSidebar, type WorkspaceUser } from './WorkspaceNavigation'
@@ -62,6 +65,21 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   const filters = useClosetFilters(items)
   const imports = useImportDrafts(refreshItems)
   const itemDetail = useItemDetail({ applyItemUpdate, removeItem })
+  const [cleanup, setCleanup] = useState<CleanupTarget | null>(null)
+
+  function previewCleanup(kind: CleanupTarget['kind'], id: string) {
+    if (mobileOrTablet || cleanup) return false
+    if (kind === 'draft') {
+      const draft = imports.drafts.find(entry => entry.id === id)
+      if (!draft?.cutout || draft.status !== 'ready') return false
+      setCleanup({ kind, id, url: draft.cutout.url, original: draft.file, cutout: draft.cutout.file })
+    } else {
+      const media = items.find(item => item.id === id)?.media
+      if (!media) return false
+      setCleanup({ kind, id, url: media.url, mediaId: media.id })
+    }
+    return true
+  }
 
   function nextAgentEventSequence() {
     agentEventSequenceRef.current += 1
@@ -126,6 +144,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
 
   useOwnerSharingTools()
   useSardrobeWebMcpTools({
+    cleanup,
+    previewCleanup: mobileOrTablet ? undefined : previewCleanup,
     applyItemUpdate: revealAgentItemUpdate,
     drafts: imports.drafts,
     revealImportDraft: revealAgentImportDraft,
@@ -275,6 +295,8 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
         {activeSection === 'import' ? (
           <ImportView
             {...imports}
+            showPhotoTip={mobileOrTablet || isMobileViewport}
+            onCleanup={mobileOrTablet ? undefined : draft => previewCleanup('draft', draft.id)}
             labelStatus={privateAiEnabled ? localAiStatus : undefined}
             atLimit={atLimit}
             itemCount={items.length}
@@ -342,6 +364,7 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
       />
 
       <ItemDetailOverlay
+        onCleanup={mobileOrTablet ? undefined : item => previewCleanup('item', item.id)}
         labelStatus={privateAiEnabled ? localAiStatus : undefined}
         closeItemDialog={itemDetail.closeItemDialog}
         confirmingDelete={itemDetail.confirmingDelete}
@@ -364,6 +387,15 @@ export function WardrobeWorkspace({ user }: WardrobeWorkspaceProps) {
   return (
     <StyleContext.Provider value={{ preference: stylePreference, edit: () => setStyleOpen(true) }}>
       {workspace}
+      {cleanup && (
+        <CutoutCleanup target={cleanup} onClose={() => setCleanup(null)} onApply={async result => {
+          if (cleanup.kind === 'draft') {
+            imports.replaceDraftCutout(cleanup.id, cleanup.url, result)
+          } else {
+            itemDetail.applyCutout(await replaceCutout(cleanup.id, cleanup.mediaId, result.file))
+          }
+        }} />
+      )}
       {styleOpen && stylePreference !== undefined && (
         <StyleDialog value={stylePreference} onSave={setStylePreference} onClose={() => setStyleOpen(false)} />
       )}

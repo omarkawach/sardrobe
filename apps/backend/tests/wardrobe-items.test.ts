@@ -1035,6 +1035,36 @@ describe('packing plan API CRUD and checklist rows', () => {
 })
 
 describe('wardrobe item API CRUD', () => {
+  it('replaces only a reviewed owner cutout, preserving item identity and outfit links', async () => {
+    const item = await createItem(userA)
+    const old = item.media!
+    const outfit = await createOutfit(userA, { name: 'Test', items: [{ itemId: item.id, role: 'top' }] })
+    const { outfit: look } = await outfit.json<{ outfit: ApiOutfit }>()
+    const replace = (file = webpFile(24, 36)) => appRequest(`/api/wardrobe/items/${item.id}/cutout`, {
+      method: 'PUT',
+      body: itemForm({ mediaId: old.id, cutout: file, name: 'Ignored' }),
+    })
+
+    activeUser = null
+    expect((await replace()).status).toBe(401)
+    activeUser = userB
+    expect((await replace()).status).toBe(404)
+    activeUser = userA
+    expect((await replace(new File(['invalid'], 'bad.webp', { type: 'image/webp' }))).status).toBe(400)
+    expect((await getItem(item.id)).media?.id).toBe(old.id)
+    expect((await replace()).status).toBe(200)
+    expect((await replace()).status).toBe(409)
+    const updated = await getItem(item.id)
+    expect(updated).toMatchObject({ name: 'Blue shirt', notes: 'Washed and ready', media: { width: 24, height: 36 } })
+    expect(updated.media?.id).not.toBe(old.id)
+    expect((await appRequest(old.url)).status).toBe(404)
+    expect((await appRequest(updated.media!.url)).status).toBe(200)
+    expect((await env.WARDROBE_MEDIA.list()).objects).toHaveLength(1)
+    const response = await appRequest('/api/outfits/' + look.id)
+    const result = await response.json<{ outfit: ApiOutfit }>()
+    expect(result.outfit.items[0]?.media?.id).toBe(updated.media?.id)
+  })
+
   it('creates an item with a WebP cutout and lists only the signed-in user items', async () => {
     const userAItem = await createItem(userA, { name: 'User A shirt', color: 'blue' })
     const userBItem = await createItem(userB, { name: 'User B jacket', color: 'black', category: 'Outerwear' })

@@ -89,3 +89,76 @@
   max-block-size: 15rem;
   min-inline-size: 0;
 }
+
+.cutout-cleanup.button {
+  justify-self: start;
+  color: var(--landing-ink);
+  border-color: var(--control-stroke);
+}
+
+.share-dialog.cleanup-dialog {
+  inline-size: min(44rem, calc(100vw - 2rem));
+  max-inline-size: 44rem;
+}
+
+.cleanup-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+}
+
+.cleanup-comparison figure {
+  margin: 0;
+  display: grid;
+  gap: .5rem;
+  color: var(--landing-muted);
+  font: 400 .875rem/1.4 var(--sardrobe-font-family-data);
+}
+
+.cleanup-comparison :is(img, span) {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: clamp(10rem, 42dvh, 22rem);
+  padding: .5rem;
+  border-radius: var(--sardrobe-border-radius-lg);
+  border: var(--sardrobe-border-width) solid var(--landing-line);
+  object-fit: contain;
+  background: var(--cutout-surface);
+  color: var(--landing-ink);
+  text-align: center;
+}
+
+.cleanup-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.cleanup-rebuild {
+  font-size: .875rem;
+}
+
+.cleanup-rebuild summary {
+  cursor: pointer;
+  padding-block: .25rem;
+}
+
+.cleanup-rebuild p {
+  margin: .35rem 0 0;
+  color: var(--landing-muted);
+}
+
+.cleanup-rebuild a {
+  color: var(--landing-ink);
+}
+
+.cleanup-dialog.share-dialog .button--outline {
+  border-color: var(--control-stroke);
+}
+
+.cleanup-dialog .button[aria-pressed='true'] {
+  background: var(--landing-surface-strong);
+  border-color: var(--field-stroke);
+}

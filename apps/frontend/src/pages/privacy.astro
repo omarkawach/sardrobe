@@ -2,7 +2,7 @@
 import LegalLayout from "../layouts/LegalLayout.astro";
 import ObfuscatedEmail from "../components/ObfuscatedEmail.astro";
 
-const updated = "December 16, 2026";
+const updated = "December 24, 2026";
 ---
 
 <LegalLayout
@@ -76,8 +76,15 @@ const updated = "December 16, 2026";
     <p>
       Background removal runs in your browser. Your original source photos and
       unsaved import drafts remain in the current browser session; Sardrobe
-      uploads only the finished cutout when you choose to save an item. Your
+      uploads only the finished cutout when you save an item or replace its image. Your
       theme preference is kept in local storage.
+    </p>
+    <p>
+      On desktop, opening cutout cleanup downloads a separate clothing model
+      from Hugging Face. Your browser may cache the model. Cleanup runs locally
+      on the cutout and may use the original photo while the draft is open.
+      If you share a photo with an external image editor, that service handles it
+      under its own privacy policy.
     </p>
     <p>
       The optional on-device AI feature also runs in your browser. When you enable

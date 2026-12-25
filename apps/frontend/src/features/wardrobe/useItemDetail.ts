@@ -36,6 +36,12 @@ export function useItemDetail({
     setConfirmingDelete(false)
   }
 
+  function applyCutout(item: WardrobeItem) {
+    applyItemUpdate(item)
+    // Keep unsaved label edits in the open form.
+    setSelectedItem(current => current?.id === item.id ? item : current)
+  }
+
   function removeAgentDeletedItem(itemId: string) {
     removeItem(itemId)
 
@@ -135,6 +141,7 @@ export function useItemDetail({
   const selectedUpdatedDate = selectedItem ? formatItemDate(selectedItem.updatedAt) : null
 
   return {
+    applyCutout,
     closeItemDialog,
     confirmingDelete,
     deleteSelectedItem,

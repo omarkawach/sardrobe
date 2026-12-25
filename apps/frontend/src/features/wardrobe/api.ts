@@ -93,6 +93,18 @@ export async function updateWardrobeItem(itemId: string, form: WardrobeFormState
   return payload.item
 }
 
+export async function replaceCutout(itemId: string, mediaId: string, file: File) {
+  const body = new FormData()
+  body.set('cutout', file)
+  body.set('mediaId', mediaId)
+  const response = await fetch(`/api/wardrobe/items/${encodeURIComponent(itemId)}/cutout`, { method: 'PUT', body })
+  if (response.status === 409) throw new Error('The cutout changed. Reopen the item and try again.')
+  if (!response.ok) throw new Error('Couldn’t replace this cutout. Please try again.')
+  const { item } = await response.json() as { item: WardrobeItem | null }
+  if (!item) throw new Error('This item is no longer available.')
+  return item
+}
+
 export async function deleteWardrobeItem(itemId: string) {
   const response = await fetch(`/api/wardrobe/items/${itemId}`, {
     method: 'DELETE',

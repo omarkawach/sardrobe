@@ -1352,6 +1352,84 @@ app.get('/api/outfits/:id', async (c) => {
   return c.json({ outfit })
 })
 
+async function readCutout(formData: FormData, images: ImagesBinding) {
+  const cutout = formData.get('cutout')
+
+  if (!(cutout instanceof File)) {
+    return { error: 'A cutout WebP image is required' }
+  }
+
+  if (cutout.type !== 'image/webp') {
+    return { error: 'Cutout image must be WebP' }
+  }
+
+  if (cutout.size <= 0 || cutout.size > MAX_CUTOUT_BYTES) {
+    return { error: 'Cutout image must be between 1 byte and 8 MB' }
+  }
+
+  const cutoutBuffer = await cutout.arrayBuffer()
+  const hasWebpHeader = parseWebp(new Uint8Array(cutoutBuffer))
+
+  if (!hasWebpHeader) {
+    return { error: 'Cutout image must be a valid WebP file' }
+  }
+
+  const decodedWebp = await decodeWebp(images, cutoutBuffer)
+
+  if (!decodedWebp) {
+    return { error: 'Cutout image must be a valid WebP file' }
+  }
+
+  return decodedWebp
+}
+
+app.put('/api/wardrobe/items/:id/cutout', async (c) => {
+  const user = await resolveUser(c)
+  if (!user) return c.json({ error: 'Authentication required' }, 401)
+
+  const db = getDb()
+  const itemId = c.req.param('id')
+  const ownedCutout = and(
+    eq(wardrobeItemMedia.itemId, itemId),
+    eq(wardrobeItemMedia.userId, user.id),
+    eq(wardrobeItemMedia.kind, 'cutout'),
+  )
+  const current = await db.select().from(wardrobeItemMedia).where(ownedCutout).get()
+  if (!current) return c.json({ error: 'Cutout not found' }, 404)
+
+  const form = await c.req.formData().catch(() => null)
+  if (!form) return c.json({ error: 'A cutout is required' }, 400)
+  const conflict = { error: 'The cutout changed. Reopen the item and try again.' }
+  if (form.get('mediaId') !== current.id) return c.json(conflict, 409)
+  const cutout = await readCutout(form, c.env.IMAGES)
+  if ('error' in cutout) return c.json(cutout, 400)
+
+  // Each cutout has an immutable URL. Only swap the exact version reviewed.
+  const id = crypto.randomUUID()
+  const objectKey = `users/${user.id}/items/${itemId}/${id}.webp`
+  const now = new Date()
+  const bucket = c.env.WARDROBE_MEDIA
+  await bucket.put(objectKey, cutout.buffer, { httpMetadata: { contentType: 'image/webp' } })
+  let replaced = false
+  try {
+    const [result] = await db.batch([
+      db.update(wardrobeItemMedia).set({
+        id, objectKey, width: cutout.width, height: cutout.height,
+        byteSize: cutout.buffer.byteLength, createdAt: now,
+      }).where(and(ownedCutout, eq(wardrobeItemMedia.id, current.id))).returning({ id: wardrobeItemMedia.id }),
+      db.update(wardrobeItems).set({ updatedAt: now }).where(and(
+        eq(wardrobeItems.id, itemId), eq(wardrobeItems.userId, user.id), sql`changes() = 1`,
+      )),
+    ])
+    replaced = result.length === 1
+    if (!replaced) return c.json(conflict, 409)
+  } finally {
+    if (!replaced) await bucket.delete(objectKey)
+  }
+  await bucket.delete(current.objectKey).catch(() => Sentry.captureMessage('Superseded cutout cleanup failed'))
+  return c.json({ item: await getWardrobeItem(user.id, itemId) })
+})
+
 app.post('/api/wardrobe/items', async (c) => {
   const user = await resolveUser(c)
 
@@ -1360,32 +1438,8 @@ app.post('/api/wardrobe/items', async (c) => {
   }
 
   const formData = await c.req.formData()
-  const cutout = formData.get('cutout')
-
-  if (!(cutout instanceof File)) {
-    return c.json({ error: 'A cutout WebP image is required' }, 400)
-  }
-
-  if (cutout.type !== 'image/webp') {
-    return c.json({ error: 'Cutout image must be WebP' }, 400)
-  }
-
-  if (cutout.size <= 0 || cutout.size > MAX_CUTOUT_BYTES) {
-    return c.json({ error: 'Cutout image must be between 1 byte and 8 MB' }, 400)
-  }
-
-  const cutoutBuffer = await cutout.arrayBuffer()
-  const hasWebpHeader = parseWebp(new Uint8Array(cutoutBuffer))
-
-  if (!hasWebpHeader) {
-    return c.json({ error: 'Cutout image must be a valid WebP file' }, 400)
-  }
-
-  const decodedWebp = await decodeWebp(c.env.IMAGES, cutoutBuffer)
-
-  if (!decodedWebp) {
-    return c.json({ error: 'Cutout image must be a valid WebP file' }, 400)
-  }
+  const decodedWebp = await readCutout(formData, c.env.IMAGES)
+  if ('error' in decodedWebp) return c.json(decodedWebp, 400)
 
   const textFields = {
     name: readFormText(formData, 'name', 'Name'),

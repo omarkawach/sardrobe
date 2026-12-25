@@ -8,3 +8,4 @@ export {
   type ResolvedBackend,
 } from './types'
 export { type ModelManifest, ModelManifestSchema, parseManifest } from './manifest'
+export { createClothingSegmenter } from './clothing'

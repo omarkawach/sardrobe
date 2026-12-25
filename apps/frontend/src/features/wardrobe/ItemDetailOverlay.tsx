@@ -1,4 +1,5 @@
 import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
+import { Scissors } from 'lucide-react'
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import {
@@ -37,6 +38,7 @@ import {
 } from './domain'
 
 type ItemDetailOverlayProps = {
+  onCleanup?: (item: WardrobeItem) => void
   labelStatus?: LocalAiStatus
   closeItemDialog: () => void
   confirmingDelete: boolean
@@ -141,6 +143,7 @@ export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
 }
 
 function ItemDetailBody({
+  onCleanup,
   labelStatus,
   confirmingDelete,
   deleteSelectedItem,
@@ -189,6 +192,12 @@ function ItemDetailBody({
         }}
       >
         <div className="closet-dialog__meta">
+          {onCleanup && selectedItem.media && detailState === 'idle' && !confirmingDelete && (
+            <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
+              onClick={() => onCleanup(selectedItem)}>
+              <Scissors size={15} aria-hidden="true" /> Clean up cutout
+            </Button>
+          )}
           {labelStatus && selectedItem.media && detailState === 'idle' && !confirmingDelete && (
             <ItemLabels
               key={selectedItem.id}

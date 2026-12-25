@@ -339,13 +339,7 @@ export async function removeBackgroundFromFile(
   })
 }
 
-export async function blobToWebp(blob: Blob, fileName: string, options?: { isolateMainSubject?: boolean }) {
-  const MAX_CUTOUT_EDGE_PX = 2048
-  const TARGET_CUTOUT_BYTES = 700 * 1024
-  const MIN_CUTOUT_EDGE_PX = 720
-  const DOWNSCALE_FACTOR = 0.86
-  const MAX_OPTIMIZATION_PASSES = 7
-
+export async function blobToWebp(blob: Blob, fileName: string, options?: { isolateMainSubject?: boolean; flip?: boolean }) {
   const bitmap = await createImageBitmap(blob)
   const sourceCanvas = document.createElement('canvas')
   sourceCanvas.width = bitmap.width
@@ -358,11 +352,23 @@ export async function blobToWebp(blob: Blob, fileName: string, options?: { isola
     throw new Error('Could not prepare image conversion')
   }
 
+  if (options?.flip) sourceContext.setTransform(-1, 0, 0, 1, bitmap.width, 0)
   sourceContext.drawImage(bitmap, 0, 0)
   bitmap.close()
 
+  return canvasToWebp(sourceCanvas, fileName, options?.isolateMainSubject)
+}
+
+export async function canvasToWebp(sourceCanvas: HTMLCanvasElement, fileName: string, isolatedMainSubject = false) {
+  const MAX_CUTOUT_EDGE_PX = 2048
+  const TARGET_CUTOUT_BYTES = 700 * 1024
+  const MIN_CUTOUT_EDGE_PX = 720
+  const DOWNSCALE_FACTOR = 0.86
+  const MAX_OPTIMIZATION_PASSES = 7
+
+  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true })
+  if (!sourceContext) throw new Error('Could not read the cutout.')
   const sourceImageData = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height)
-  const isolatedMainSubject = options?.isolateMainSubject ?? false
   const cleanupResult = isolatedMainSubject ? keepLargestVisibleAlphaComponent(sourceImageData) : null
 
   if (cleanupResult) {

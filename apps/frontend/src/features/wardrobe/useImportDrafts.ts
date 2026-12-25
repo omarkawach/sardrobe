@@ -4,6 +4,7 @@ import {
   formFromFile,
   SUBCATEGORIES_BY_CATEGORY,
   type ImportDraft,
+  type CutoutState,
   type ImportDraftFilter,
   type ImportMobileView,
   type ImportStatusTone,
@@ -106,6 +107,17 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
     const nextDrafts = updater(draftsRef.current)
     draftsRef.current = nextDrafts
     setDrafts(nextDrafts)
+  }
+
+  function replaceDraftCutout(id: string, previousUrl: string, result: Omit<CutoutState, 'url'>) {
+    const draft = draftsRef.current.find(candidate => candidate.id === id)
+    if (draft?.status !== 'ready' || draft.cutout?.url !== previousUrl) {
+      throw new Error('This draft changed. Reopen it and try again.')
+    }
+    const cutout = { ...result, url: URL.createObjectURL(result.file) }
+    updateDrafts(current => current.map(entry => entry.id === id
+      ? { ...entry, cutout, message: 'Cutout updated. Review before saving.' } : entry))
+    URL.revokeObjectURL(previousUrl)
   }
 
   function updateDraftForm(draftId: string, key: keyof WardrobeFormState, value: string) {
@@ -537,6 +549,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>) {
     importProgressValue,
     importSummaryLabel,
     removeDraft,
+    replaceDraftCutout,
     revealAgentDraftList,
     revealAgentDraftUpdate,
     retryDraft,
