@@ -50,31 +50,31 @@ Sign in with Google and upload one photo or a batch. Sardrobe processes the phot
     </td>
     <td width="50%" valign="top">
       <strong>See your wardrobe</strong><br><br>
-      <a href="docs/features/wardrobe.webp"><img src="docs/features/wardrobe.webp" alt="Wardrobe grouped into outerwear and tops, with search and filters above the clothes"></a>
+      <a href="docs/features/wardrobe-pieces.webp"><img src="docs/features/wardrobe-pieces.webp" alt="Wardrobe grouped into outerwear and tops, with search and filters above the clothes"></a>
       <p>Add names, categories, colors, seasons, occasions, and descriptions. Search, filter, group, edit, or delete items.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <strong>Try variations</strong><br><br>
-      <a href="docs/features/compare-tops-burgundy.webp"><img src="docs/features/compare-tops-burgundy.webp" alt="The original black one-shoulder top and a selected cocoa cardigan paired with the same ivory skirt, burgundy flats, and matching crescent purse"></a>
+      <a href="docs/features/compare-trousers.webp"><img src="docs/features/compare-trousers.webp" alt="Ivory trousers and blue jeans shown side by side with the same cocoa cardigan, burgundy Mary Janes, and matching crescent bag"></a>
       <p>Arrange pieces on a canvas and save your outfit. Choose <strong>Try variations</strong> to compare swaps and save a new look.</p>
     </td>
     <td width="50%" valign="top">
       <strong>Pack for a trip</strong><br><br>
-      <a href="docs/features/packing.webp"><img src="docs/features/packing.webp" alt="Packing checklist with Dinner for two checked off and two outfits still to pack"></a>
+      <a href="docs/features/paris-checklist.webp"><img src="docs/features/paris-checklist.webp" alt="Paris weekend packing list with trip dates, three outfits, and three of nine entries checked off"></a>
       <p>Add travel dates, notes, outfits, and individual items to a packing list. Check them off as you pack.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <strong>Share a gallery</strong><br><br>
-      <a href="docs/features/gallery.webp"><img src="docs/features/gallery.webp" alt="A visitor’s view of three Paris outfits with controls to search, copy the link, or leave a comment"></a>
+      <a href="docs/features/paris-outfits.webp"><img src="docs/features/paris-outfits.webp" alt="A visitor’s view of three Paris outfits with controls to search, copy the link, or leave a comment"></a>
       <p>Share your wardrobe, outfits, or one look. Visitors need no account. Hide your name, replace the link, or stop sharing.</p>
     </td>
     <td width="50%" valign="top">
       <strong>Review feedback</strong><br><br>
-      <a href="docs/features/comments.webp"><img src="docs/features/comments.webp" alt="A visitor suggests pairing a blazer with ivory trousers. The owner replies and can approve or decline the outfit."></a>
+      <a href="docs/features/outfit-feedback.webp"><img src="docs/features/outfit-feedback.webp" alt="A visitor suggests pairing a blazer with jeans. The owner replies and can approve or decline the outfit."></a>
       <p>Let visitors comment and suggest outfits. Reply, decline a suggestion, or approve it to add the look to your outfits.</p>
     </td>
   </tr>
