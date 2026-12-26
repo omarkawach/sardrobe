@@ -69,12 +69,12 @@ Sign in with Google and upload one photo or a batch. Sardrobe processes the phot
   <tr>
     <td width="50%" valign="top">
       <strong>Share a gallery</strong><br><br>
-      <a href="docs/features/paris-outfits.webp"><img src="docs/features/paris-outfits.webp" alt="A visitor’s view of three Paris outfits with controls to search, copy the link, or leave a comment"></a>
+      <a href="docs/features/paris-outfits.webp"><img src="docs/features/paris-outfits.webp" alt="Sara’s shared gallery shows three Paris outfits styled around one burgundy bag, with options to copy the link or leave a comment"></a>
       <p>Share your wardrobe, outfits, or one look. Visitors need no account. Hide your name, replace the link, or stop sharing.</p>
     </td>
     <td width="50%" valign="top">
       <strong>Review feedback</strong><br><br>
-      <a href="docs/features/outfit-feedback.webp"><img src="docs/features/outfit-feedback.webp" alt="A visitor suggests pairing a blazer with jeans. The owner replies and can approve or decline the outfit."></a>
+      <a href="docs/features/outfit-feedback.webp"><img src="docs/features/outfit-feedback.webp" alt="A visitor suggests pairing a burgundy blazer with sand-colored trousers. The owner replies and can approve or decline the outfit."></a>
       <p>Let visitors comment and suggest outfits. Reply, decline a suggestion, or approve it to add the look to your outfits.</p>
     </td>
   </tr>
