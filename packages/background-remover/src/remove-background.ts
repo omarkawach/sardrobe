@@ -1,6 +1,6 @@
 import { memoize } from 'lodash-es'
 import { parseOptions } from './config'
-import { fetchManifest, fetchModelBytes } from './fetch-model'
+import { fetchManifest, fetchModelBytes, type FetchedModel } from './fetch-model'
 import { decodeBlob, encodeWebp, rasterizeFull, rasterizeToSquare } from './image-io'
 import { resolveModelUrl, type ModelManifest } from './manifest'
 import { buildInputTensor, composeAlpha, inferWithFallback, type SessionProvider } from './pipeline'
@@ -15,16 +15,10 @@ import {
   type ResolvedBackend,
 } from './types'
 
-interface LoadedModel {
-  manifest: ModelManifest
-  modelUrl: string
-  bytes: ArrayBuffer
-}
-
 async function loadModelUncached(
   manifestUrl: string,
   onDownloadProgress?: (received: number, total: number) => void,
-): Promise<LoadedModel> {
+): Promise<FetchedModel> {
   try {
     const manifest = new URL(manifestUrl).pathname === u2netpPath
       ? u2netp
@@ -40,7 +34,7 @@ async function loadModelUncached(
 
 const loadModel = memoize(loadModelUncached)
 
-/** Reset module-level model/session caches. Test-only. */
+/** Reset the module-level model cache. Test-only. */
 export function resetModelCache(): void {
   loadModel.cache.clear?.()
 }
@@ -55,7 +49,7 @@ export async function removeBackground(
   progress('decode', 0.01)
   const bitmap = await decodeBlob(input)
   try {
-    const { mask, resolution, backend } = await foregroundMask(bitmap, config)
+    const { mask, resolution, backend } = await predictForeground(bitmap, config, progress)
     const full = rasterizeFull(bitmap)
     composeAlpha(full.data, mask, resolution, full.width, full.height)
     progress('encode', 0.92, backend)
@@ -91,7 +85,14 @@ export function u2netpTensor(data: Uint8ClampedArray) {
 
 export async function foregroundMask(bitmap: ImageBitmap, options: RemoveBackgroundOptions) {
   const config = parseOptions(options)
-  const progress = createProgressReporter(config)
+  return predictForeground(bitmap, config, createProgressReporter(config))
+}
+
+async function predictForeground(
+  bitmap: ImageBitmap,
+  config: NormalizedOptions,
+  progress: ReturnType<typeof createProgressReporter>,
+) {
   progress('fetch-manifest', 0.02)
   const { manifest, modelUrl, bytes } = await loadModel(
     config.manifestUrl,

@@ -96,9 +96,50 @@
   border-color: var(--control-stroke);
 }
 
-.share-dialog.cleanup-dialog {
-  inline-size: min(44rem, calc(100vw - 2rem));
-  max-inline-size: 44rem;
+.closet-preview__zoom.button {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.closet-preview__zoom.button[aria-pressed='true'] {
+  cursor: zoom-out;
+}
+
+.closet-preview__zoom img {
+  display: block;
+}
+
+.draft-cutout,
+.saved-cutout {
+  display: grid;
+  gap: .65rem;
+  min-inline-size: 0;
+  align-content: start;
+}
+
+.saved-cutout {
+  padding: 1rem;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.saved-cutout p,
+.draft-cutout p {
+  margin: 0;
+  color: var(--landing-muted);
+  font: 400 .875rem/1.4 var(--sardrobe-font-family);
+}
+
+.draft-cutout [role='alert'],
+.saved-cutout [role='alert'] {
+  color: var(--sardrobe-destructive-text-colorful);
 }
 
 .cleanup-comparison {
@@ -136,11 +177,12 @@
   gap: .5rem;
 }
 
-.cleanup-dialog.share-dialog .button--outline {
+.saved-cutout .button--outline {
   border-color: var(--control-stroke);
 }
 
-.cleanup-dialog .button[aria-pressed='true'] {
+.draft-cutout .button[aria-pressed='true'],
+.saved-cutout .button[aria-pressed='true'] {
   background: var(--landing-surface-strong);
   border-color: var(--field-stroke);
 }
@@ -155,8 +197,7 @@
     padding: .2rem;
   }
 
-  .cleanup-options .button,
-  .cleanup-dialog .share-dialog__footer .button {
+  .cleanup-options .button {
     min-block-size: 2.5rem;
   }
 }
@@ -169,14 +210,14 @@
   block-size: min(82vw, 46dvh, 28rem);
 }
 
-.cleanup-dialog summary {
+.saved-cutout summary {
   cursor: pointer;
   color: var(--landing-ink);
   font: 400 .875rem/1.4 var(--sardrobe-font-family);
   padding-block: .65rem;
 }
 
-.cleanup-dialog summary:focus-visible {
+.saved-cutout summary:focus-visible {
   outline: var(--sardrobe-focus-width) solid var(--sardrobe-focus-color);
   outline-offset: var(--sardrobe-focus-offset);
 }

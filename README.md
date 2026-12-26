@@ -85,6 +85,8 @@ For outfits, attaching a saved cutout or its resized export helps keep that exac
 
 Choose **Autofill from photo** on a ready upload or saved item. The local model reads the cutout through WebMCP and Tesseract.js checks for text on the garment label. After identifying the item, the model checks its subcategory against the available choices. Sardrobe uses the visible details to suggest a description and the garment type and styling cues to suggest seasons and occasions. Existing descriptions, seasons and occasions stay intact. Review the suggestions, edit them or undo autofill before saving.
 
+On a ready upload, Autofill also compares the source photo with the available cutouts on this device. It checks sleeve shape and collar coverage and compares printed words in both directions. It can undo or redo a repair or flip the draft before labeling it. Uncertain cases stay as they are. The image controls work independently of Undo for autofilled details. Saving still requires approval.
+
 The browser cache stores the model files. On-device planning AI is not available on phones or tablets.
 
 ## Local installation

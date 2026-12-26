@@ -33,6 +33,13 @@ export async function photoDetails(image: Blob, signal: AbortSignal) {
 }
 
 async function readTag(tag: HTMLCanvasElement, signal: AbortSignal) {
+  const [words] = await readWords([tag], signal)
+  const candidates = words.filter(word => word.confidence >= 75 && /[A-Z].*[A-Z]/.test(word.text) && /^[a-z][a-z.&'-]{1,19}[a-z]\.?$/i.test(word.text))
+  return candidates.length === 1 ? candidates[0].text.replace(/\.$/, '') : ''
+}
+
+// Reuse one local OCR worker when comparing two orientations.
+export async function readWords(images: HTMLCanvasElement[], signal: AbortSignal) {
   const { createWorker, OEM, PSM } = await import('tesseract.js')
   signal.throwIfAborted()
   const worker = await createWorker('eng', OEM.LSTM_ONLY, {
@@ -43,10 +50,14 @@ async function readTag(tag: HTMLCanvasElement, signal: AbortSignal) {
   try {
     signal.throwIfAborted()
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
-    const { data } = await worker.recognize(tag, {}, { blocks: true })
-    const words = data.blocks?.flatMap(block => block.paragraphs.flatMap(p => p.lines.flatMap(line => line.words))) ?? []
-    const candidates = words.filter(word => word.confidence >= 75 && /[A-Z].*[A-Z]/.test(word.text) && /^[a-z][a-z.&'-]{1,19}[a-z]\.?$/i.test(word.text))
-    return candidates.length === 1 ? candidates[0].text.replace(/\.$/, '') : ''
+    const results = []
+    for (const image of images) {
+      signal.throwIfAborted()
+      const { data } = await worker.recognize(image, {}, { blocks: true })
+      results.push(data.blocks?.flatMap(block => block.paragraphs.flatMap(p => p.lines.flatMap(line =>
+        line.words.map(({ text, confidence }) => ({ text, confidence }))))) ?? [])
+    }
+    return results
   } finally {
     await worker.terminate()
   }
@@ -75,6 +86,7 @@ function fabricColor(red: number, green: number, blue: number) {
 export function inspectCutout(data: Uint8ClampedArray, width: number, height: number) {
   const widths = new Uint32Array(height)
   const lowerEdge = new Uint32Array(width)
+  const upperEdge = new Uint32Array(width).fill(height)
   const channels = Array.from({ length: 3 }, () => new Uint32Array(256))
   let top = height, bottom = 0, left = width, right = 0
   let dark = 0, light = 0, vivid = 0, total = 0
@@ -84,6 +96,7 @@ export function inspectCutout(data: Uint8ClampedArray, width: number, height: nu
       if (data[i + 3] < 200) continue
       widths[y]++
       lowerEdge[x] = y
+      if (upperEdge[x] === height) upperEdge[x] = y
       top = Math.min(y, top)
       bottom = y
       left = Math.min(x, left)
@@ -149,6 +162,21 @@ export function inspectCutout(data: Uint8ClampedArray, width: number, height: nu
   const level = (q: number) => edge[Math.floor(q * edge.length)]
   const straightHem = span >= 32 && bottom - top >= 32 && total < width * height * 0.95
     && level(0.1) > row(0.7) && level(0.9) - level(0.1) <= (bottom - top) * 0.025
+  // A draped top can resemble folded fabric. Require a shallow centered
+  // neckline, an unbroken upper body and a sustained drop on just one side.
+  const edgeAt = (values: Uint32Array, start: number, end: number, q = 0.5) => {
+    const part = values.slice(left + Math.floor(span * start), left + Math.ceil(span * end)).sort()
+    return part[Math.floor(part.length * q)]
+  }
+  const shoulder = Math.max(edgeAt(upperEdge, 0.08, 0.38, 0.15), edgeAt(upperEdge, 0.62, 0.92, 0.15))
+  const neck = edgeAt(upperEdge, 0.42, 0.58)
+  const lowLeft = edgeAt(lowerEdge, 0.14, 0.29)
+  const lowRight = edgeAt(lowerEdge, 0.71, 0.86)
+  const asymmetricTop = !legs && !flared && !strap && span >= 48 && aspect > 0.5 && aspect < 1.2
+    && shoulder < row(0.04) && neck > shoulder + (bottom - top) * 0.018 && neck < row(0.14)
+    && widths[row(0.25)] > span * 0.68 && widths[row(0.55)] > span * 0.75
+    && Math.min(lowLeft, lowRight) > row(0.55) && Math.max(lowLeft, lowRight) > row(0.88)
+    && Math.abs(lowLeft - lowRight) > (bottom - top) * 0.15
   const contrast = dark > total * 0.25 && light > total * 0.25
-  return { top, bottom, left, right, color, legs, wideLeg, aspect, flared, strap, legShape, straightHem, contrast }
+  return { top, bottom, left, right, color, legs, wideLeg, aspect, flared, strap, legShape, straightHem, contrast, asymmetricTop }
 }

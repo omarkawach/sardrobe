@@ -1,7 +1,7 @@
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import { Button } from '@sardrobe/react-components'
-import { Pencil, Redo2, Undo2 } from 'lucide-react'
+import { DraftCutout, ReviewImage, type DraftTools } from './DraftCutout'
 import type { RefObject } from 'react'
 import { EditableNameTitle } from '../../components/closet/EditableNameTitle'
 import { ClosetEmptyState, ClosetPanel } from '../../components/closet/ClosetPrimitives'
@@ -24,10 +24,8 @@ import {
 } from './domain'
 import { draftImageLabel, draftImageUrl, draftStatusLabel } from './import-processing'
 
-type ImportViewProps = {
-  onCleanup?: (draft: ImportDraft) => void
+type ImportViewProps = DraftTools & {
   showPhotoTip: boolean
-  undoCleanup: (id: string) => void
   labelStatus?: LocalAiStatus
   atLimit: boolean
   limit: number
@@ -258,7 +256,7 @@ export function ImportView(props: ImportViewProps) {
         className={`closet-panel closet-details closet-draft-editor ${!selectedDraft ? 'closet-details--disabled' : ''}`}
         onSubmit={(event) => {
           event.preventDefault()
-          if (selectedDraft) saveDraftById(selectedDraft.id)
+          if (selectedDraft && !selectedDraft.editingCutout) saveDraftById(selectedDraft.id)
         }}
       >
         {selectedDraft ? (
@@ -287,36 +285,25 @@ export function ImportView(props: ImportViewProps) {
             <div className="closet-preview-grid closet-preview-grid--compact">
               <figure className="closet-preview">
                 <figcaption>Original photo</figcaption>
-                {selectedDraft.originalUrl ? <img src={selectedDraft.originalUrl} alt="" /> : <span>{draftImageLabel(selectedDraft)}</span>}
+                {selectedDraft.originalUrl ? <ReviewImage key={selectedDraft.originalUrl} src={selectedDraft.originalUrl} original /> : <span>{draftImageLabel(selectedDraft)}</span>}
               </figure>
               <figure className="closet-preview closet-preview--cutout">
                 <figcaption>Cutout</figcaption>
                 {selectedDraft.cutout ? (
-                  <img src={selectedDraft.cutout.url} alt="" />
+                  <ReviewImage key={selectedDraft.cutout.url} src={selectedDraft.cutout.url} />
                 ) : (
                   <span>{selectedDraft.status === 'failed' ? 'Failed' : 'Waiting'}</span>
                 )}
               </figure>
             </div>
 
-            {!selectedDraft.outfitDetected && selectedDraft.status === 'ready' && selectedDraft.cutout &&
-              (props.onCleanup || selectedDraft.beforeCleanup || selectedDraft.afterCleanup) && (
-              <div className="cleanup-options">
-                {props.onCleanup && (
-                  <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
-                    onClick={() => props.onCleanup?.(selectedDraft)}>
-                    <Pencil size={15} aria-hidden="true" /> Edit cutout
-                  </Button>
-                )}
-                {(selectedDraft.beforeCleanup || selectedDraft.afterCleanup) && (
-                  <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
-                    onClick={() => props.undoCleanup(selectedDraft.id)}>
-                    {selectedDraft.afterCleanup
-                      ? <><Redo2 size={15} aria-hidden="true" /> {selectedDraft.afterCleanup.sleeveRepaired || selectedDraft.afterCleanup.shoulderRepaired ? 'Redo repair' : 'Redo edit'}</>
-                      : <><Undo2 size={15} aria-hidden="true" /> {selectedDraft.cutout.sleeveRepaired || selectedDraft.cutout.shoulderRepaired ? 'Undo repair' : 'Undo edit'}</>}
-                  </Button>
-                )}
-              </div>
+            {!selectedDraft.outfitDetected && selectedDraft.status === 'ready' && selectedDraft.cutout && (
+              <DraftCutout
+                key={selectedDraft.id}
+                draft={selectedDraft}
+                cutout={selectedDraft.cutout}
+                editDraftCutout={props.editDraftCutout}
+              />
             )}
             {selectedDraft.status === 'failed' ? (
               <div className="closet-draft-editor__result closet-draft-editor__result--error">
@@ -416,7 +403,7 @@ export function ImportView(props: ImportViewProps) {
                   </p>
                 ) : null}
                 <div className="closet-draft-editor__actions">
-                  <Button color="primary" type="submit" disabled={!selectedDraftCanSubmit || selectedDraft.status === 'saving' || atLimit} aria-describedby={limitNote || selectedDraftHint ? 'save-draft-hint' : undefined}>
+                  <Button color="primary" type="submit" disabled={selectedDraft.editingCutout || !selectedDraftCanSubmit || selectedDraft.status === 'saving' || atLimit} aria-describedby={limitNote || selectedDraftHint ? 'save-draft-hint' : undefined}>
                     {selectedDraftSubmitLabel}
                   </Button>
                   <Button variant="outline" color="destructive" type="button" onClick={() => removeDraft(selectedDraft.id)} disabled={selectedDraft.status === 'saving'}>

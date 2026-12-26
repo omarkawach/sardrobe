@@ -214,7 +214,7 @@ export function hasRequiredDraftDetails(draft: ImportDraft) {
 
 export function canSubmitDraft(draft: ImportDraft) {
   const canRetrySave = draft.status === 'failed' && draft.failureStage === 'saving'
-  return Boolean((draft.status === 'ready' || canRetrySave) && draft.cutout && hasRequiredDraftDetails(draft))
+  return Boolean(!draft.editingCutout && (draft.status === 'ready' || canRetrySave) && draft.cutout && hasRequiredDraftDetails(draft))
 }
 
 export function draftStatusLabel(draft: ImportDraft) {
@@ -250,8 +250,7 @@ export function revokeDraftUrls(draft: ImportDraft) {
     URL.revokeObjectURL(draft.originalUrl)
   }
 
-  if (draft.beforeCleanup) URL.revokeObjectURL(draft.beforeCleanup.url)
-  if (draft.afterCleanup) URL.revokeObjectURL(draft.afterCleanup.url)
+  if (draft.repair) URL.revokeObjectURL(draft.repair.alternate.url)
   if (draft.cutout?.url) {
     URL.revokeObjectURL(draft.cutout.url)
   }
@@ -390,9 +389,9 @@ export class BackgroundRemover {
       ctx.globalCompositeOperation = 'destination-in'
       ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
       onProgress({ stage: 'encode', ratio: 0.92 })
-      // Preserve an undo point for inferred sleeves. Only the new pixels
+      // Preserve one undo point for sleeves and filled gaps. Only the new pixels
       // come from the small overlay, never the original garment artwork.
-      const before = mirrored ? await canvasToWebp(canvas, name) : undefined
+      const before = overlay ? await canvasToWebp(canvas, name) : undefined
       signal.throwIfAborted()
       if (overlay) {
         layer.putImageData(overlay, 0, 0)
@@ -400,12 +399,19 @@ export class BackgroundRemover {
         ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
       }
       const result = await canvasToWebp(canvas, name)
-      return { ...(before ?? result), tinySubjectWarning, repair: before ? result : undefined }
+      return { ...(before ?? result), tinySubjectWarning, repair: before ? { ...result, sleeveRepaired: mirrored } : undefined }
     } finally {
       bitmap.close()
       canvas.width = canvas.height = 0
     }
   }
+}
+
+export async function replacementCutout(file: File) {
+  if (file.size > maxSourceFileBytes || !['image/png', 'image/webp'].includes(file.type) || !(await inspectPhoto(file)).precut) {
+    return null
+  }
+  return blobToWebp(file, file.name)
 }
 
 export async function blobToWebp(blob: Blob, fileName: string, options?: { isolateMainSubject?: boolean; flip?: boolean }) {

@@ -42,4 +42,4 @@ The application checks size and SHA-256 before inference. Change the versioned o
 
 ## Automatic sleeve repair
 
-The frontend reconstruction worker uses the photographed panels and the intact sleeve. It fills masked seams and gaps from neighboring fabric at the working resolution. This step needs no additional model files or inference service. Eligible uploads are repaired before the draft is ready. The owner can undo or redo the repair, flip the cutout or replace it before saving. Check for asymmetric designs, distorted text, incorrect colors and hidden details.
+The frontend reconstruction worker uses the photographed panels and the intact sleeve. It fills masked seams and gaps from neighboring fabric at the working resolution. This step needs no additional model files or inference service. Eligible uploads are repaired before the draft is ready. The owner can undo or redo a repair, flip the cutout or remove the draft before saving. Check for asymmetric designs, distorted text, incorrect colors and hidden details.

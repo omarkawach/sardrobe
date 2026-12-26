@@ -27,17 +27,18 @@ export async function createClothingSegmenter(wasmBaseUrl: string) {
       }
     }
     const tensor = new ort.Tensor('float32', input, [1, size, size, 3])
-    const result = await session.run({ [model.inputName]: tensor })
-    const output = result[model.outputName]
+    let output: ort.Tensor | undefined
     try {
+      const result = await session.run({ [model.inputName]: tensor }, [model.outputName])
+      output = result[model.outputName]
       const logits = output?.data
       if (!(logits instanceof Float32Array) || logits.length !== size * size * 6) {
         throw new Error('Unexpected clothing mask')
       }
       return clothingMask(logits)
     } finally {
-      output?.dispose()
       tensor.dispose()
+      output?.dispose()
     }
   }
 }

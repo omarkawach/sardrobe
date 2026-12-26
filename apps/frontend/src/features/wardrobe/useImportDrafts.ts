@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { persistWardrobeDraft } from './api'
-import { ClothingDetector, clothingSample, reconstructShirt, shoulderMessage } from './cleanup'
+import { ClothingDetector, clothingSample } from './cleanup'
+import { finishDraftRepair, repairMessage } from './draft-repair'
 import { canCheckClothing } from './photo-quality'
 import {
   formFromFile,
   SUBCATEGORIES_BY_CATEGORY,
   type ImportDraft,
   type CutoutState,
+  type CutoutAction,
   type ImportDraftFilter,
   type ImportMobileView,
   type ImportStatusTone,
@@ -14,6 +16,7 @@ import {
 } from './domain'
 import {
   bitmapToWebp,
+  blobToWebp,
   backgroundRemovalProgressLabel,
   canSubmitDraft,
   countDrafts,
@@ -31,10 +34,19 @@ import {
   summarizeDraftCounts,
 } from './import-processing'
 
-const sleeveMessage = 'We used the other sleeve to fill the missing part. Check the pattern and lettering.'
+function withUrl(result: Omit<CutoutState, 'url'>): CutoutState {
+  const { file, width, height, shoulderRepaired, sleeveRepaired, unflipped } = result
+  return { file, width, height, shoulderRepaired, sleeveRepaired, unflipped, url: URL.createObjectURL(file) }
+}
 
-function withUrl({ file, width, height, canReconstruct, shoulderRepaired }: Omit<CutoutState, 'url'>): CutoutState {
-  return { file, width, height, canReconstruct, shoulderRepaired, url: URL.createObjectURL(file) }
+async function flipVersion(version: CutoutState): Promise<Omit<CutoutState, 'url'>> {
+  const { file, width, height, unflipped, shoulderRepaired, sleeveRepaired } = version
+  const flipped = unflipped ?? await blobToWebp(file, 'clothing', { flip: true })
+  return {
+    file: flipped.file, width: flipped.width, height: flipped.height,
+    shoulderRepaired, sleeveRepaired,
+    unflipped: unflipped ? undefined : { file, width, height },
+  }
 }
 
 export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boolean) {
@@ -81,10 +93,6 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
   ]
 
   useEffect(() => {
-    draftsRef.current = drafts
-  }, [drafts])
-
-  useEffect(() => {
     if (drafts.length === 0) {
       setSelectedDraftId(null)
       setImportMobileView('gallery')
@@ -121,31 +129,52 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
     setDrafts(nextDrafts)
   }
 
-  function replaceDraftCutout(id: string, previousUrl: string, result: Omit<CutoutState, 'url'>) {
+  // UI and WebMCP use the same draft history. Read the live ref so consecutive
+  // tool calls cannot toggle a stale version between React renders.
+  async function editDraftCutout(id: string, action: CutoutAction, signal: AbortSignal, revision?: number) {
+    signal.throwIfAborted()
     const draft = draftsRef.current.find(candidate => candidate.id === id)
-    if (draft?.status !== 'ready' || draft.cutout?.url !== previousUrl) {
-      throw new Error('This draft changed. Reopen it and try again.')
+    if (draft?.status !== 'ready' || !draft.cutout || draft.outfitDetected || draft.editingCutout) return null
+    const currentRevision = draft.cutoutRevision ?? 0
+    if (revision !== undefined && revision !== currentRevision) return null
+    function update(changes: Partial<ImportDraft>) {
+      updateDrafts(current => current.map(entry => entry.id === id ? { ...entry, ...changes } : entry))
+      return draftsRef.current.find(entry => entry.id === id) ?? null
     }
-    const cutout = { ...result, url: URL.createObjectURL(result.file) }
-    if (draft.beforeCleanup) URL.revokeObjectURL(draft.beforeCleanup.url)
-    if (draft.afterCleanup) URL.revokeObjectURL(draft.afterCleanup.url)
-    updateDrafts(current => current.map(entry => entry.id === id
-      ? { ...entry, cutout, beforeCleanup: entry.cutout!, afterCleanup: undefined, message: 'Cutout updated.' } : entry))
-  }
+    const cutoutRevision = currentRevision + 1
+    if (action !== 'flip') {
+      const redo = action === 'redo_repair'
+      if (!draft.repair || draft.repair.applied === redo) return null
+      return update({
+        cutout: draft.repair.alternate,
+        cutoutRevision,
+        repair: { applied: redo, alternate: draft.cutout },
+        message: redo ? repairMessage : 'Repair undone.',
+      })
+    }
 
-  // Keep both versions until the next edit or discard. Undo and redo are
-  // immediate and never restart either model or the repair worker.
-  function undoCleanup(id: string) {
-    updateDrafts(current => current.map(draft => {
-      const cutout = draft.beforeCleanup ?? draft.afterCleanup
-      if (draft.id !== id || draft.status !== 'ready' || !draft.cutout || !cutout) return draft
-      return {
-        ...draft, cutout,
-        beforeCleanup: draft.afterCleanup ? draft.cutout : undefined,
-        afterCleanup: draft.beforeCleanup ? draft.cutout : undefined,
-        message: cutout.shoulderRepaired ? shoulderMessage : cutout.sleeveRepaired ? sleeveMessage : 'Cutout restored.',
-      }
-    }))
+    // Flip both versions together. Undo always switches repairs, never orientation.
+    const other = draft.repair?.alternate
+    update({ editingCutout: true })
+    try {
+      const flipped = await flipVersion(draft.cutout)
+      signal.throwIfAborted()
+      // Decode one at a time to limit memory on mobile.
+      const alternate = other ? await flipVersion(other) : undefined
+      signal.throwIfAborted()
+      const latest = draftsRef.current.find(candidate => candidate.id === id)
+      if (latest?.status !== 'ready' || latest.cutout !== draft.cutout) return null
+      const cutout = withUrl(flipped)
+      const result = update({
+        cutout, cutoutRevision, editingCutout: false,
+        repair: draft.repair && alternate ? { ...draft.repair, alternate: withUrl(alternate) } : undefined,
+      })
+      URL.revokeObjectURL(draft.cutout.url)
+      if (other) URL.revokeObjectURL(other.url)
+      return result
+    } finally {
+      if (draftsRef.current.some(entry => entry.id === id && entry.editingCutout)) update({ editingCutout: false })
+    }
   }
 
   function updateDraftForm(draftId: string, key: keyof WardrobeFormState, value: string) {
@@ -305,10 +334,14 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
       if (detector && clothing && draftsRef.current.some(draft => draft.id === draftId)) {
         updateDrafts(current => current.map(draft => draft.id === draftId
           ? { ...draft, message: 'Checking clothing…', progress: 0.96 } : draft))
-        const timeout = setTimeout(() => controller.abort(), 45000)
+        // Timing out the optional detector should not cancel the upload.
+        const check = new AbortController()
+        const cancel = () => check.abort()
+        controller.signal.addEventListener('abort', cancel, { once: true })
+        const timeout = setTimeout(cancel, 45000)
         try {
           const useOriginal = hasPrecutAlpha || webp.touchesSide || webp.touchesTopAndBottom
-          cleaned = await detector.assess(clothing, file, webp.file, controller.signal, useOriginal, transparentSample)
+          cleaned = await detector.assess(clothing, file, webp.file, check.signal, useOriginal, transparentSample)
         } catch {
           // Optional inference must never prevent saving the normal cutout.
           cleaned = { result: null, hint: 'Clothing check unavailable. Review the original cutout before saving.' }
@@ -316,32 +349,27 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
           else detector.close()
         } finally {
           clearTimeout(timeout)
+          controller.signal.removeEventListener('abort', cancel)
         }
       }
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
-      // Finish eligible repairs before exposing a ready draft to the UI,
-      // autofill or WebMCP. Keep the isolated shirt if the repair fails.
-      const isolated = cleaned?.result
-      let repair = cleaned ? undefined : removal?.repair
-      let message = cleaned?.hint || (webp.tinySubjectWarning ? 'Tiny subject detected. Try a closer photo.'
-        : hint || 'Cutout ready.')
+      const isolated = cleaned?.result ?? undefined
       if (isolated?.canReconstruct) {
         updateDrafts(current => current.map(draft => draft.id === draftId
           ? { ...draft, message: 'Filling in the missing sleeve…', progress: 0.98 } : draft))
-        try {
-          repair = await reconstructShirt(isolated.file, controller.signal, cleaned?.mirror)
-        } catch {
-          message = 'Part of a sleeve may be missing. Check the cutout before saving.'
-        }
       }
+      const { result, previous, message } = await finishDraftRepair({
+        base: webp,
+        isolated,
+        overlay: cleaned ? undefined : removal?.repair,
+        mirror: cleaned?.mirror,
+        allowFill: (!cleaned || Boolean(isolated)) && !webp.tinySubjectWarning,
+        message: cleaned?.hint || (webp.tinySubjectWarning ? 'Tiny subject detected. Try a closer photo.'
+          : hint || 'Cutout ready.'),
+      }, controller.signal)
       if (!draftsRef.current.some(draft => draft.id === draftId)) return
-      const cutout = withUrl(repair ?? isolated ?? webp)
-      if (cutout.shoulderRepaired) message = shoulderMessage
-      if (repair) {
-        cutout.sleeveRepaired = true
-        message = sleeveMessage
-      }
-      const beforeCleanup = repair || isolated ? withUrl(repair && isolated ? isolated : webp) : undefined
+      const cutout = withUrl(result)
+      const repair = previous ? { applied: true, alternate: withUrl(previous) } : undefined
 
       updateDrafts((current) =>
         current.map((draft) =>
@@ -350,7 +378,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
                 ...draft,
                 cutout,
                 outfitDetected: cleaned?.outfitDetected ?? false,
-                beforeCleanup,
+                repair,
                 status: 'ready',
                 progress: 1,
                 failureStage: null,
@@ -402,9 +430,8 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
       return
     }
 
-    if (draft.cutout?.url) {
-      URL.revokeObjectURL(draft.cutout.url)
-    }
+    if (draft.cutout) URL.revokeObjectURL(draft.cutout.url)
+    if (draft.repair) URL.revokeObjectURL(draft.repair.alternate.url)
 
     updateDrafts((current) =>
       current.map((candidate) =>
@@ -412,6 +439,7 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
           ? {
               ...candidate,
               cutout: null,
+              repair: undefined,
               status: 'queued',
               progress: 0,
               failureStage: null,
@@ -590,8 +618,8 @@ export function useImportDrafts(refreshItems: () => Promise<void>, mobile: boole
     importProgressValue,
     importSummaryLabel,
     removeDraft,
-    replaceDraftCutout,
-    undoCleanup,
+    editDraftCutout,
+    getDrafts: () => draftsRef.current,
     revealAgentDraftList,
     revealAgentDraftUpdate,
     retryDraft,

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { DeleteConfirmation } from '../../components/closet/DeleteConfirmation'
 import { Pencil } from 'lucide-react'
 import { ItemLabels } from '../local-ai/ItemLabels'
@@ -38,6 +39,7 @@ import {
 } from './domain'
 
 type ItemDetailOverlayProps = {
+  cutoutEditor?: React.ReactNode
   onCleanup?: (item: WardrobeItem) => void
   labelStatus?: LocalAiStatus
   closeItemDialog: () => void
@@ -58,6 +60,14 @@ type ItemDetailOverlayProps = {
 
 export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
   const { closeItemDialog, detailState, editForm, isMobileViewport, selectedItem, updateEditForm } = props
+
+  const editCutoutButton = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+  const editing = Boolean(props.cutoutEditor)
+  useEffect(() => {
+    if (wasEditing.current && !editing && selectedItem) editCutoutButton.current?.focus()
+    wasEditing.current = editing
+  }, [editing, selectedItem])
 
   if (isMobileViewport) {
     return (
@@ -86,13 +96,13 @@ export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
                             </DrawerTitle>
                           )}
                         />
-                        <p className="closet-detail-drawer__description">Cutout and details.</p>
+                        <p className="closet-detail-drawer__description">{props.cutoutEditor ? 'Edit cutout' : 'Cutout and details.'}</p>
                       </div>
-                      <DrawerClose className="closet-detail-drawer__close" aria-label="Close">
+                      <DrawerClose className="closet-detail-drawer__close" aria-label={props.cutoutEditor ? 'Cancel cutout edit' : 'Close'}>
                         <ClosetIcon name="close" />
                       </DrawerClose>
                     </div>
-                    <ItemDetailBody {...props} />
+                    {props.cutoutEditor ?? <ItemDetailBody {...props} editCutoutButton={editCutoutButton} />}
                   </>
                 ) : null}
               </DrawerContent>
@@ -127,13 +137,13 @@ export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
                       </DialogTitle>
                     )}
                   />
-                  <DialogDescription className="closet-dialog__description">Cutout and details.</DialogDescription>
+                  <DialogDescription className="closet-dialog__description">{props.cutoutEditor ? 'Edit cutout' : 'Cutout and details.'}</DialogDescription>
                 </div>
-                <DialogClose className="closet-dialog__close" aria-label="Close">
+                <DialogClose className="closet-dialog__close" aria-label={props.cutoutEditor ? 'Cancel cutout edit' : 'Close'}>
                   <ClosetIcon name="close" />
                 </DialogClose>
               </div>
-              <ItemDetailBody {...props} />
+              {props.cutoutEditor ?? <ItemDetailBody {...props} editCutoutButton={editCutoutButton} />}
             </>
           ) : null}
         </DialogPopup>
@@ -143,6 +153,7 @@ export function ItemDetailOverlay(props: ItemDetailOverlayProps) {
 }
 
 function ItemDetailBody({
+  editCutoutButton,
   onCleanup,
   labelStatus,
   confirmingDelete,
@@ -158,7 +169,7 @@ function ItemDetailBody({
   setConfirmingDelete,
   setDetailMessage,
   updateEditForm,
-}: ItemDetailOverlayProps) {
+}: ItemDetailOverlayProps & { editCutoutButton: React.RefObject<HTMLButtonElement | null> }) {
   if (!selectedItem) return null
 
   return (
@@ -193,7 +204,7 @@ function ItemDetailBody({
       >
         <div className="closet-dialog__meta">
           {onCleanup && selectedItem.media && detailState === 'idle' && !confirmingDelete && (
-            <Button className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
+            <Button ref={editCutoutButton} className="cutout-cleanup" variant="outline" color="neutral" size="sm" type="button"
               onClick={() => onCleanup(selectedItem)}>
               <Pencil size={15} aria-hidden="true" /> Edit cutout
             </Button>

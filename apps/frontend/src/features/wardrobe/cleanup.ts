@@ -3,12 +3,9 @@ import { refineNeckline } from './neckline'
 import { canvasToWebp } from './import-processing'
 import { mendPinholes, mendSleeve } from './repair'
 
-export const shoulderMessage = 'We filled in the shoulder where hair covered it. Check the cropped edges.'
+const shoulderMessage = 'We filled in the shoulder where hair covered it. Check the cropped edges.'
 
-export type CleanupTarget = { id: string; url: string } & (
-  | { kind: 'draft'; original: File; cutout: File; shoulderRepaired?: boolean }
-  | { kind: 'item'; mediaId: string }
-)
+export type SavedCutout = { id: string; url: string; mediaId: string }
 
 type Mask = { evidence?: WearerEvidence; alpha: Uint8ClampedArray; upperHair?: Uint8Array; worn: boolean; cropped: boolean; obstructed: boolean; issue?: 'outfit' | 'blocked' }
 
@@ -148,30 +145,24 @@ export function coversSubject(alpha: Uint8ClampedArray) {
   return area >= alpha.length * 0.08 && center >= alpha.length * 0.04
 }
 
-export async function readCutout(target: CleanupTarget, signal?: AbortSignal) {
-  if (target.kind === 'draft') return target.cutout
+export async function readCutout(target: SavedCutout, signal?: AbortSignal) {
   const response = await fetch(target.url, { signal })
   if (!response.ok) throw new Error('Could not load cutout')
   return response.blob()
 }
 
-export async function cleanCutout(target: CleanupTarget, signal: AbortSignal) {
+export async function cleanCutout(target: SavedCutout, signal: AbortSignal) {
   const cutout = await readCutout(target, signal)
   const detector = new ClothingDetector()
   try {
-    let source = cutout
-    let mask = await detector.detect(source, signal)
-    if (!mask && target.kind === 'draft') {
-      source = target.original
-      mask = await detector.detect(source, signal)
-    }
+    const mask = await detector.detect(cutout, signal)
     if (!mask?.issue && !mask?.worn) {
       const trimmed = await trimTransparent(cutout, mask?.evidence, signal)
       if (trimmed) return { preview: trimmed.result, hint: trimmed.hint }
     }
     if (!mask) return null
     if (mask.issue === 'outfit') return { preview: null, hint: reviewHint(mask), outfitDetected: true }
-    const preview = await isolate(source, mask)
+    const preview = await isolate(cutout, mask)
     return { preview, hint: preview.shoulderRepaired ? shoulderMessage : reviewHint(mask) }
   } finally {
     detector.close()

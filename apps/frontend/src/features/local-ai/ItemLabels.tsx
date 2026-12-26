@@ -91,6 +91,7 @@ export function ItemLabels({ target, status, form, onChange }: Props) {
         color="neutral"
         variant={fill ? 'ghost' : 'outline'}
         disabled={!fill && (working || status.phase !== 'ready')}
+        title={!fill && 'draftId' in target ? 'Check the cutout and fill in item details on this device' : undefined}
         onClick={fill ? undo : autofill}
       >
         {fill ? (
