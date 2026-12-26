@@ -20,6 +20,8 @@
 <p align="center">
   <a href="#main-functions">Features</a>
   ·
+  <a href="#ai">AI</a>
+  ·
   <a href="#local-installation">Local installation</a>
   ·
   <a href="#cloudflare-deployment">Cloudflare deployment</a>
@@ -80,9 +82,29 @@ Sign in with Google and upload one photo or a batch. Sardrobe processes the phot
   </tr>
 </table>
 
-On supported browsers, you can also use [on-device AI](#on-device-planning-ai) to suggest labels and plan looks, or connect a browser agent through [WebMCP](#webmcp).
+## AI
 
-## WebMCP
+On supported browsers, you can use [on-device AI](#on-device-planning-ai) to suggest labels and plan looks, or connect a browser agent through [WebMCP](#webmcp).
+
+### On-device planning AI
+
+The local model stays off until you choose a size under **On-device AI** in the desktop account menu. Choose **Small and quick** (about 343 MB) or **Large and detailed** (about 1.3 GB). The browser downloads only your chosen size and remembers your selection across reloads. Choose **Off** to stop the model.
+
+Both options run locally with Transformers.js and WebGPU. Small uses [SmolVLM-500M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct). Large uses [LFM3-VL-2B](https://huggingface.co/onnx-community/LFM3-VL-2B-ONNX). Small downloads faster. Planning speed also depends on image processing, response length and your device.
+
+In the account menu, open **My style** to describe how you like to dress in up to 300 characters. The planner uses this preference for outfits and packing lists. Turn off **Use my style** to skip it for one draft, or choose **Clear** and then **Remove style** to delete it.
+
+Outfit and packing drafts accept text, a reference image, or both. The planner reads compact wardrobe summaries through `document.modelContext` and also reads saved outfits for packing. It uses the loaded catalog if tool discovery is unavailable. For a matched piece, text request or short packing list, Sardrobe builds options from the full wardrobe and scores each as an independent question in one batch. Matched photos use the reference once alongside descriptions of the other pieces. Text and short packing requests use a shared grid of cutouts when available. If just one option remains, it skips the model call. Unmatched photos, larger trips and requests involving saved outfits use the catalog prompt. You review drafts before saving.
+
+For outfits, attaching a saved cutout or its resized export helps keep that exact piece in the look. Sardrobe compares small previews of up to 24 similarly proportioned items through WebMCP. Only a close, unambiguous match is reserved. Other photos guide the model, and you can say “for inspiration only” to skip matching. Recent drafts and saved looks help vary the supporting pieces. Named pieces, requested garment types and colors take priority over variety.
+
+Choose **Autofill from photo** on a ready upload or saved item. The local model reads the cutout through WebMCP and Tesseract.js checks for text on the garment label. After identifying the item, the model checks its subcategory against the available choices. Sardrobe uses the visible details to suggest a description and the garment type and styling cues to suggest seasons and occasions. Existing descriptions, seasons and occasions stay intact. Review the suggestions, edit them or undo autofill before saving.
+
+On a ready upload, Autofill also compares the source photo with the available cutouts on this device. It checks sleeve shape and collar coverage and compares printed words in both directions. It can undo or redo a repair or flip the draft before labeling it. Uncertain cases stay as they are. The image controls work independently of Undo for autofilled details. Saving still requires approval.
+
+The browser cache stores the model files. On-device planning AI is not available on phones or tablets.
+
+### WebMCP
 
 Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.2 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
 
@@ -92,29 +114,11 @@ The tools use the same session and server authorization as the user interface. S
 
 Call `sardrobe_overview` for guidance on the current page. In the signed-in app, pass `{"includeLabels":true}` to get the current subcategories by category, colors, seasons and occasions.
 
+When you’re signed in, a browser agent can use **My style** to plan outfits and packing lists. The first page of `wardrobe_items` with `action: "list"` includes your saved preference as `stylePreference`. Shared galleries never include it.
+
+To compare outfits in the signed-in app or a shared gallery, agents can call `wardrobe_items` with `action: "compare"`. They supply rows of visible item IDs and receive a read-only image of the cutouts in that order, without the local planner’s ranking.
+
 The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the tools and workflows. Astro publishes it at `/.well-known/agent-skills/sardrobe/SKILL.md` and generates `/.well-known/agent-skills/index.json` with its metadata and SHA-256 digest. The original `/.well-known/sardrobe-agent-guide.md` URL serves the same file.
-
-## My style
-
-Open **My style** in the wardrobe account menu to save an optional style description (up to 300 characters). The signed-in wardrobe list returns it once as `stylePreference` on the first page. Assistants can use it for outfits and packing. Shared galleries never include it. On-device planning lets you turn off **Use my style** for the current draft. To remove the default, choose **Clear** and then **Remove style**.
-
-## On-device planning AI
-
-AI stays off until you choose a size under **On-device AI** in the desktop account menu. Choose **Small and quick** (about 343 MB) or **Large and detailed** (about 1.3 GB). The browser downloads only your chosen size and remembers your selection across reloads. Choose **Off** to stop the model.
-
-Both options run locally with Transformers.js and WebGPU. Small uses [SmolVLM-500M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct). Large uses [LFM3-VL-2B](https://huggingface.co/onnx-community/LFM3-VL-2B-ONNX). Small downloads faster. Planning speed also depends on image processing, response length and your device.
-
-Outfit and packing drafts accept text, a reference image, or both. The planner reads compact wardrobe summaries through `document.modelContext` and also reads saved outfits for packing. It uses the loaded catalog if tool discovery is unavailable. For a matched piece, text request or short packing list, Sardrobe builds options from the full wardrobe and scores each as an independent question in one batch. Matched photos use the reference once alongside descriptions of the other pieces. Text and short packing requests use a shared grid of cutouts when available. If just one option remains, it skips the model call. Unmatched photos, larger trips and requests involving saved outfits use the catalog prompt. You review drafts before saving.
-
-External agents can use the same read-only comparison image through the `wardrobe_items` tool in the signed-in app or a shared gallery with `action: "compare"`. They supply their own rows of visible item IDs and receive the cutouts in that order, without the local planner’s ranking.
-
-For outfits, attaching a saved cutout or its resized export helps keep that exact piece in the look. Sardrobe compares small previews of up to 24 similarly proportioned items through WebMCP. Only a close, unambiguous match is reserved. Other photos guide the model, and you can say “for inspiration only” to skip matching. Recent drafts and saved looks help vary the supporting pieces. Named pieces, requested garment types and colors take priority over variety.
-
-Choose **Autofill from photo** on a ready upload or saved item. The local model reads the cutout through WebMCP and Tesseract.js checks for text on the garment label. After identifying the item, the model checks its subcategory against the available choices. Sardrobe uses the visible details to suggest a description and the garment type and styling cues to suggest seasons and occasions. Existing descriptions, seasons and occasions stay intact. Review the suggestions, edit them or undo autofill before saving.
-
-On a ready upload, Autofill also compares the source photo with the available cutouts on this device. It checks sleeve shape and collar coverage and compares printed words in both directions. It can undo or redo a repair or flip the draft before labeling it. Uncertain cases stay as they are. The image controls work independently of Undo for autofilled details. Saving still requires approval.
-
-The browser cache stores the model files. On-device planning AI is not available on phones or tablets.
 
 ## Local installation
 
