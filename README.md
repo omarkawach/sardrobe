@@ -39,17 +39,48 @@ Optional AI functions run in supported desktop browsers. They do not use a hoste
 
 ## Main functions
 
-- Import multiple clothing photos.
-- Remove photo backgrounds in the browser.
-- Review and edit imported items before you save them.
-- Add item names, categories, colors, seasons, occasions, and descriptions.
-- Search, filter, group, edit, and delete wardrobe items.
-- Arrange wardrobe items on an outfit canvas.
-- Save and edit outfits. Open a saved outfit and choose **Try variations** to compare swaps side by side and save a new look.
-- Share your wardrobe and outfits through a link, receive visitor comments and outfit suggestions, review and reply to comments, approve or decline suggested outfits, and replace or stop the link.
-- Create packing plans with dates, outfits, items, notes, and packed states.
-- Sign in with Google.
-- Use native WebMCP tools in a compatible browser and agent.
+Sign in with Google and upload one photo or a batch. Sardrobe processes the photos in your browser. Select any image for a closer look.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Restore cutouts</strong><br><br>
+      <a href="docs/features/restoration.webp"><img src="docs/features/restoration.webp" alt="A shirt cutout with one sleeve missing, beside the repaired version with both sleeves and the lettering facing forward"></a>
+      <p>Sardrobe removes backgrounds and can rebuild a missing sleeve. Check the result, undo or redo a repair, or flip the cutout.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Find clothes</strong><br><br>
+      <a href="docs/features/wardrobe.webp"><img src="docs/features/wardrobe.webp" alt="Wardrobe grouped into outerwear and tops, with search and filters above the clothes"></a>
+      <p>Add names, categories, colors, seasons, occasions, and descriptions. Search, filter, group, edit, or delete items.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Try variations</strong><br><br>
+      <a href="docs/features/variations.webp"><img src="docs/features/variations.webp" alt="Try variations compares four jackets with the same black dress, boots, and shoulder bag"></a>
+      <p>Arrange pieces on a canvas and save your outfit. Choose <strong>Try variations</strong> to compare swaps and save a new look.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Pack for a trip</strong><br><br>
+      <a href="docs/features/packing.webp"><img src="docs/features/packing.webp" alt="Packing checklist with Dinner for two checked off and two outfits still to pack"></a>
+      <p>Add travel dates, notes, outfits, and individual items to a packing list. Check them off as you pack.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Share a gallery</strong><br><br>
+      <a href="docs/features/gallery.webp"><img src="docs/features/gallery.webp" alt="A visitor’s view of three Paris outfits with controls to search, copy the link, or leave a comment"></a>
+      <p>Share your wardrobe, outfits, or one look. Visitors need no account. Hide your name, replace the link, or stop sharing.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Review feedback</strong><br><br>
+      <a href="docs/features/comments.webp"><img src="docs/features/comments.webp" alt="A visitor suggests pairing a blazer with ivory trousers. The owner replies and can approve or decline the outfit."></a>
+      <p>Let visitors comment and suggest outfits. Reply, decline a suggestion, or approve it to add the look to your outfits.</p>
+    </td>
+  </tr>
+</table>
+
+On supported browsers, you can also use [on-device AI](#on-device-planning-ai) to suggest labels and plan looks, or connect a browser agent through [WebMCP](#webmcp).
 
 ## WebMCP
 
