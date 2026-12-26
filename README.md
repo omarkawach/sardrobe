@@ -57,7 +57,7 @@ Sign in with Google and upload one photo or a batch. Sardrobe processes the phot
   <tr>
     <td width="50%" valign="top">
       <strong>Try variations</strong><br><br>
-      <a href="docs/features/compare-tops.webp"><img src="docs/features/compare-tops.webp" alt="The original black one-shoulder top and a selected cocoa cardigan paired with the same ivory skirt, burgundy flats, and black bag"></a>
+      <a href="docs/features/compare-tops-burgundy.webp"><img src="docs/features/compare-tops-burgundy.webp" alt="The original black one-shoulder top and a selected cocoa cardigan paired with the same ivory skirt, burgundy flats, and matching crescent purse"></a>
       <p>Arrange pieces on a canvas and save your outfit. Choose <strong>Try variations</strong> to compare swaps and save a new look.</p>
     </td>
     <td width="50%" valign="top">
