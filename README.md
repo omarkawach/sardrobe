@@ -44,12 +44,12 @@ Sign in with Google and upload one photo or a batch. Sardrobe processes the phot
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Restore cutouts</strong><br><br>
+      <strong>Upload clothes</strong><br><br>
       <a href="docs/features/restoration.webp"><img src="docs/features/restoration.webp" alt="A shirt cutout with one sleeve missing, beside the repaired version with both sleeves and the lettering facing forward"></a>
       <p>Sardrobe removes backgrounds and can rebuild a missing sleeve. Check the result, undo or redo a repair, or flip the cutout.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>Find clothes</strong><br><br>
+      <strong>See your wardrobe</strong><br><br>
       <a href="docs/features/wardrobe.webp"><img src="docs/features/wardrobe.webp" alt="Wardrobe grouped into outerwear and tops, with search and filters above the clothes"></a>
       <p>Add names, categories, colors, seasons, occasions, and descriptions. Search, filter, group, edit, or delete items.</p>
     </td>
