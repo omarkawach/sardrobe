@@ -1,0 +1,112 @@
+diff --git a/menu/trigger/MenuTrigger.js b/menu/trigger/MenuTrigger.js
+index 320415cc3fa94008d1c8d5e2400ab60f24f7dacf..a4ead3cdfa4dc69af4803f12443ea0fa45e7f133 100644
+--- a/menu/trigger/MenuTrigger.js
++++ b/menu/trigger/MenuTrigger.js
+@@ -224,9 +224,11 @@ const MenuTrigger = exports.MenuTrigger = (0, _fastHooks.fastComponentRef)(funct
+   // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+   return /*#__PURE__*/(0, _jsxRuntime.jsxs)(React.Fragment, {
+     children: [isOpenedByThisTrigger && /*#__PURE__*/(0, _jsxRuntime.jsx)(_FocusGuard.FocusGuard, {
++      "aria-label": "Before menu button",
+       ref: store.context.beforeTriggerFocusGuardRef,
+       onFocus: handlePreFocusGuardFocus
+     }), element, isOpenedByThisTrigger && /*#__PURE__*/(0, _jsxRuntime.jsx)(_FocusGuard.FocusGuard, {
++      "aria-label": "After menu button",
+       ref: store.context.triggerFocusTargetRef,
+       onFocus: handleFocusTargetFocus
+     })]
+diff --git a/menu/trigger/MenuTrigger.mjs b/menu/trigger/MenuTrigger.mjs
+index 8ddc1c9a6f89070ac74dbda90e7e118d02cfd82c..2897f8915ed5f5b8fc8b685fce94085351ee8c30 100644
+--- a/menu/trigger/MenuTrigger.mjs
++++ b/menu/trigger/MenuTrigger.mjs
+@@ -217,9 +217,11 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(componentProps,
+   // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+   return /*#__PURE__*/_jsxs(React.Fragment, {
+     children: [isOpenedByThisTrigger && /*#__PURE__*/_jsx(FocusGuard, {
++      "aria-label": "Before menu button",
+       ref: store.context.beforeTriggerFocusGuardRef,
+       onFocus: handlePreFocusGuardFocus
+     }), element, isOpenedByThisTrigger && /*#__PURE__*/_jsx(FocusGuard, {
++      "aria-label": "After menu button",
+       ref: store.context.triggerFocusTargetRef,
+       onFocus: handleFocusTargetFocus
+     })]
+diff --git a/utils/popups/focus/FloatingFocusManager.js b/utils/popups/focus/FloatingFocusManager.js
+index ba37c0c1ccf30a99c6391d59971eeefa53778d5e..3bb4475a439cbc98b8b9bf171d93c8afc919e26b 100644
+--- a/utils/popups/focus/FloatingFocusManager.js
++++ b/utils/popups/focus/FloatingFocusManager.js
+@@ -619,6 +619,7 @@ function FloatingFocusManager(props) {
+   return /*#__PURE__*/(0, _jsxRuntime.jsxs)(React.Fragment, {
+     children: [shouldRenderGuards && /*#__PURE__*/(0, _jsxRuntime.jsx)(_FocusGuard.FocusGuard, {
+       "data-type": "inside",
++      "aria-label": "Start of popup",
+       ref: mergedBeforeGuardRef,
+       onFocus: event => {
+         if (modal) {
+@@ -636,6 +637,7 @@ function FloatingFocusManager(props) {
+       }
+     }), children, shouldRenderGuards && /*#__PURE__*/(0, _jsxRuntime.jsx)(_FocusGuard.FocusGuard, {
+       "data-type": "inside",
++      "aria-label": "End of popup",
+       ref: mergedAfterGuardRef,
+       onFocus: event => {
+         if (modal) {
+diff --git a/utils/popups/focus/FloatingFocusManager.mjs b/utils/popups/focus/FloatingFocusManager.mjs
+index 628283b06bb5ac8df83a0ff865abfbbc0af5b482..83cfa821f15216b94062a3840928a3c8c9be2500 100644
+--- a/utils/popups/focus/FloatingFocusManager.mjs
++++ b/utils/popups/focus/FloatingFocusManager.mjs
+@@ -613,6 +613,7 @@ export function FloatingFocusManager(props) {
+   return /*#__PURE__*/_jsxs(React.Fragment, {
+     children: [shouldRenderGuards && /*#__PURE__*/_jsx(FocusGuard, {
+       "data-type": "inside",
++      "aria-label": "Start of popup",
+       ref: mergedBeforeGuardRef,
+       onFocus: event => {
+         if (modal) {
+@@ -630,6 +631,7 @@ export function FloatingFocusManager(props) {
+       }
+     }), children, shouldRenderGuards && /*#__PURE__*/_jsx(FocusGuard, {
+       "data-type": "inside",
++      "aria-label": "End of popup",
+       ref: mergedAfterGuardRef,
+       onFocus: event => {
+         if (modal) {
+diff --git a/utils/popups/portal/FloatingPortal.js b/utils/popups/portal/FloatingPortal.js
+index ebbee39632c5ea6eb58ad06a36c91230b0d70d11..930e53a9daa66ed319f9ba952960b6f553832d19 100644
+--- a/utils/popups/portal/FloatingPortal.js
++++ b/utils/popups/portal/FloatingPortal.js
+@@ -245,6 +245,7 @@ const FloatingPortal = exports.FloatingPortal = /*#__PURE__*/React.forwardRef(fu
+     value: portalContextValue,
+     children: [portalSubtree, shouldRenderGuards && /*#__PURE__*/(0, _jsxRuntime.jsx)(_FocusGuard.FocusGuard, {
+       "data-type": "outside",
++      "aria-label": "Before popup",
+       ref: beforeOutsideRef,
+       onFocus: event => {
+         if ((0, _tabbable.isOutsideEvent)(event, portalNode)) {
+@@ -261,6 +262,7 @@ const FloatingPortal = exports.FloatingPortal = /*#__PURE__*/React.forwardRef(fu
+       style: _constants.ownerVisuallyHidden
+     }), shouldRenderGuards && /*#__PURE__*/(0, _jsxRuntime.jsx)(_FocusGuard.FocusGuard, {
+       "data-type": "outside",
++      "aria-label": "After popup",
+       ref: afterOutsideRef,
+       onFocus: event => {
+         if ((0, _tabbable.isOutsideEvent)(event, portalNode)) {
+diff --git a/utils/popups/portal/FloatingPortal.mjs b/utils/popups/portal/FloatingPortal.mjs
+index ba667b307a275ecc4ec939aee45fc3937c0a595a..d7da3962a2149a80338e26705ba2e8404a165c48 100644
+--- a/utils/popups/portal/FloatingPortal.mjs
++++ b/utils/popups/portal/FloatingPortal.mjs
+@@ -236,6 +236,7 @@ export const FloatingPortal = /*#__PURE__*/React.forwardRef(function FloatingPor
+     value: portalContextValue,
+     children: [portalSubtree, shouldRenderGuards && /*#__PURE__*/_jsx(FocusGuard, {
+       "data-type": "outside",
++      "aria-label": "Before popup",
+       ref: beforeOutsideRef,
+       onFocus: event => {
+         if (isOutsideEvent(event, portalNode)) {
+@@ -252,6 +253,7 @@ export const FloatingPortal = /*#__PURE__*/React.forwardRef(function FloatingPor
+       style: ownerVisuallyHidden
+     }), shouldRenderGuards && /*#__PURE__*/_jsx(FocusGuard, {
+       "data-type": "outside",
++      "aria-label": "After popup",
+       ref: afterOutsideRef,
+       onFocus: event => {
+         if (isOutsideEvent(event, portalNode)) {

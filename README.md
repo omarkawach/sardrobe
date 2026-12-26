@@ -126,7 +126,7 @@ The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the t
 
 ### Requirements
 
-- Node.js 22.23.4 or a later supported version (see `.node-version`)
+- Node.js 22.23.4 or later (see [`.node-version`](.node-version) for the version used in CI)
 - pnpm 12
 - A Google OAuth web client
 

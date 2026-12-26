@@ -3,7 +3,6 @@ packages:
   - 'packages/*'
 
 allowBuilds:
-  '@sentry/cli': true
   esbuild: true
   onnxruntime-node: false
   protobufjs: false
@@ -14,22 +13,22 @@ allowBuilds:
 catalog:
   # Storybook
   '@astrojs/check': ^0.9.12
-  '@astrojs/react': ^7.1.10
+  '@astrojs/react': ^7.1.11
 
   # Testing
   '@axe-core/playwright': ^4.14.1
-  '@base-ui/react': ~1.9.0
-  '@chromatic-com/storybook': ^5.6.1
-  '@playwright/test': ^1.66.0
+  '@base-ui/react': ~1.10.0
+  '@chromatic-com/storybook': ^5.6.2
+  '@playwright/test': ^1.66.1
 
   # Observability
-  '@sentry/astro': ^11.27.0
-  '@sentry/cloudflare': ^11.27.0
-  '@storybook/addon-a11y': ^11.0.6
-  '@storybook/addon-docs': ^11.0.6
-  '@storybook/addon-vitest': ^11.0.6
-  '@storybook/react': ^11.0.6
-  '@storybook/react-vite': ^11.0.6
+  '@sentry/astro': ^11.29.0
+  '@sentry/cloudflare': ^11.29.0
+  '@storybook/addon-a11y': ^11.1.0
+  '@storybook/addon-docs': ^11.1.0
+  '@storybook/addon-vitest': ^11.1.0
+  '@storybook/react': ^11.1.0
+  '@storybook/react-vite': ^11.1.0
 
   # Build tooling
   '@types/node': ^26.6.12
@@ -41,61 +40,22 @@ catalog:
   'esbuild': ^0.28.2
 
   # Frontend
-  'astro': ^7.5.2
+  'astro': ^7.5.3
 
   # Backend
-  'hono': ^5.0.3
-  'playwright': ^1.66.0
+  'hono': ^5.0.5
+  'playwright': ^1.66.1
   'react': ^19.3.1
   'react-dom': ^19.3.1
-  'storybook': ^11.0.6
+  'storybook': ^11.1.0
   'tsup': ^9.0.0
   # Astro's checker currently requires TypeScript 5 or 6.
   'typescript': ^6.0.3
-  'vite': ^8.4.4
+  'vite': ^8.4.6
   'vitest': ^5.1.2
 
-minimumReleaseAgeExclude:
-  - '@cloudflare/vitest-plugin@1.10.4'
-  - '@cloudflare/workers-types@5.20261207.1'
-  - '@cloudflare/workers-utils@0.62.0'
-  - '@sentry/astro@11.24.0'
-  - '@sentry/browser-utils@11.24.0'
-  - '@sentry/browser@11.24.0'
-  - '@sentry/bundler-plugins@11.24.0'
-  - '@sentry/cloudflare@11.24.0'
-  - '@sentry/core@11.24.0'
-  - '@sentry/feedback@11.24.0'
-  - '@sentry/node@11.24.0'
-  - '@sentry/opentelemetry@11.24.0'
-  - '@sentry/replay-canvas@11.24.0'
-  - '@sentry/replay@11.24.0'
-  - '@sentry/server-runtime-injection@11.24.0'
-  - '@sentry/server-utils@11.24.0'
-  - '@storybook/addon-a11y@11.0.3'
-  - '@storybook/addon-docs@11.0.3'
-  - '@storybook/addon-vitest@11.0.3'
-  - '@storybook/builder-vite@11.0.3'
-  - '@storybook/react-vite@11.0.3'
-  - '@storybook/react@11.0.3'
-  - '@typescript-eslint/eslint-plugin@8.75.0'
-  - '@typescript-eslint/parser@8.75.0'
-  - '@typescript-eslint/project-service@8.75.0'
-  - '@typescript-eslint/scope-manager@8.75.0'
-  - '@typescript-eslint/tsconfig-utils@8.75.0'
-  - '@typescript-eslint/type-utils@8.75.0'
-  - '@typescript-eslint/types@8.75.0'
-  - '@typescript-eslint/typescript-estree@8.75.0'
-  - '@typescript-eslint/utils@8.75.0'
-  - '@typescript-eslint/visitor-keys@8.75.0'
-  - hono@5.0.0
-  - miniflare@5.20261203.0-beta
-  - storybook@11.0.3
-  - typescript-eslint@8.75.0
-  - wrangler@4.171.1
-
 overrides:
-  '@cloudflare/workers-types': '5.20261214.1'
+  '@cloudflare/workers-types': '5.20261223.1'
   'css-what': '8.1.0'
   '@esbuild-kit/core-utils>esbuild': '0.25.12'
   '@huggingface/transformers>sharp': '0.35.6'
@@ -106,4 +66,4 @@ overrides:
 
 patchedDependencies:
   # WebKit exposes these popup focus guards as buttons. Remove once Base UI names them.
-  '@base-ui/react@1.9.0': patches/@base-ui__react@1.9.0.patch
+  '@base-ui/react@1.10.0': patches/@base-ui__react@1.10.0.patch

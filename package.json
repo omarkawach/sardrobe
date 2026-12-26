@@ -4,7 +4,7 @@
   "private": true,
   "description": "Open-source AI digital wardrobe with local image processing, outfit planning, packing lists, WebMCP, and Cloudflare deployment.",
   "license": "MIT",
-  "packageManager": "pnpm@12.26.0+sha512.5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9",
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0",
   "scripts": {
     "dev": "pnpm --parallel --filter @sardrobe/backend --filter @sardrobe/frontend --filter @sardrobe/background-remover dev",
     "build": "pnpm -r --if-present build",
@@ -30,8 +30,8 @@
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
-    "typescript-eslint": "^8.76.0"
+    "globals": "^17.15.1",
+    "typescript-eslint": "^8.77.0"
   },
   "engines": {
     "node": ">=22.23.4"
