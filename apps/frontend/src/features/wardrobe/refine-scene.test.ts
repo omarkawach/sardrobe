@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { mendSides, shapeNeck, softenTrim } from './precut-edges'
+import { trimFragments } from './trim-fragments'
 import { refineScene } from './refine-scene'
 import { precutPlan, trimPrecut } from './precut-cleanup'
 
@@ -96,4 +98,85 @@ it('requires both wearer evidence and a compatible garment before trimming the n
   expect(trimPrecut(image, 'neck')).toBe('wearer')
   expect(image.data[4 * (11 * 256 + 120) + 3]).toBe(0)
   expect(image.data[4 * (150 * 256 + 120) + 3]).toBe(255)
+})
+
+it('removes a projection between continuous edges but preserves a same-fabric tab', () => {
+  const { data, mask, width, rect } = fixture([145, 118, 93], 512)
+  const fabric = [20, 18, 18]
+  rect(100, 50, 312, 400, fabric)
+  rect(82, 200, 18, 38, [87, 80, 63])
+  rect(412, 200, 18, 38, fabric)
+  const result = trimFragments(data, mask, width)
+  expect(result[218 * width + 91]).toBe(0)
+  expect(result[218 * width + 100]).toBe(255)
+  expect(result[218 * width + 420]).toBe(255)
+  expect(mask[218 * width + 91]).toBe(255)
+})
+
+it('protects a multicolored garment and its contrasting trim', () => {
+  const { data, mask, width, rect } = fixture([60, 60, 60], 512)
+  rect(100, 50, 312, 400, [20, 18, 18])
+  rect(100, 50, 156, 400, [34, 106, 185])
+  rect(82, 200, 18, 38, [87, 80, 63])
+  expect(trimFragments(data, mask, width)).toBe(mask)
+})
+
+it('removes a thin trail below a broad hem without cutting into the hem', () => {
+  const { data, mask, width, rect } = fixture([128, 118, 108], 512)
+  rect(115, 50, 288, 419, [22, 22, 22])
+  rect(202, 469, 29, 43, [70, 66, 65], 100)
+  const result = trimFragments(data, mask, width)
+  expect(result[468 * width + 210]).toBe(255)
+  expect(result[488 * width + 210]).toBe(0)
+})
+
+it('clears collar spikes only when two intact panels taper towards each other', () => {
+  const image = fixture([10, 10, 10], 200, 300)
+  image.rect(10, 20, 180, 260, [98, 75, 35])
+  const keep = Uint8Array.from(image.mask, (a) => Number(a > 0))
+  const opening = (y: number, left: number, right: number) => keep.fill(0, y * 200 + left, y * 200 + right)
+  opening(41, 80, 120)
+  opening(56, 75, 125)
+  shapeNeck(image, keep, false)
+  expect(keep[30 * 200 + 82]).toBe(1)
+  keep.fill(1, 56 * 200 + 10, 56 * 200 + 190)
+  opening(56, 85, 115)
+  shapeNeck(image, keep, false)
+  expect(keep[30 * 200 + 82]).toBe(0)
+  expect(keep[30 * 200 + 65]).toBe(1)
+  expect(keep[30 * 200 + 130]).toBe(1)
+  expect(keep[57 * 200 + 100]).toBe(1)
+})
+
+it('mends both trouser seams from their own leg within the source alpha', () => {
+  const image = fixture([0, 0, 0], 200, 400)
+  image.rect(38, 30, 124, 320, [130, 110, 100])
+  image.rect(38, 184, 60, 150, [160, 140, 130])
+  image.rect(102, 184, 60, 150, [110, 90, 80])
+  const keep = Uint8Array.from(image.mask, (a) => Number(a > 0))
+  const row = 120 * 200
+  keep.fill(0, row + 38, row + 45)
+  keep.fill(0, row + 155, row + 162)
+  image.data[4 * (row + 39) + 3] = 0
+  mendSides(image, keep)
+  expect(keep[row + 39]).toBe(0)
+  expect(keep[row + 40]).toBe(1)
+  expect(keep[row + 160]).toBe(1)
+  expect(image.data[4 * (row + 40)]).toBe(160)
+  expect(image.data[4 * (row + 160)]).toBe(110)
+  expect(image.data[4 * (row + 100)]).toBe(130)
+  expect(image.data[4 * (45 * 200 + 40)]).toBe(130)
+})
+
+it('softens a stair step without expanding the cutout or increasing source opacity', () => {
+  const image = fixture()
+  image.rect(50, 30, 150, 130, [40, 40, 40])
+  image.rect(50, 31, 1, 1, [40, 40, 40], 122)
+  const keep = Uint8Array.from(image.mask, (a) => Number(a > 0))
+  softenTrim(image, keep, 0.3)
+  const opacity = (x: number, y: number) => image.data[4 * (y * 256 + x) + 3]
+  expect(opacity(50, 30)).toBeLessThan(255)
+  expect(opacity(50, 31)).toBeLessThanOrEqual(122)
+  expect(opacity(49, 30)).toBe(0)
+  expect(opacity(100, 45)).toBe(255)
 })

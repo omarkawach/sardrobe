@@ -1,3 +1,4 @@
+import { mendSides, shapeNeck, softenTrim } from './precut-edges'
 import { filterRegions } from './mask-regions'
 
 export type WearerEvidence = 'neck' | 'upper' | 'sides'
@@ -88,7 +89,10 @@ export function trimPrecut(image: Image, evidence?: WearerEvidence) {
       b = data[p + 2]
     const warmth = r - b,
       red = r - g
-    if (form && ((y < 0.22 && Math.abs(x - 0.5) < 0.105 && warmth < 8) || (y > 0.86 && (warmth < 7 || g < 120))))
+    if (
+      form &&
+      ((y < 0.22 && Math.abs(x - 0.5) < 0.105 && warmth < 8) || (y > 0.86 && (warmth < 7 || g < 120)))
+    )
       continue
     if (hanger && y < 0.28 && g > 65) continue
     if (collar && y < 0.32 && Math.abs(x - 0.5) < 0.275) {
@@ -123,13 +127,11 @@ export function trimPrecut(image: Image, evidence?: WearerEvidence) {
       if (x - start < width * (sides && y > height * 0.95 ? 0.095 : 0.036)) keep.fill(0, row + start, row + x)
     }
   }
-  // Bridge only short interruptions, sampling the covered edge from
-  // the same panel. Do not manufacture cloth beyond the source alpha.
-  if (layered || sides || collar) {
-    const across = !sides
-    const length = across ? width : Math.floor(height * 0.6)
-    const depth = across ? height : width
-    const at = (u: number, v: number) => (across ? v * width + u : u * width + v)
+  if (sides) mendSides(image, keep)
+  if (layered || collar) {
+    const length = width,
+      depth = height
+    const at = (x: number, y: number) => y * width + x
     const edge = new Int32Array(length).fill(depth)
     for (let u = 0; u < length; u++) {
       for (let v = 0; v < depth; v++)
@@ -141,30 +143,19 @@ export function trimPrecut(image: Image, evidence?: WearerEvidence) {
     // In the upper band, follow the line joining the last two visible
     // shoulder points. A deep V-neck is an opening, not a missing patch.
     const corrected = edge.slice()
-    if (across) {
-      const reach = Math.round(length * 0.2)
-      for (let u = 1; u < length - 1; u++) {
-        if (edge[u] > depth * 0.128) continue
-        let l = u,
-          r = u
-        for (let j = 1; j <= reach; j++) {
-          if (u >= j && edge[u - j] < edge[l]) l = u - j
-          if (u + j < length && edge[u + j] < edge[r]) r = u + j
-        }
-        if (l === u || r === u || r - l > length * 0.36) continue
-        const target = Math.round(edge[l] + ((edge[r] - edge[l]) * (u - l)) / (r - l))
-        if (edge[u] - target < depth * 0.095) corrected[u] = target
+
+    const reach = Math.round(length * 0.2)
+    for (let u = 1; u < length - 1; u++) {
+      if (edge[u] > depth * 0.128) continue
+      let l = u,
+        r = u
+      for (let j = 1; j <= reach; j++) {
+        if (u >= j && edge[u - j] < edge[l]) l = u - j
+        if (u + j < length && edge[u + j] < edge[r]) r = u + j
       }
-    } else {
-      // Estimate the outer trouser seam from above and below the hand.
-      const start = Math.round(height * 0.18),
-        end = Math.round(height * 0.47)
-      if (Math.abs(edge[start] - edge[end]) < depth * 0.11) {
-        for (let y = start; y < end; y++) {
-          const x = Math.round(edge[start] + ((edge[end] - edge[start]) * (y - start)) / (end - start))
-          if (Math.abs(x - edge[y]) < depth * 0.09) corrected[y] = x
-        }
-      }
+      if (l === u || r === u || r - l > length * 0.36) continue
+      const target = Math.round(edge[l] + ((edge[r] - edge[l]) * (u - l)) / (r - l))
+      if (edge[u] - target < depth * 0.095) corrected[u] = target
     }
     for (let u = 0; u < length; u++) {
       const start = edge[u]
@@ -177,33 +168,21 @@ export function trimPrecut(image: Image, evidence?: WearerEvidence) {
         }
       }
       for (let v = start; v < goal; v++) keep[at(u, v)] = 0
-      const repairSeam = sides && u > height * 0.205 && u < height * 0.39 && goal < depth * 0.24
       const collarBlend = layered && start > goal && start < depth * 0.13
-      const limit = repairSeam
-        ? Math.max(start, goal + Math.round(depth * 0.058))
-        : collarBlend
-          ? start + Math.round(depth * 0.021)
-          : start
+      const limit = collarBlend ? start + Math.round(depth * 0.021) : start
       for (let v = goal; v < limit; v++) {
         const i = at(u, v),
           source = at(u, limit + Math.round((limit - v) * 0.4) + Math.ceil(depth * 0.016))
         if (!keep[source] || data[i * 4 + 3] < 100) continue
-        const blend =
-          repairSeam && keep[i]
-            ? Math.min(
-                1,
-                (limit - v) / (depth * 0.023),
-                (u - height * 0.205) / (height * 0.014),
-                (height * 0.39 - u) / (height * 0.014),
-              )
-            : collarBlend && keep[i]
-              ? Math.min(1, (limit - v) / (depth * 0.022))
-              : 1
-        for (let c = 0; c < 3; c++) data[i * 4 + c] = data[source * 4 + c] * blend + data[i * 4 + c] * (1 - blend)
+        const blend = collarBlend && keep[i] ? Math.min(1, (limit - v) / (depth * 0.022)) : 1
+        for (let c = 0; c < 3; c++)
+          data[i * 4 + c] = data[source * 4 + c] * blend + data[i * 4 + c] * (1 - blend)
         keep[i] = 1
       }
     }
   }
+  if (collar || layered || form) shapeNeck(image, keep, layered)
+  softenTrim(image, keep, sides ? 0.47 : 0.3)
   for (let p = 0; p < pixels; p++) {
     if (!keep[p]) data[4 * p + 3] = 0
   }

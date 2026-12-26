@@ -1,3 +1,4 @@
+import { trimFragments } from './trim-fragments'
 import { filterRegions } from './mask-regions'
 
 type Pixels = Uint8ClampedArray
@@ -321,5 +322,5 @@ export function refineScene(rgb: Pixels, alpha: Pixels, n: number, uniform: bool
     Math.max(stats.red, stats.green, stats.blue) - Math.min(stats.red, stats.green, stats.blue) > 12
   )
     return clearShadow(scene)
-  return uniform ? alpha : onTexture(scene)
+  return uniform ? alpha : trimFragments(rgb, onTexture(scene), n)
 }
