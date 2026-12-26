@@ -108,6 +108,6 @@ export async function startApplication({ allowRemoteModels = false, frontendWork
     })
     await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done) })
     console.log('Local application ready at ' + origin)
-    return { origin, cookie, close, db, media: await mf.getR2Bucket('WARDROBE_MEDIA', 'backend') }
+    return { origin, cookie, close, db, models: frontendWorker ? await mf.getR2Bucket('MODEL_ASSETS', 'frontend') : null, media: await mf.getR2Bucket('WARDROBE_MEDIA', 'backend') }
   } catch (error) { await close(); throw error }
 }

@@ -217,8 +217,129 @@ try {
     return result.drafts.filter((draft) => draft.status === 'ready').length
   }, { timeout: imageDirectory ? 600000 : 30000 }).toBe(files.length)
 
+  // Exercise the registered tools directly. UI clicks alone do not test the
+  // interface available to an agent or the bytes returned by each version.
+  async function checkCutoutTools(draft) {
+    const draftId = draft.id
+    const previousWrites = writes.length
+    let revision = draft.cutoutRevision
+    const image = async source => {
+      const result = await call('import_drafts', { action: 'image', source, draftId, maxWidth: 384, format: 'image/png' })
+      const metadata = JSON.parse(result.content.find(block => block.type === 'text').text)
+      assert.equal(metadata.source, source)
+      assert.equal(metadata.cutoutRevision, revision)
+      const data = result.content.find(block => block.type === 'image').data
+      assert.ok(data.length > 80)
+      return createHash('sha256').update(data).digest('hex')
+    }
+    const edit = async action => {
+      const response = await call('import_draft_mutate', { draftId, action, expectedRevision: revision })
+      assert.equal(response.saved, false)
+      assert.equal(response.draft.id, draftId)
+      assert.equal(response.draft.cutoutRevision, ++revision)
+      return response.draft
+    }
+    const original = await image('original')
+    const initial = await image('cutout')
+    const before = await image('unrepaired')
+    await rejectedWithoutWrite('import_draft_mutate', { draftId, action: 'redo_repair' })
+    if (!draft.canFlip) {
+      await rejectedWithoutWrite('import_draft_mutate', { draftId, action: 'flip' })
+      await rejectedWithoutWrite('import_draft_mutate', { draftId, action: 'undo_repair' })
+      return
+    }
+    if (draft.canUndoRepair) {
+      assert.equal(initial, await image('repaired'))
+      assert.equal((await edit('undo_repair')).canRedoRepair, true)
+      assert.equal(before, await image('cutout'))
+      await rejectedWithoutWrite('import_draft_mutate', { draftId, action: 'undo_repair' })
+      assert.equal((await edit('redo_repair')).canUndoRepair, true)
+      assert.equal(initial, await image('cutout'))
+    } else {
+      assert.equal(initial, before)
+      await rejectedWithoutWrite('import_drafts', { action: 'image', draftId, source: 'repaired' })
+      await rejectedWithoutWrite('import_draft_mutate', { draftId, action: 'undo_repair' })
+    }
+    assert.equal((await edit('flip')).flipped, true)
+    await rejectedWithoutWrite('import_draft_mutate', { draftId, action: 'flip', expectedRevision: revision - 1 })
+    const flipped = await image('cutout')
+    if (draft.canUndoRepair) {
+      assert.equal((await edit('undo_repair')).flipped, true)
+      assert.equal(await image('cutout'), await image('unrepaired'))
+      assert.equal((await edit('redo_repair')).flipped, true)
+      assert.equal(flipped, await image('cutout'))
+    }
+    assert.equal((await edit('flip')).flipped, false)
+    assert.equal(initial, await image('cutout'))
+    assert.equal(original, await image('original'))
+    assert.equal(previousWrites, writes.length)
+  }
+
   const drafts = (await call('import_drafts', { action: 'list' })).drafts
+  for (const draft of drafts) await checkCutoutTools(draft)
   if (!imageDirectory) {
+    // Exercise the preview, cancellation and approval boundaries without
+    // downloading segmentation weights or sending a photo off-device in CI.
+    await page.route('**/_astro/cleanup.worker-*.js', async route => route.fulfill({
+      response: await route.fetch(),
+      contentType: 'text/javascript',
+      body: `let passes = 0
+        self.onmessage = () => self.postMessage({
+          worn: true, issue: ++passes === 2 ? 'outfit' : undefined,
+          alpha: new Uint8ClampedArray(256 * 256).fill(255)
+        })`,
+    }))
+    const review = page.locator('.closet-draft-editor')
+    const before = writes.length
+    await rejectedWithoutWrite('import_draft_mutate', { action: 'cleanup', draftId: drafts[0].id })
+    const photo = review.locator('.closet-preview--cutout img')
+    const cutoutUrl = await photo.getAttribute('src')
+    const zoom = review.getByRole('button', { name: 'Zoom cutout' })
+    await zoom.press('Enter')
+    await expect(photo).not.toHaveCSS('transform', 'none')
+    await zoom.press('Escape')
+    await expect(photo).toHaveCSS('transform', 'none')
+    const flip = review.getByRole('button', { name: 'Flip', exact: true })
+    const tools = review.locator('.draft-cutout button')
+    await expect(tools).toHaveText(['Flip'])
+    await checkUploadLayout(page)
+    await flip.press('Enter')
+    await expect(photo).not.toHaveAttribute('src', cutoutUrl)
+    await expect(flip).toHaveAttribute('aria-pressed', 'true')
+    await expect(tools).toHaveText(['Flip'])
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await flip.click()
+    await expect(flip).toHaveAttribute('aria-pressed', 'false')
+    // Keep the queue usable during an edit. Completing an old edit after
+    // switching photos must not modify either the new or the previous draft.
+    const edited = await photo.getAttribute('src')
+    const cards = page.locator('.closet-draft-card')
+    const active = await cards.locator('[aria-label^="Review "]').evaluateAll(nodes =>
+      nodes.findIndex(node => node.closest('article').getAttribute('aria-current') === 'true'))
+    assert.ok(active >= 0)
+    await page.evaluate(() => {
+      const decode = window.createImageBitmap
+      window.createImageBitmap = (...args) => new Promise(resolve => {
+        window.createImageBitmap = decode
+        window.resumeDecode = () => resolve(decode(...args))
+      })
+    })
+    await flip.click()
+    await expect(page.getByRole('button', { name: 'Save selected' })).toBeDisabled()
+    for (const action of ['discard', 'submit', 'flip']) {
+      await rejectedWithoutWrite('import_draft_mutate', { draftId: drafts[active].id, action, confirm: true })
+    }
+    await cards.nth((active + 1) % drafts.length).locator('.closet-draft-card__select').click()
+    await expect(photo).not.toHaveAttribute('src', edited)
+    const next = await photo.getAttribute('src')
+    await page.evaluate(() => window.resumeDecode())
+    await expect(flip).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Save selected' })).toBeEnabled()
+    await expect(photo).toHaveAttribute('src', next)
+    await cards.nth(active).locator('.closet-draft-card__select').click()
+    await expect(photo).toHaveAttribute('src', edited)
+    assert.equal(writes.length, before)
+    assert.equal((await app.media.list()).objects.length, 0)
     await menu.click()
     await small.click()
     await expect(page.locator('.site-user-menu__ai-status')).toHaveText('Ready on this device')
@@ -245,6 +366,7 @@ try {
     const undo = editor.getByRole('button', { name: 'Undo', exact: true })
     await expect(undo).toBeVisible()
     await page.setViewportSize({ width: 320, height: 820 })
+    await expect(page.locator('#photo-guide')).toContainText('flat on a plain, contrasting surface')
     await page.getByRole('tab', { name: 'Review', exact: true }).click()
     await checkReviewText()
     const filled = editor.getByRole('status').filter({ hasText: 'Details autofilled' })
@@ -287,6 +409,63 @@ try {
   assert.doesNotMatch(JSON.stringify(first.items), /Casual chic/)
   assert.equal(first.totalMatches, files.length)
   assert.equal(first.count, 1)
+  if (!imageDirectory) {
+    const itemId = saved[0].id
+    const original = await readItem(itemId)
+    const before = writes.length
+    await page.getByRole('button', { name: 'Wardrobe', exact: true }).first().click()
+    const details = page.getByRole('button', { name: 'View details for ' + drafts[0].fileName })
+    // Delay a successful response beyond dismissal, even if the client aborts.
+    // A late response must not reopen the editor or overwrite the next item.
+    await page.evaluate(itemId => {
+      const originalFetch = window.fetch
+      window.fetch = async (input, init) => {
+        if (String(input) !== '/api/wardrobe/items/' + itemId) return originalFetch(input, init)
+        window.fetch = originalFetch
+        window.detailSignal = init?.signal
+        const response = await originalFetch(input)
+        await new Promise(resolve => { window.releaseDetail = resolve })
+        return response
+      }
+    }, itemId)
+    await details.click()
+    await page.waitForFunction(() => !!window.releaseDetail)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    assert.equal(await page.evaluate(() => {
+      window.releaseDetail()
+      return window.detailSignal?.aborted
+    }), true)
+    await page.getByRole('button', { name: 'View details for ' + drafts[1].fileName }).click()
+    await expect(page.getByRole('dialog', { name: drafts[1].fileName })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await details.click()
+    const editCutout = page.getByRole('button', { name: 'Edit cutout' })
+    await expect(editCutout).toBeVisible()
+    const description = page.getByRole('textbox', { name: 'Description' })
+    await description.fill('Keep this unsaved description')
+    await editCutout.press('Enter')
+    await expect(page.getByRole('region', { name: 'Edit cutout' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(editCutout).toBeFocused()
+    await expect(description).toHaveValue('Keep this unsaved description')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const cleanup = page.getByRole('region', { name: 'Edit cutout' })
+    assert.equal((await call('wardrobe_item_mutate', { action: 'cleanup', itemId, confirm: true })).saved, false)
+    await expect(cleanup.getByRole('button', { name: 'Replace cutout' })).toBeEnabled()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await rejectedWithoutWrite('wardrobe_item_mutate', { action: 'delete', itemId, confirm: true })
+    assert.equal(writes.length, before)
+    await cleanup.getByRole('button', { name: 'Replace cutout' }).click()
+    await expect(cleanup).toBeHidden()
+    const updated = await readItem(itemId)
+    assert.notEqual(updated.media.reference.id, original.media.reference.id)
+    assert.deepEqual(updated.metadata, original.metadata)
+    assert.equal((await app.media.list()).objects.length, files.length)
+  }
   assert.ok(first.nextCursor)
   assert.ok(!('authenticatedUser' in first) && !('notes' in first.items[0]))
   const rest = await call('wardrobe_items', { action: 'list', compact: true, cursor: first.nextCursor, limit: 500 })
@@ -417,9 +596,176 @@ try {
   assert.equal((await app.db.prepare('SELECT id FROM wardrobe_items WHERE id = ?').bind(saved[0].id).first()), null)
   assert.deepEqual((await call('wardrobe_items', { action: 'list' })).items.map((item) => item.id).sort(), saved.slice(1).map((item) => item.id).sort())
   if (!imageDirectory) {
-    // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
+    // Check automatic cleanup independently of optional planning AI.
     await page.setViewportSize({ width: 390, height: 740 })
     await page.goto(app.origin + '/app/#upload')
+    const photo = await page.evaluate(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 })
+      Object.defineProperty(navigator, 'deviceMemory', { value: 8 })
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 256
+      canvas.getContext('2d').fillRect(40, 25, 176, 200)
+      return canvas.toDataURL().split(',')[1]
+    })
+    const sample = { name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') }
+    const beforeCleanup = writes.length
+    await page.locator('input[type=file]').setInputFiles(sample)
+    await expect.poll(async () => (await call('import_drafts', { action: 'list' })).drafts[0]?.cleanupApplied).toBe(true)
+    await page.getByRole('tab', { name: 'Review', exact: true }).click()
+    await page.getByRole('button', { name: 'Undo repair' }).click()
+    const [restored] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(restored.cleanupApplied, false)
+    assert.equal(writes.length, beforeCleanup)
+    await call('import_draft_mutate', { action: 'discard', draftId: restored.id, confirm: true })
+
+    // Only the second inference on the same worker returns an outfit.
+    await page.locator('input[type=file]').setInputFiles({ ...sample, name: 'outfit.png' })
+    await expect.poll(async () => (await call('import_drafts', { action: 'list' })).drafts[0]?.message)
+      .toContain('separate photo')
+    const [outfitDraft] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(outfitDraft.cleanupApplied, false)
+    await checkCutoutTools(outfitDraft)
+    await expect(page.locator('.closet-draft-editor__status')).toContainText('separate photo')
+    await expect(page.locator('.closet-draft-editor .cutout-cleanup')).toHaveCount(0)
+    await rejectedWithoutWrite('import_draft_mutate', { action: 'cleanup', draftId: outfitDraft.id })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    assert.equal(writes.length, beforeCleanup)
+    await call('import_draft_mutate', { action: 'discard', draftId: outfitDraft.id, confirm: true })
+
+    // Exercise the real reconstruction worker on a one-sleeved cutout.
+    const shirt = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 360
+      canvas.height = 440
+      const ctx = canvas.getContext('2d')
+      ctx.fillRect(90, 20, 180, 400)
+      ctx.fillRect(25, 35, 65, 160)
+      return canvas.toDataURL().split(',')[1]
+    })
+    const modelRequests = []
+    const trackModel = request => {
+      if (new URL(request.url()).pathname.startsWith('/models/')) modelRequests.push(request.url())
+    }
+    page.on('request', trackModel)
+    await page.locator('input[type=file]').setInputFiles({ ...sample, name: 'shirt.png', buffer: Buffer.from(shirt, 'base64') })
+    const current = page.locator('.closet-preview--cutout img')
+    const undoRepair = page.getByRole('button', { name: 'Undo repair' })
+    await expect(undoRepair).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await checkUploadLayout(page)
+    await page.setViewportSize({ width: 390, height: 740 })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByText(/reconstruct/i)).toHaveCount(0)
+    const [automatic] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(automatic.status, 'ready')
+    assert.equal(automatic.sleeveRepaired, true)
+    await checkCutoutTools(automatic)
+    await inspectImage('import_drafts', { draftId: automatic.id })
+    const repaired = await current.getAttribute('src')
+    await current.evaluate(img => img.decode())
+    assert.ok(await current.evaluate(img => img.naturalWidth > img.naturalHeight))
+    const draftTools = page.locator('.draft-cutout button')
+    await expect(draftTools).toHaveText(['Undo repair', 'Flip'])
+    await expect(page.locator('.closet-draft-editor__status')).toHaveText('Cutout repaired.')
+    await undoRepair.press('Enter')
+    await expect(current).not.toHaveAttribute('src', repaired)
+    const restoredShirt = await call('import_drafts', { action: 'get', draftId: automatic.id })
+    assert.equal(restoredShirt.draft.sleeveRepaired, false)
+    assert.equal(restoredShirt.draft.cleanupApplied, false)
+    assert.equal(restoredShirt.draft.canRedoRepair, true)
+    await page.getByRole('button', { name: 'Redo repair' }).click()
+    await expect(current).toHaveAttribute('src', repaired)
+    const flip = page.getByRole('button', { name: 'Flip', exact: true })
+    await flip.click()
+    await expect(flip).toHaveAttribute('aria-pressed', 'true')
+    const mirrored = await current.getAttribute('src')
+    await undoRepair.click()
+    await expect(current).not.toHaveAttribute('src', mirrored)
+    await expect(flip).toHaveAttribute('aria-pressed', 'true')
+    await expect(draftTools).toHaveText(['Redo repair', 'Flip'])
+    await page.getByRole('button', { name: 'Redo repair' }).click()
+    await expect(current).toHaveAttribute('src', mirrored)
+    page.off('request', trackModel)
+    assert.deepEqual(modelRequests, [])
+    assert.equal(writes.length, beforeCleanup)
+    const [shirtDraft] = (await call('import_drafts', { action: 'list' })).drafts
+    await call('import_draft_mutate', { action: 'discard', draftId: shirtDraft.id, confirm: true })
+
+    // A pinhole and a partial sleeve should be repaired as a single edit.
+    // Both previews come from the actual encoded cutout, including after a flip.
+    const damaged = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 400
+      const ctx = canvas.getContext('2d')
+      ctx.fillRect(95, 40, 210, 320)
+      ctx.fillRect(30, 60, 65, 110)
+      ctx.fillRect(305, 104, 65, 66)
+      ctx.clearRect(200, 200, 1, 1)
+      return canvas.toDataURL().split(',')[1]
+    })
+    await page.locator('input[multiple]').setInputFiles({
+      ...sample, name: 'gaps.png', buffer: Buffer.from(damaged, 'base64'),
+    })
+    await expect(page.locator('.closet-draft-editor__status')).toHaveText('Cutout repaired.')
+    const alpha = () => current.evaluate(async img => {
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      const read = (x, y) => ctx.getImageData(canvas.width / 2 + x, canvas.height / 2 + y, 1, 1).data[3]
+      return [read(0, 0), read(135, -120), read(-135, -120), read(-1, 0)]
+    })
+    assert.deepEqual(await alpha(), [255, 255, 255, 255])
+    await undoRepair.click()
+    assert.deepEqual(await alpha(), [0, 0, 255, 255])
+    await flip.click()
+    await expect(flip).toHaveAttribute('aria-pressed', 'true')
+    assert.deepEqual(await alpha(), [255, 255, 0, 0])
+    await page.getByRole('button', { name: 'Redo repair' }).click()
+    assert.deepEqual(await alpha(), [255, 255, 255, 255])
+    await page.getByRole('button', { name: 'Remove draft' }).click()
+
+    // A failed repair must keep the isolated cutout ready and usable.
+    await page.evaluate(() => {
+      const NativeWorker = window.Worker
+      let attempts = 0
+      window.Worker = class extends NativeWorker {
+        constructor(url, options) {
+          super(url, options)
+          if (String(url).includes('reconstruct.worker-')) {
+            this.postMessage = () => {
+              if (++attempts === 1) this.dispatchEvent(new MessageEvent('message', { data: { error: 'shape' } }))
+              else window.Worker = NativeWorker
+            }
+          }
+        }
+      }
+    })
+    const repairFixture = { ...sample, name: 'repair.png', buffer: Buffer.from(shirt, 'base64') }
+    await page.locator('input[type=file]').setInputFiles(repairFixture)
+    await expect(page.locator('.closet-draft-editor__status')).toContainText('sleeve may be missing')
+    const [fallback] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(fallback.status, 'ready')
+    assert.equal(fallback.sleeveRepaired, false)
+    await inspectImage('import_drafts', { draftId: fallback.id })
+    await call('import_draft_mutate', { action: 'discard', draftId: fallback.id, confirm: true })
+
+    // A pending repair cannot be saved. Discarding it releases the queue.
+    await page.locator('input[type=file]').setInputFiles(repairFixture)
+    await expect(page.locator('.closet-draft-editor__status')).toContainText('Filling in')
+    const [pending] = (await call('import_drafts', { action: 'list' })).drafts
+    assert.equal(pending.status, 'processing')
+    assert.equal(pending.canSave, false)
+    for (const action of ['flip', 'undo_repair', 'redo_repair']) {
+      await rejectedWithoutWrite('import_draft_mutate', { action, draftId: pending.id })
+    }
+    await rejectedWithoutWrite('import_draft_mutate', { action: 'submit', draftId: pending.id, confirm: true })
+    await call('import_draft_mutate', { action: 'discard', draftId: pending.id, confirm: true })
+    assert.equal(writes.length, beforeCleanup)
+
+    // Reproduce Safari's silent PNG fallback when the canvas is asked for WebP.
     await page.evaluate(() => {
       const nativeExport = HTMLCanvasElement.prototype.toBlob
       HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
@@ -460,4 +806,20 @@ try {
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2))
   await browser?.close()
   await app.close()
+}
+
+
+async function checkUploadLayout(page) {
+  const uploads = page.locator('.closet-imports')
+  const review = page.locator('.closet-draft-editor')
+  await expect(uploads.locator('#import-status')).toBeVisible()
+  await expect(uploads.getByRole('tablist', { name: 'Import draft filters' })).toBeVisible()
+  await expect(uploads.locator('.closet-draft-card').first()).toBeVisible()
+  await expect(review.locator('figcaption')).toHaveText(['Original photo', 'Cutout'])
+  const [left, right, original, cutout] = await Promise.all([
+    uploads, review, review.locator('.closet-preview').first(), review.locator('.closet-preview--cutout'),
+  ].map(node => node.boundingBox()))
+  assert.ok(left.x + left.width <= right.x + 1 && Math.abs(left.y - right.y) <= 1)
+  assert.ok(original.x + original.width <= cutout.x && Math.abs(original.y - cutout.y) <= 1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 }

@@ -9,8 +9,8 @@
  *
  * Usage:
  *   node build_manifest.mjs \
- *     --model ./build/isnet-general-use-1024.onnx \
- *     --model-id isnet-general-use-1024-v1 \
+ *     --model ./build/example-1024.onnx \
+ *     --model-id example-1024-v1 \
  *     --resolution 1024 \
  *     --out ./build/manifest.json
  *

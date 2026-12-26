@@ -39,3 +39,12 @@ it('recognizes tapered and straight legs only when there is a leg gap', () => {
   expect(cutout((x, y) => pants(x, y) && Math.abs(x - 32) < 32 - y / 6)?.legShape).toBe('tapered')
   expect(cutout(() => true)?.legShape).toBe('')
 })
+
+it('requires a neckline and a sustained one-sided drop for a draped top', () => {
+  const garment = (x: number, y: number) => y >= (Math.abs(x - 32) < 15 ? 5 : 0)
+    && y < (x >= 40 && x <= 57 ? 99 : 72)
+  expect(cutout(garment)?.asymmetricTop).toBe(true)
+  expect(cutout((x, y) => garment(63 - x, y))?.asymmetricTop).toBe(true)
+  expect(cutout((x, y) => y < (x > 40 ? 99 : 72))?.asymmetricTop).toBe(false)
+  expect(cutout((x, y) => garment(x, y) && y < 72)?.asymmetricTop).toBe(false)
+})

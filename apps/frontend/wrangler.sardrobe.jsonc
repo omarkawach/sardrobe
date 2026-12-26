@@ -30,7 +30,7 @@
       "r2_buckets": [
         {
           "binding": "MODEL_ASSETS",
-          "bucket_name": "sardrobe-background-removal-models"
+          "bucket_name": "sardrobe-models-development"
         }
       ],
       "services": [

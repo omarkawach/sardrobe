@@ -61,8 +61,36 @@ function createSurface(width: number, height: number): Surface {
 }
 
 /** Decode a Blob into an ImageBitmap, throwing a readable error on failure. */
-export async function decodeBlob(blob: Blob): Promise<ImageBitmap> {
+export async function decodeBlob(blob: Blob, maxEdge = 3840): Promise<ImageBitmap> {
   try {
+    // WebKit can clip the highlights of a gain-map JPEG when decoding the
+    // blob directly. Use the displayed SDR pixels for both the mask and RGB.
+    if (typeof Image !== 'undefined' && /^image\/(jpeg|heic|heif|png|webp)$/i.test(blob.type)) {
+      const url = URL.createObjectURL(blob)
+      try {
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        // Bound memory before materializing a full-resolution phone photo.
+        const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight))
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+        const context = canvas.getContext('2d')
+        if (context) {
+          context.drawImage(image, 0, 0, canvas.width, canvas.height)
+          try {
+            return await createImageBitmap(canvas)
+          } finally {
+            canvas.width = canvas.height = 0
+          }
+        }
+      } catch {
+        // Some browsers can decode a format only as a bitmap.
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
     return await createImageBitmap(blob)
   } catch (cause) {
     throw new Error('Could not decode image', { cause })

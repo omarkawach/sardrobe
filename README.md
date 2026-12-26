@@ -20,6 +20,8 @@
 <p align="center">
   <a href="#main-functions">Features</a>
   ·
+  <a href="#ai">AI</a>
+  ·
   <a href="#local-installation">Local installation</a>
   ·
   <a href="#cloudflare-deployment">Cloudflare deployment</a>
@@ -39,59 +41,92 @@ Optional AI functions run in supported desktop browsers. They do not use a hoste
 
 ## Main functions
 
-- Import multiple clothing photos.
-- Remove photo backgrounds in the browser.
-- Review and edit imported items before you save them.
-- Add item names, categories, colors, seasons, occasions, and descriptions.
-- Search, filter, group, edit, and delete wardrobe items.
-- Arrange wardrobe items on an outfit canvas.
-- Save and edit outfits. Open a saved outfit and choose **Try variations** to compare swaps side by side and save a new look.
-- Share your wardrobe and outfits through a link, receive visitor comments and outfit suggestions, review and reply to comments, approve or decline suggested outfits, and replace or stop the link.
-- Create packing plans with dates, outfits, items, notes, and packed states.
-- Sign in with Google.
-- Use native WebMCP tools in a compatible browser and agent.
+Sign in with Google and upload one photo or a batch. Sardrobe processes the photos in your browser. Select any image for a closer look.
 
-## WebMCP
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Upload clothes</strong><br><br>
+      <a href="docs/features/restoration.webp"><img src="docs/features/restoration.webp" alt="A shirt cutout with one sleeve missing, beside the repaired version with both sleeves and the lettering facing forward"></a>
+      <p>Sardrobe removes backgrounds and can rebuild a missing sleeve. Check the result, undo or redo a repair, or flip the cutout.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>See your wardrobe</strong><br><br>
+      <a href="docs/features/wardrobe-pieces.webp"><img src="docs/features/wardrobe-pieces.webp" alt="Wardrobe grouped into outerwear and tops, with search and filters above the clothes"></a>
+      <p>Add names, categories, colors, seasons, occasions, and descriptions. Search, filter, group, edit, or delete items.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Try variations</strong><br><br>
+      <a href="docs/features/compare-trousers.webp"><img src="docs/features/compare-trousers.webp" alt="Ivory trousers and blue jeans shown side by side with the same cocoa cardigan, burgundy Mary Janes, and matching crescent bag"></a>
+      <p>Arrange pieces on a canvas and save your outfit. Choose <strong>Try variations</strong> to compare swaps and save a new look.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Pack for a trip</strong><br><br>
+      <a href="docs/features/paris-checklist.webp"><img src="docs/features/paris-checklist.webp" alt="Paris weekend packing list with trip dates, three outfits, and three of nine entries checked off"></a>
+      <p>Add travel dates, notes, outfits, and individual items to a packing list. Check them off as you pack.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Share a gallery</strong><br><br>
+      <a href="docs/features/paris-outfits.webp"><img src="docs/features/paris-outfits.webp" alt="Sara’s shared gallery shows three Paris outfits styled around one burgundy bag, with options to copy the link or leave a comment"></a>
+      <p>Share your wardrobe, outfits, or one look. Visitors need no account. Hide your name, replace the link, or stop sharing.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Review feedback</strong><br><br>
+      <a href="docs/features/outfit-feedback.webp"><img src="docs/features/outfit-feedback.webp" alt="A visitor suggests pairing a burgundy blazer with sand-colored trousers. The owner replies and can approve or decline the outfit."></a>
+      <p>Let visitors comment and suggest outfits. Reply, decline a suggestion, or approve it to add the look to your outfits.</p>
+    </td>
+  </tr>
+</table>
 
-Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.2 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
+## AI
 
-Use ChatGPT's in-app browser or a current Chrome build with WebMCP enabled and a compatible agent. Tool calling from an agent still requires browser support; installing the polyfill alone does not provide an agent connection.
+Sardrobe’s [on-device AI](#on-device-planning-ai) can suggest labels and plan outfits in supported browsers.
 
-The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay or a separate agent credential.
+Open Sardrobe in [ChatGPT Desktop](https://help.openai.com/en/articles/20001423-using-site-tools-in-the-chatgpt-desktop-app)’s built-in browser and ChatGPT can call the page’s [WebMCP](#webmcp) tools. [Brave Leo](https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md#brave) can also call these tools in Brave builds with WebMCP enabled.
 
-Call `sardrobe_overview` for guidance on the current page. In the signed-in app, pass `{"includeLabels":true}` to get the current subcategories by category, colors, seasons and occasions.
+### On-device planning AI
 
-The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the tools and workflows. Astro publishes it at `/.well-known/agent-skills/sardrobe/SKILL.md` and generates `/.well-known/agent-skills/index.json` with its metadata and SHA-256 digest. The original `/.well-known/sardrobe-agent-guide.md` URL serves the same file.
-
-## Theme
-
-When signed in, choose **System**, **Light** or **Dark** from the account menu. The signed-out homepage and shared galleries have a sun or moon button for switching between light and dark. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
-
-## My style
-
-Open **My style** in the wardrobe account menu to save an optional style description (up to 300 characters). The signed-in wardrobe list returns it once as `stylePreference` on the first page. Assistants can use it for outfits and packing. Shared galleries never include it. On-device planning lets you turn off **Use my style** for the current draft. To remove the default, choose **Clear** and then **Remove style**.
-
-## On-device planning AI
-
-AI stays off until you choose a size under **On-device AI** in the desktop account menu. Choose **Small and quick** (about 343 MB) or **Large and detailed** (about 1.3 GB). The browser downloads only your chosen size and remembers your selection across reloads. Choose **Off** to stop the model.
+The local model stays off until you choose a size under **On-device AI** in the desktop account menu. Choose **Small and quick** (about 343 MB) or **Large and detailed** (about 1.3 GB). The browser downloads only your chosen size and remembers your selection across reloads. Choose **Off** to stop the model.
 
 Both options run locally with Transformers.js and WebGPU. Small uses [SmolVLM-500M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct). Large uses [LFM3-VL-2B](https://huggingface.co/onnx-community/LFM3-VL-2B-ONNX). Small downloads faster. Planning speed also depends on image processing, response length and your device.
 
-Outfit and packing drafts accept text, a reference image, or both. The planner reads compact wardrobe summaries through `document.modelContext` and also reads saved outfits for packing. It uses the loaded catalog if tool discovery is unavailable. For a matched piece, text request or short packing list, Sardrobe builds options from the full wardrobe and scores each as an independent question in one batch. Matched photos use the reference once alongside descriptions of the other pieces. Text and short packing requests use a shared grid of cutouts when available. If just one option remains, it skips the model call. Unmatched photos, larger trips and requests involving saved outfits use the catalog prompt. You review drafts before saving.
+In the account menu, open **My style** to describe how you like to dress in up to 300 characters. The planner uses this preference for outfits and packing lists. Turn off **Use my style** to skip it for one draft, or choose **Clear** and then **Remove style** to delete it.
 
-External agents can use the same read-only comparison image through the `wardrobe_items` tool in the signed-in app or a shared gallery with `action: "compare"`. They supply their own rows of visible item IDs and receive the cutouts in that order, without the local planner’s ranking.
+Outfit and packing drafts accept text, a reference image, or both. The planner reads compact wardrobe summaries through `document.modelContext` and also reads saved outfits for packing. It uses the loaded catalog if tool discovery is unavailable. For a matched piece, text request or short packing list, Sardrobe builds options from the full wardrobe and scores each as an independent question in one batch. Matched photos use the reference once alongside descriptions of the other pieces. Text and short packing requests use a shared grid of cutouts when available. If just one option remains, it skips the model call. Unmatched photos, larger trips and requests involving saved outfits use the catalog prompt. You review drafts before saving.
 
 For outfits, attaching a saved cutout or its resized export helps keep that exact piece in the look. Sardrobe compares small previews of up to 24 similarly proportioned items through WebMCP. Only a close, unambiguous match is reserved. Other photos guide the model, and you can say “for inspiration only” to skip matching. Recent drafts and saved looks help vary the supporting pieces. Named pieces, requested garment types and colors take priority over variety.
 
 Choose **Autofill from photo** on a ready upload or saved item. The local model reads the cutout through WebMCP and Tesseract.js checks for text on the garment label. After identifying the item, the model checks its subcategory against the available choices. Sardrobe uses the visible details to suggest a description and the garment type and styling cues to suggest seasons and occasions. Existing descriptions, seasons and occasions stay intact. Review the suggestions, edit them or undo autofill before saving.
 
+On a ready upload, Autofill also compares the source photo with the available cutouts on this device. It checks sleeve shape and collar coverage and compares printed words in both directions. It can undo or redo a repair or flip the draft before labeling it. Uncertain cases stay as they are. The image controls work independently of Undo for autofilled details. Saving still requires approval.
+
 The browser cache stores the model files. On-device planning AI is not available on phones or tablets.
+
+### WebMCP
+
+Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.2 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
+
+You can also use a compatible agent in Chrome with WebMCP enabled. The browser must support agent tool calls even when the page uses the polyfill.
+
+The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay or a separate agent credential.
+
+Call `sardrobe_overview` for guidance on the current page. In the signed-in app, pass `{"includeLabels":true}` to get the current subcategories by category, colors, seasons and occasions.
+
+When you’re signed in, a browser agent can use **My style** to plan outfits and packing lists. The first page of `wardrobe_items` with `action: "list"` includes your saved preference as `stylePreference`. Shared galleries never include it.
+
+To compare outfits in the signed-in app or a shared gallery, agents can call `wardrobe_items` with `action: "compare"`. They supply rows of visible item IDs and receive a read-only image of the cutouts in that order, without the local planner’s ranking.
+
+The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the tools and workflows. Astro publishes it at `/.well-known/agent-skills/sardrobe/SKILL.md` and generates `/.well-known/agent-skills/index.json` with its metadata and SHA-256 digest. The original `/.well-known/sardrobe-agent-guide.md` URL serves the same file.
 
 ## Local installation
 
 ### Requirements
 
-- Node.js 22.23.4 or a later supported version (see `.node-version`)
+- Node.js 22.23.4 or later (see [`.node-version`](.node-version) for the version used in CI)
 - pnpm 12
 - A Google OAuth web client
 
@@ -142,7 +177,7 @@ The browser cache stores the model files. On-device planning AI is not available
 
 7. Open [http://localhost:4321](http://localhost:4321).
 
-`pnpm dev` also serves the exported background-removal model on port 8790. If `packages/background-remover/tooling/build` does not contain the model files, use the [model tooling instructions](packages/background-remover/tooling/README.md).
+`pnpm dev` also serves the U²-NetP and clothing models on port 8790. If `packages/background-remover/tooling/build` does not contain the model files, use the [model tooling instructions](packages/background-remover/tooling/README.md).
 
 The [`.mcp.json`](.mcp.json) file is for compatible coding agents. It connects an agent to documentation for Better Auth, Astro, Cloudflare, and Chrome DevTools. Sardrobe does not use this file at runtime.
 
@@ -154,7 +189,7 @@ The instructions include these tasks:
 
 - provision a D1 database and an R2 media bucket;
 - configure Google OAuth and Better Auth;
-- export and upload the background-removal model;
+- verify and upload the image models;
 - apply database migrations;
 - deploy the Workers;
 - configure custom domains;
@@ -179,7 +214,7 @@ The public `wrangler.jsonc` files do not contain Sardrobe account IDs, resource 
 - `apps/frontend`: Astro site, React application, frontend Worker, and model route
 - `apps/backend`: Hono API Worker
 - `packages/data-ops`: Better Auth configuration, Drizzle schema, and D1 migrations
-- `packages/background-remover`: Browser runtime and model export tools
+- `packages/background-remover`: Browser runtime and local model server
 - `packages/design-tokens`: Shared design tokens
 - `packages/react-components`: Shared React components
 

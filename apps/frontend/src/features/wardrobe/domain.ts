@@ -32,6 +32,10 @@ export type WardrobeFormState = {
 }
 
 export type CutoutState = {
+  // Keep the original bytes so flipping back never re-encodes a WebP.
+  unflipped?: { file: File; width: number; height: number }
+  sleeveRepaired?: boolean
+  shoulderRepaired?: boolean
   file: File
   url: string
   width: number
@@ -48,13 +52,20 @@ export type ClosetGroupBy = 'category' | 'subcategory' | 'season' | 'occasion' |
 export type ClosetFacetKey = ClosetGroupBy
 export type ClosetFacetFilters = Record<ClosetFacetKey, string[]>
 
+export const cutoutActions = ['undo_repair', 'redo_repair', 'flip'] as const
+export type CutoutAction = (typeof cutoutActions)[number]
+
 export type ImportDraft = {
+  cutoutRevision?: number
+  editingCutout?: boolean
   id: string
   file: File
   fileName: string
   fileSize: number
   originalUrl: string | null
   cutout: CutoutState | null
+  repair?: { applied: boolean; alternate: CutoutState }
+  outfitDetected?: boolean
   form: WardrobeFormState
   status: ImportDraftStatus
   progress: number

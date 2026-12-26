@@ -3,8 +3,8 @@ import { ManifestError, parseManifest, resolveModelUrl } from '../src/manifest'
 
 const valid = {
   schemaVersion: 1,
-  modelId: 'isnet-general-use-1024-v1',
-  modelFile: 'isnet-general-use-1024-v1.onnx',
+  modelId: 'example-1024-v1',
+  modelFile: 'example-1024-v1.onnx',
   byteSize: 44_000_000,
   sha256: 'a'.repeat(64),
   inputName: 'input',
@@ -48,8 +48,8 @@ describe('manifest producer/consumer contract', () => {
   it('parses a manifest in the exact shape the builder writes', () => {
     const builderOutput = {
       schemaVersion: 1,
-      modelId: 'isnet-general-use-1024-v1',
-      modelFile: 'isnet-general-use-1024.onnx',
+      modelId: 'example-1024-v1',
+      modelFile: 'example-1024.onnx',
       byteSize: 33,
       sha256: 'f7a319b8a7f4380f506618c189f30213527266227c263f96c6a62e8737ba6f7f',
       inputName: 'input',
@@ -63,7 +63,7 @@ describe('manifest producer/consumer contract', () => {
 describe('resolveModelUrl', () => {
   it('resolves the model relative to the manifest URL', () => {
     const url = resolveModelUrl(valid, 'https://models.example.com/v1/manifest.json')
-    expect(url).toBe('https://models.example.com/v1/isnet-general-use-1024-v1.onnx')
+    expect(url).toBe('https://models.example.com/v1/example-1024-v1.onnx')
   })
 
   it('honours an absolute model URL', () => {

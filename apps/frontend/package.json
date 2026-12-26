@@ -18,7 +18,7 @@
     "deploy": "pnpm build && wrangler deploy",
     "deploy:sardrobe:development": "APP_ENV=development PUBLIC_APP_URL=https://dev.sardrobe.com pnpm build && wrangler deploy --config wrangler.sardrobe.jsonc --env development",
     "deploy:sardrobe:production": "APP_ENV=production PUBLIC_APP_URL=https://sardrobe.com pnpm build && wrangler deploy --config wrangler.sardrobe.jsonc --env production",
-    "test:e2e:webmcp": "pnpm --filter @sardrobe/react-components build && APP_ENV=development PUBLIC_APP_URL=http://localhost:4344 PUBLIC_BACKGROUND_REMOVAL_MANIFEST_URL=/models/isnet-general-use-1024-webgpu-v2/manifest.json pnpm build && node e2e/webmcp.mjs",
+    "test:e2e:webmcp": "pnpm --filter @sardrobe/react-components build && APP_ENV=development PUBLIC_APP_URL=http://localhost:4344 pnpm build && node e2e/webmcp.mjs",
     "test:e2e:sharing-tools": "pnpm --filter @sardrobe/react-components build && APP_ENV=development PUBLIC_APP_URL=http://localhost:4344 pnpm build && node e2e/sharing-tools.mjs",
     "test:e2e:sharing": "pnpm --filter @sardrobe/react-components build && APP_ENV=development PUBLIC_APP_URL=http://localhost:4344 pnpm build && node e2e/sharing.mjs"
   },
@@ -36,7 +36,7 @@
     "astro": "catalog:",
     "astro-seo": "^1.2.0",
     "better-auth": "^1.7.32",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.96.0",
     "medium-zoom": "1.1.2",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -51,11 +51,11 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "miniflare": "5.20261210.0",
+    "miniflare": "5.20261217.1",
     "typescript": "catalog:",
     "vite-plugin-static-copy": "^4.1.1",
     "vitest": "catalog:",
     "webmcp-types": "0.2.1",
-    "wrangler": "4.173.1"
+    "wrangler": "4.177.0"
   }
 }

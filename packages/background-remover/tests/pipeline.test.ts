@@ -9,6 +9,15 @@ import {
 } from '../src/pipeline'
 import { BackgroundRemovalError, type ResolvedBackend } from '../src/types'
 import type { ModelManifest } from '../src/manifest'
+import { u2netpTensor } from '../src/remove-background'
+
+it('normalizes the compact model by the peak RGB value, excluding alpha', () => {
+  const tensor = u2netpTensor(new Uint8ClampedArray([100, 50, 0, 255, 20, 0, 100, 255]))
+  expect(tensor[0]).toBeCloseTo((1 - 0.485) / 0.229)
+  expect(tensor[2]).toBeCloseTo((0.5 - 0.456) / 0.224)
+  expect(tensor[5]).toBeCloseTo((1 - 0.406) / 0.225)
+  expect(u2netpTensor(new Uint8ClampedArray(4)).every(Number.isFinite)).toBe(true)
+})
 
 const manifest: ModelManifest = {
   schemaVersion: 1,
@@ -55,6 +64,14 @@ describe('planBackends', () => {
 
 describe('inferWithFallback', () => {
   const input = new Float32Array(12)
+
+  it('reports inference while the model is running', async () => {
+    const onInference = vi.fn()
+    await inferWithFallback(input, manifest, 'wasm', makeProvider({ webgpu: false }), async () => {
+      expect(onInference).toHaveBeenCalledWith('wasm')
+      return new Float32Array(4)
+    }, { onInference })
+  })
 
   it('runs on webgpu when it succeeds', async () => {
     const infer = vi.fn(async () => new Float32Array([1, 2, 3, 4]))

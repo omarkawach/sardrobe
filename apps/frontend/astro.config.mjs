@@ -141,6 +141,10 @@ export default defineConfig({
         'Cross-Origin-Embedder-Policy': 'credentialless',
       },
       proxy: {
+        '^/models/(selfie-multiclass-256-v1|u2netp-320-v1)/': {
+          target: 'http://localhost:8790',
+          rewrite: (path) => path.replace(/^\/models/, ''),
+        },
         '/api': {
           target: 'http://localhost:8787',
           changeOrigin: true,
@@ -148,14 +152,6 @@ export default defineConfig({
             'x-forwarded-host': 'localhost:4321',
             'x-forwarded-proto': 'http',
           },
-        },
-        // Keep local browser testing same-origin. The production model host is
-        // intentionally separate, but its immutable manifest/ONNX assets do
-        // not need to expose localhost through CORS just to support dev.
-        '/local-models': {
-          target: 'https://models.sardrobe.com',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/local-models/, ''),
         },
       },
     },

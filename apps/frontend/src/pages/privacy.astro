@@ -2,7 +2,7 @@
 import LegalLayout from "../layouts/LegalLayout.astro";
 import ObfuscatedEmail from "../components/ObfuscatedEmail.astro";
 
-const updated = "December 16, 2026";
+const updated = "December 24, 2026";
 ---
 
 <LegalLayout
@@ -76,14 +76,26 @@ const updated = "December 16, 2026";
     <p>
       Background removal runs in your browser. Your original source photos and
       unsaved import drafts remain in the current browser session; Sardrobe
-      uploads only the finished cutout when you choose to save an item. Your
+      uploads only the finished cutout when you save an item or replace its image. Your
       theme preference is kept in local storage.
+    </p>
+    <p>
+      On supported devices, uploads also use a clothing model downloaded
+      from Sardrobe. Your browser may cache it. The model checks for a wearer
+      and isolates visible clothing locally. Only drafts can use the original
+      photo for this step. When a sleeve appears incomplete, your browser
+      may automatically copy the other sleeve. It can also use nearby fabric
+      to fill a small shoulder gap where hair covered the garment. You can
+      undo the repair before saving.
     </p>
     <p>
       The optional on-device AI feature also runs in your browser. When you enable
       it, your browser downloads the size you select and may keep its files in
-      browser storage for later requests. Autofill uses the selected cutout from WebMCP.
-      The model and Tesseract.js read garment details and label text on your device.
+      browser storage for later requests. Autofill reads the selected cutout
+      through WebMCP. For drafts, it can also compare the original photo with
+      the available cutouts and flip the image or undo or redo a repair.
+      The model and Tesseract.js read garment details and printed text on
+      your device.
       The model can also suggest outfits and packing plans. Reference
       images, prompts, the wardrobe catalog, and generated AI suggestions stay on your device
       and are not sent to Sardrobe, Hugging Face, Vercel, or another AI inference

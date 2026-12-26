@@ -1,8 +1,9 @@
 import type { BackgroundRemovalProgress, BackgroundRemovalStage } from '@sardrobe/background-remover'
+import { shirtShape } from './flat-lay'
+import { photoHint } from './photo-quality'
 import { encodeCutout } from './webp-encoder'
 import type { ImportDraft, ImportDraftCounts, ImportDraftFilter, ImportStatusTone } from './domain'
 
-const onnxRuntimeWasmBaseUrl = `/vendor/onnxruntime/${__BACKGROUND_ONNX_RUNTIME_VERSION__}/`
 const alphaVisibleThreshold = 8
 const alphaOpaqueThreshold = 248
 const tinySubjectVisibleRatioThreshold = 0.03
@@ -142,35 +143,46 @@ function hasMeaningfulTransparency(imageData: ImageData) {
   return transparentPixels / totalPixels >= 0.005 && visiblePixels / totalPixels >= 0.02
 }
 
-export async function imageHasPrecutAlpha(blob: Blob) {
+export async function inspectPhoto(blob: Blob) {
   let bitmap: ImageBitmap
 
   try {
     bitmap = await createImageBitmap(blob)
   } catch {
-    return false
+    return { precut: false, hint: '' }
   }
 
   try {
-    const largestSide = Math.max(bitmap.width, bitmap.height)
-    const sampleScale = largestSide > transparencySampleMaxSide ? transparencySampleMaxSide / largestSide : 1
-    const sampleWidth = Math.max(1, Math.round(bitmap.width * sampleScale))
-    const sampleHeight = Math.max(1, Math.round(bitmap.height * sampleScale))
-    const canvas = document.createElement('canvas')
-    canvas.width = sampleWidth
-    canvas.height = sampleHeight
-
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-
-    if (!context) {
-      return false
-    }
-
-    context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight)
-
-    return hasMeaningfulTransparency(context.getImageData(0, 0, sampleWidth, sampleHeight))
+    return inspectBitmap(bitmap)
   } finally {
     bitmap.close()
+  }
+}
+
+export function inspectBitmap(bitmap: ImageBitmap, sampleClothing?: (image: ImageBitmap) => ImageData) {
+  const largestSide = Math.max(bitmap.width, bitmap.height)
+  const sampleScale = largestSide > transparencySampleMaxSide ? transparencySampleMaxSide / largestSide : 1
+  const sampleWidth = Math.max(1, Math.round(bitmap.width * sampleScale))
+  const sampleHeight = Math.max(1, Math.round(bitmap.height * sampleScale))
+  const canvas = document.createElement('canvas')
+  canvas.width = sampleWidth
+  canvas.height = sampleHeight
+
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+
+  if (!context) {
+    return { precut: false, hint: '' }
+  }
+
+  context.drawImage(bitmap, 0, 0, sampleWidth, sampleHeight)
+
+  const sample = context.getImageData(0, 0, sampleWidth, sampleHeight)
+  const precut = hasMeaningfulTransparency(sample)
+  return {
+    precut,
+    transparentSample: precut ? sample : undefined,
+    hint: photoHint(sample),
+    clothing: Math.min(sampleWidth, sampleHeight) >= 128 ? sampleClothing?.(bitmap) : undefined,
   }
 }
 
@@ -178,17 +190,13 @@ export function isHeicImageFile(file: File) {
   return file.type === 'image/heic' || file.type === 'image/heif' || heicImageExtensionPattern.test(file.name)
 }
 
-export async function isUnsupportedHeic(file: File) {
-  if (!isHeicImageFile(file)) {
-    return false
-  }
-
+export async function decodeUpload(file: File, mobile: boolean) {
+  const { decodeBlob } = await import('@sardrobe/background-remover')
   try {
-    const bitmap = await createImageBitmap(file)
-    bitmap.close()
-    return false
-  } catch {
-    return true
+    return await decodeBlob(file, mobile ? 3072 : 3840)
+  } catch (error) {
+    if (isHeicImageFile(file)) throw new Error(heicUnsupportedMessage, { cause: error })
+    throw error
   }
 }
 
@@ -206,7 +214,7 @@ export function hasRequiredDraftDetails(draft: ImportDraft) {
 
 export function canSubmitDraft(draft: ImportDraft) {
   const canRetrySave = draft.status === 'failed' && draft.failureStage === 'saving'
-  return Boolean((draft.status === 'ready' || canRetrySave) && draft.cutout && hasRequiredDraftDetails(draft))
+  return Boolean(!draft.editingCutout && (draft.status === 'ready' || canRetrySave) && draft.cutout && hasRequiredDraftDetails(draft))
 }
 
 export function draftStatusLabel(draft: ImportDraft) {
@@ -242,6 +250,7 @@ export function revokeDraftUrls(draft: ImportDraft) {
     URL.revokeObjectURL(draft.originalUrl)
   }
 
+  if (draft.repair) URL.revokeObjectURL(draft.repair.alternate.url)
   if (draft.cutout?.url) {
     URL.revokeObjectURL(draft.cutout.url)
   }
@@ -295,9 +304,10 @@ export function nextAvailableDraftFilter(drafts: ImportDraft[], preferred: Impor
 export function backgroundRemovalProgressLabel(event: BackgroundRemovalProgress) {
   const labels: Record<BackgroundRemovalStage, string> = {
     'fetch-manifest': 'Loading removal model...',
-    'fetch-model': `Downloading removal model... ${Math.round(
-      Math.max(0, Math.min(1, (event.ratio - 0.02) / 0.33)) * 100,
+    'fetch-model': `Loading removal model... ${Math.round(
+      Math.min(99, Math.max(0, (event.ratio - 0.02) / 0.33) * 100),
     )}%`,
+    'verify-model': 'Checking removal model...',
     decode: 'Preparing photo...',
     preprocess: 'Preparing photo...',
     'init-session': 'Starting background remover...',
@@ -310,43 +320,105 @@ export function backgroundRemovalProgressLabel(event: BackgroundRemovalProgress)
   return labels[event.stage]
 }
 
-export async function removeBackgroundFromFile(
-  file: File,
-  onProgress?: (event: BackgroundRemovalProgress) => void,
-): Promise<Blob> {
-  const configuredManifestUrl = import.meta.env.PUBLIC_BACKGROUND_REMOVAL_MANIFEST_URL
+type RemovalResult = { bitmap: ImageBitmap; matte: ImageData; overlay?: ImageData; mirrored: boolean }
 
-  if (!configuredManifestUrl) {
-    throw new Error('Background removal is not configured (missing PUBLIC_BACKGROUND_REMOVAL_MANIFEST_URL).')
+// The upload queue is serial. Reuse the session inside a batch and release
+// the worker when the queue drains, a draft is discarded or a pass stalls.
+export class BackgroundRemover {
+  private worker?: Worker
+
+  close() {
+    this.worker?.terminate()
+    this.worker = undefined
   }
 
-  const configuredUrl = new URL(configuredManifestUrl, window.location.origin)
-  const manifestUrl = import.meta.env.DEV
-    && /^(?:localhost|127\.0\.0\.1)$/.test(window.location.hostname)
-    && configuredUrl.origin !== window.location.origin
-    ? new URL(`/local-models${configuredUrl.pathname}${configuredUrl.search}`, window.location.origin).toString()
-    : configuredUrl.toString()
-  const wasmBaseUrl = new URL(onnxRuntimeWasmBaseUrl, window.location.origin).toString()
-
-  const { removeBackground } = await import('@sardrobe/background-remover')
-
-  return removeBackground(file, {
-    manifestUrl,
-    wasmBaseUrl,
-    backend: 'auto',
-    quality: 0.88,
-    onProgress,
-  })
+  async remove(source: ImageBitmap, name: string, mobile: boolean, signal: AbortSignal, onProgress: (event: BackgroundRemovalProgress) => void) {
+    let output: RemovalResult
+    const listeners = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      signal.throwIfAborted()
+      const worker = this.worker ??= new Worker(new URL('./removal.worker.ts', import.meta.url), { type: 'module' })
+      output = await new Promise<RemovalResult>((resolve, reject) => {
+        const fail = () => reject(new Error('Background removal failed. Check your connection and retry.'))
+        const armTimeout = () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => reject(new Error('Background removal timed out. Retry or choose another photo.')), 90000)
+        }
+        armTimeout()
+        signal.addEventListener('abort', fail, { signal: listeners.signal })
+        worker.onerror = worker.onmessageerror = fail
+        worker.onmessage = ({ data }) => {
+          if (data.progress) {
+            armTimeout()
+            onProgress(data.progress)
+          } else if (data.error) fail()
+          else resolve(data)
+        }
+        worker.postMessage({ bitmap: source }, [source])
+      })
+    } catch (error) {
+      this.close()
+      throw error
+    } finally {
+      clearTimeout(timer)
+      listeners.abort()
+      if (this.worker) this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null
+    }
+    if (mobile) this.close()
+    const { bitmap, matte, overlay, mirrored } = output
+    const canvas = document.createElement('canvas')
+    try {
+      signal.throwIfAborted()
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (!ctx) throw new Error('Could not prepare cutout')
+      ctx.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      // The worker already selected the subject, including matching pairs.
+      let visible = 0
+      for (let i = 3; i < matte.data.length; i += 4) if (matte.data[i] > alphaVisibleThreshold) visible++
+      const tinySubjectWarning = visible > 0 && visible < matte.width * matte.height * tinySubjectVisibleRatioThreshold
+      const mask = document.createElement('canvas')
+      mask.width = matte.width
+      mask.height = matte.height
+      const layer = mask.getContext('2d')
+      if (!layer) throw new Error('Could not prepare mask')
+      layer.putImageData(matte, 0, 0)
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
+      onProgress({ stage: 'encode', ratio: 0.92 })
+      // Preserve one undo point for sleeves and filled gaps. Only the new pixels
+      // come from the small overlay, never the original garment artwork.
+      const before = overlay ? await canvasToWebp(canvas, name) : undefined
+      signal.throwIfAborted()
+      if (overlay) {
+        layer.putImageData(overlay, 0, 0)
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
+      }
+      const result = await canvasToWebp(canvas, name)
+      return { ...(before ?? result), tinySubjectWarning, repair: before ? { ...result, sleeveRepaired: mirrored } : undefined }
+    } finally {
+      bitmap.close()
+      canvas.width = canvas.height = 0
+    }
+  }
 }
 
-export async function blobToWebp(blob: Blob, fileName: string, options?: { isolateMainSubject?: boolean }) {
-  const MAX_CUTOUT_EDGE_PX = 2048
-  const TARGET_CUTOUT_BYTES = 700 * 1024
-  const MIN_CUTOUT_EDGE_PX = 720
-  const DOWNSCALE_FACTOR = 0.86
-  const MAX_OPTIMIZATION_PASSES = 7
+export async function replacementCutout(file: File) {
+  if (file.size > maxSourceFileBytes || !['image/png', 'image/webp'].includes(file.type) || !(await inspectPhoto(file)).precut) {
+    return null
+  }
+  return blobToWebp(file, file.name)
+}
 
-  const bitmap = await createImageBitmap(blob)
+export async function blobToWebp(blob: Blob, fileName: string, options?: { isolateMainSubject?: boolean; flip?: boolean }) {
+  return bitmapToWebp(await createImageBitmap(blob), fileName, options)
+}
+
+export async function bitmapToWebp(bitmap: ImageBitmap, fileName: string, options?: { isolateMainSubject?: boolean; flip?: boolean }) {
   const sourceCanvas = document.createElement('canvas')
   sourceCanvas.width = bitmap.width
   sourceCanvas.height = bitmap.height
@@ -358,12 +430,28 @@ export async function blobToWebp(blob: Blob, fileName: string, options?: { isola
     throw new Error('Could not prepare image conversion')
   }
 
+  if (options?.flip) sourceContext.setTransform(-1, 0, 0, 1, bitmap.width, 0)
   sourceContext.drawImage(bitmap, 0, 0)
   bitmap.close()
 
+  return canvasToWebp(sourceCanvas, fileName, options)
+}
+
+export async function canvasToWebp(
+  sourceCanvas: HTMLCanvasElement,
+  fileName: string,
+  options?: { isolateMainSubject?: boolean; checkShirt?: boolean },
+) {
+  const MAX_CUTOUT_EDGE_PX = 2048
+  const TARGET_CUTOUT_BYTES = 700 * 1024
+  const MIN_CUTOUT_EDGE_PX = 720
+  const DOWNSCALE_FACTOR = 0.86
+  const MAX_OPTIMIZATION_PASSES = 7
+
+  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true })
+  if (!sourceContext) throw new Error('Could not read the cutout.')
   const sourceImageData = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height)
-  const isolatedMainSubject = options?.isolateMainSubject ?? false
-  const cleanupResult = isolatedMainSubject ? keepLargestVisibleAlphaComponent(sourceImageData) : null
+  const cleanupResult = options?.isolateMainSubject ? keepLargestVisibleAlphaComponent(sourceImageData) : null
 
   if (cleanupResult) {
     sourceContext.putImageData(sourceImageData, 0, 0)
@@ -467,6 +555,9 @@ export async function blobToWebp(blob: Blob, fileName: string, options?: { isola
     : false
 
   return {
+    canReconstruct: options?.checkShirt && Boolean(shirtShape(sourceImageData)),
+    touchesTopAndBottom: bounds !== null && bounds.top <= 1 && bounds.bottom >= sourceCanvas.height - 2,
+    touchesSide: bounds !== null && (bounds.left <= 1 || bounds.right >= sourceCanvas.width - 2),
     file: new File([selectedBlob], fileName.replace(/\.[^.]+$/, '') + '-cutout.webp', {
       type: 'image/webp',
     }),

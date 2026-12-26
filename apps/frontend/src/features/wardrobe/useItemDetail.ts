@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deleteWardrobeItem, fetchWardrobeItem, updateWardrobeItem } from './api'
 import {
   formFromItem,
@@ -23,6 +23,9 @@ export function useItemDetail({
   const [detailMessage, setDetailMessage] = useState('')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
+  const loading = useRef<AbortController | null>(null)
+  useEffect(() => () => loading.current?.abort(), [])
+
   function applySelectedItemUpdate(item: WardrobeItem) {
     applyItemUpdate(item)
     setSelectedItem(item)
@@ -30,10 +33,17 @@ export function useItemDetail({
   }
 
   function showAgentItemUpdate(item: WardrobeItem) {
+    loading.current?.abort()
     applySelectedItemUpdate(item)
     setDetailState('idle')
     setDetailMessage('Updated by agent.')
     setConfirmingDelete(false)
+  }
+
+  function applyCutout(item: WardrobeItem) {
+    applyItemUpdate(item)
+    // Keep unsaved label edits in the open form.
+    setSelectedItem(current => current?.id === item.id ? item : current)
   }
 
   function removeAgentDeletedItem(itemId: string) {
@@ -60,27 +70,43 @@ export function useItemDetail({
   }
 
   function closeItemDialog() {
+    loading.current?.abort()
     setSelectedItem(null)
     setDetailState('idle')
     setDetailMessage('')
     setConfirmingDelete(false)
   }
 
-  async function openItem(item: WardrobeItem) {
+  // Standalone cutout previews already have the exact media ID and URL.
+  // Fetch the full record only when opening the editable details.
+  function openPreview(item: WardrobeItem) {
+    loading.current?.abort()
     setSelectedItem(item)
     setEditForm(formFromItem(item))
+    setDetailState('idle')
+    setDetailMessage('')
+    setConfirmingDelete(false)
+  }
+
+  async function openItem(item: WardrobeItem) {
+    openPreview(item)
+    const controller = new AbortController()
+    loading.current = controller
     setDetailState('loading')
     setDetailMessage('Loading clothing details...')
-    setConfirmingDelete(false)
 
     try {
-      const nextItem = await fetchWardrobeItem(item.id)
+      const nextItem = await fetchWardrobeItem(item.id, controller.signal)
+      if (controller.signal.aborted) return
       applySelectedItemUpdate(nextItem)
       setDetailState('idle')
       setDetailMessage('')
     } catch (error) {
+      if (controller.signal.aborted) return
       setDetailState('error')
       setDetailMessage(error instanceof Error ? error.message : 'Could not load this item.')
+    } finally {
+      if (loading.current === controller) loading.current = null
     }
   }
 
@@ -135,6 +161,7 @@ export function useItemDetail({
   const selectedUpdatedDate = selectedItem ? formatItemDate(selectedItem.updatedAt) : null
 
   return {
+    applyCutout,
     closeItemDialog,
     confirmingDelete,
     deleteSelectedItem,
@@ -142,6 +169,7 @@ export function useItemDetail({
     detailState,
     editForm,
     openItem,
+    openPreview,
     removeAgentDeletedItem,
     saveSelectedItem,
     selectedCreatedDate,

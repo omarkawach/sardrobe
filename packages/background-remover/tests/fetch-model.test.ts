@@ -87,6 +87,23 @@ describe('fetchModelBytes', () => {
     await expect(fetchModelBytes(manifest, manifestUrl)).rejects.toThrow(/size mismatch/i)
   })
 
+  it('cancels an oversized stream before copying bytes past the manifest length', async () => {
+    const manifest = await manifestFor(bytes)
+    const cancel = vi.fn()
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]))
+        controller.enqueue(new Uint8Array([3, 4, 5]))
+      },
+      cancel,
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(stream)))
+    const onChunk = vi.fn()
+    await expect(fetchModelBytes(manifest, manifestUrl, onChunk)).rejects.toThrow(/size mismatch/i)
+    expect(onChunk.mock.calls).toEqual([[2, 4]])
+    expect(cancel).toHaveBeenCalledOnce()
+  })
+
   it('throws on a checksum mismatch', async () => {
     const manifest = { ...(await manifestFor(bytes)), sha256: 'b'.repeat(64) }
     vi.stubGlobal('fetch', vi.fn(async () => new Response(bytes, { status: 200 })))

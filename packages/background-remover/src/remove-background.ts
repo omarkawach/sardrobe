@@ -1,6 +1,6 @@
 import { memoize } from 'lodash-es'
 import { parseOptions } from './config'
-import { fetchManifest, fetchModelBytes } from './fetch-model'
+import { fetchManifest, fetchModelBytes, type FetchedModel } from './fetch-model'
 import { decodeBlob, encodeWebp, rasterizeFull, rasterizeToSquare } from './image-io'
 import { resolveModelUrl, type ModelManifest } from './manifest'
 import { buildInputTensor, composeAlpha, inferWithFallback, type SessionProvider } from './pipeline'
@@ -15,18 +15,14 @@ import {
   type ResolvedBackend,
 } from './types'
 
-interface LoadedModel {
-  manifest: ModelManifest
-  modelUrl: string
-  bytes: ArrayBuffer
-}
-
 async function loadModelUncached(
   manifestUrl: string,
   onDownloadProgress?: (received: number, total: number) => void,
-): Promise<LoadedModel> {
+): Promise<FetchedModel> {
   try {
-    const manifest = await fetchManifest(manifestUrl)
+    const manifest = new URL(manifestUrl).pathname === u2netpPath
+      ? u2netp
+      : await fetchManifest(manifestUrl)
     const bytes = await fetchModelBytes(manifest, manifestUrl, onDownloadProgress)
     return { manifest, modelUrl: resolveModelUrl(manifest, manifestUrl), bytes }
   } catch (error) {
@@ -38,7 +34,7 @@ async function loadModelUncached(
 
 const loadModel = memoize(loadModelUncached)
 
-/** Reset module-level model/session caches. Test-only. */
+/** Reset the module-level model cache. Test-only. */
 export function resetModelCache(): void {
   loadModel.cache.clear?.()
 }
@@ -50,52 +46,87 @@ export async function removeBackground(
   const config = parseOptions(options)
   const progress = createProgressReporter(config)
 
-  progress('fetch-manifest', 0.02)
-  const { manifest, modelUrl, bytes } = await loadModel(
-    config.manifestUrl,
-    (received, total) => progress('fetch-model', 0.02 + (received / total) * 0.33),
-  )
-  progress('fetch-model', 0.35)
-
-  progress('decode', 0.4)
+  progress('decode', 0.01)
   const bitmap = await decodeBlob(input)
-
   try {
-    progress('preprocess', 0.45)
-    const square = rasterizeToSquare(bitmap, manifest.resolution)
+    const { mask, resolution, backend } = await predictForeground(bitmap, config, progress)
     const full = rasterizeFull(bitmap)
-    const tensor = buildInputTensor(square.data, manifest.resolution)
-
-    progress('init-session', 0.5)
-    const provider = createSessionProvider(bytes, modelUrl, config)
-
-    progress('inference', 0.6)
-    const { mask, backend } = await inferWithFallback(
-      tensor,
-      manifest,
-      config.backend,
-      provider,
-      runInference,
-      {
-        onFallback: (from, to, error) => {
-          if (config.debug) {
-            console.warn(`[background-remover] ${from} failed, falling back to ${to}`, error)
-          }
-        },
-      },
-    )
-    progress('postprocess', 0.85, backend)
-
-    composeAlpha(full.data, mask, manifest.resolution, full.width, full.height)
-
+    composeAlpha(full.data, mask, resolution, full.width, full.height)
     progress('encode', 0.92, backend)
     const webp = await encodeWebp(full, config.quality)
-
     progress('done', 1, backend)
     return webp
   } finally {
     bitmap.close()
   }
+}
+
+// The compact graph and its normalization are pinned together. See NOTICE.
+const u2netp: ModelManifest = {
+  schemaVersion: 1, modelId: 'u2netp-320-v1', modelFile: 'u2netp.onnx',
+  inputName: 'input.1', outputName: '1959', resolution: 320, byteSize: 4574861,
+  sha256: '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8',
+}
+
+export const u2netpPath = `/models/${u2netp.modelId}/${u2netp.modelFile}`
+
+export function u2netpTensor(data: Uint8ClampedArray) {
+  const count = data.length / 4
+  const input = new Float32Array(count * 3)
+  let peak = 1
+  for (let i = 0; i < data.length; i += 4) peak = Math.max(peak, data[i]!, data[i + 1]!, data[i + 2]!)
+  for (let i = 0; i < count; i++) {
+    input[i] = (data[i * 4]! / peak - 0.485) / 0.229
+    input[i + count] = (data[i * 4 + 1]! / peak - 0.456) / 0.224
+    input[i + count * 2] = (data[i * 4 + 2]! / peak - 0.406) / 0.225
+  }
+  return input
+}
+
+export async function foregroundMask(bitmap: ImageBitmap, options: RemoveBackgroundOptions) {
+  const config = parseOptions(options)
+  return predictForeground(bitmap, config, createProgressReporter(config))
+}
+
+async function predictForeground(
+  bitmap: ImageBitmap,
+  config: NormalizedOptions,
+  progress: ReturnType<typeof createProgressReporter>,
+) {
+  progress('fetch-manifest', 0.02)
+  const { manifest, modelUrl, bytes } = await loadModel(
+    config.manifestUrl,
+    (received, total) => received === total
+      ? progress('verify-model', 0.36)
+      : progress('fetch-model', 0.02 + (received / total) * 0.33),
+  )
+  progress('preprocess', 0.45)
+  const square = rasterizeToSquare(bitmap, manifest.resolution)
+  const tensor = manifest.modelId === u2netp.modelId
+    ? u2netpTensor(square.data)
+    : buildInputTensor(square.data, manifest.resolution)
+
+  progress('init-session', 0.5)
+  const provider = createSessionProvider(bytes, modelUrl, config)
+
+  const { mask, backend } = await inferWithFallback(
+    tensor,
+    manifest,
+    config.backend,
+    provider,
+    runInference,
+    {
+      onInference: backend => progress('inference', 0.6, backend),
+      onFallback: (from, to, error) => {
+        if (config.debug) {
+          console.warn(`[background-remover] ${from} failed, falling back to ${to}`, error)
+        }
+      },
+    },
+  )
+  progress('postprocess', 0.85, backend)
+
+  return { mask, resolution: manifest.resolution, backend }
 }
 
 function createSessionProvider(

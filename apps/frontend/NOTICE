@@ -9,16 +9,21 @@ Third-party acknowledgements
 ================================================================================
 
 This application performs in-browser background removal via the bundled
-@sardrobe/background-remover package, which runs the DIS ISNet model on ONNX
+@sardrobe/background-remover package, which runs U²-NetP on ONNX
 Runtime Web. The frontend and background-removal package are distributed under
 the MIT License. Their third-party components retain their own licenses:
 
-  DIS (Dichotomous Image Segmentation) — ISNet architecture and model
-  Copyright (c) Xuebin Qin and the DIS authors
-  Code license: Apache License 2.0
-  Source:  https://github.com/xuebinqin/DIS
-  Model:   isnet-general-use.pth, distributed by the DIS authors from links in
-           the official DIS README
+U²-NetP (background removal)
+  Architecture: Xuebin Qin et al., https://github.com/xuebinqin/U-2-Net
+  Source repository license: Apache-2.0
+  ONNX export: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+  Preprocessing follows rembg (MIT, Copyright (c) 2020 Daniel Gatis).
+  Model weights are served separately from the application.
+
+MediaPipe Selfie Multiclass (optional on-device clothing segmentation)
+  Source: https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass
+  ONNX conversion: https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX
+  License: Apache License 2.0. Weights are served separately from R2.
 
   - onnxruntime-web  — MIT — https://www.npmjs.com/package/onnxruntime-web
   - @jsquash/webp — Apache-2.0 — https://github.com/jamsinclair/jSquash
@@ -26,13 +31,6 @@ the MIT License. Their third-party components retain their own licenses:
   - lodash-es        — MIT — https://lodash.com/
   - ndarray          — MIT — https://www.npmjs.com/package/ndarray
   - zod              — MIT — https://www.npmjs.com/package/zod
-
-The DIS repository's README expressly applies Apache-2.0 to its code and
-evaluation metric. The official pre-trained weight file is hosted separately;
-the upstream project does not state a separate license for that file. Sardrobe's
-ONNX model is a converted form of those official weights, with provenance and
-conversion details documented in
-../../packages/background-remover/tooling/README.md.
 
 All other dependencies retain their respective upstream licenses as declared
 in their package metadata.

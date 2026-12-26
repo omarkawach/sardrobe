@@ -4,6 +4,8 @@ import { compareCutouts, downscaleImage, inlineImage, prepareBackground } from '
 import { deleteWardrobeItem, fetchWardrobeCatalog, fetchWardrobeItem, fetchWardrobeItems, updateWardrobeItem } from '../wardrobe/api'
 import {
   COLORS,
+  cutoutActions,
+  type CutoutAction,
   OCCASIONS,
   SEASONS,
   SUBCATEGORIES_BY_CATEGORY,
@@ -39,8 +41,11 @@ import type { WorkspaceUser } from '../wardrobe/WorkspaceNavigation'
 type ItemUpdateFields = Partial<Pick<WardrobeFormState, 'name' | 'category' | 'subcategory' | 'color' | 'description' | 'occasion' | 'season' | 'notes'>>
 
 type UseSardrobeWebMcpToolsOptions = {
+  cleanupItemId?: string
+  previewCleanup?: (id: string) => boolean
   applyItemUpdate: (item: WardrobeItem) => void
-  drafts: ImportDraft[]
+  getDrafts: () => ImportDraft[]
+  editDraftCutout: (id: string, action: CutoutAction, signal: AbortSignal, revision?: number) => Promise<ImportDraft | null>
   revealImportDraft: (draftId: string) => void
   revealImportDraftList: () => void
   revealOutfitDelete: (outfitId: string) => void
@@ -66,6 +71,7 @@ const itemUpdateKeys = ['name', 'category', 'subcategory', 'color', 'description
 // when adding a new status to the union, add it to this list too.
 const importDraftStatuses: readonly ImportDraftStatus[] = ['queued', 'processing', 'ready', 'failed', 'saving']
 
+const draftSources = ['cutout', 'original', 'unrepaired', 'repaired'] as const
 const imageActions = ['list', 'get', 'image'] as const
 const wardrobeActions = [...imageActions, 'compare'] as const
 const listOptions = {
@@ -104,6 +110,16 @@ const itemUpdateFields = {
 } as const
 
 export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
+  const itemActions = options.previewCleanup ? ['update', 'delete', 'cleanup'] : ['update', 'delete']
+  const draftActions = ['update', ...cutoutActions, 'submit', 'discard'] as const
+  const cleanupHint = options.previewCleanup ? ' Cleanup opens a local preview for the owner to approve.' : ''
+
+  function preview(id: string) {
+    if (!options.previewCleanup?.(id)) {
+      throw new ToolCallError('Choose a ready cutout and close any open cleanup preview.', 'invalid_state')
+    }
+    return { kind: 'cutout.review_requested', target: 'item', id, saved: false }
+  }
   // --- Wardrobe ---
 
   useWebMcpTool({
@@ -181,11 +197,11 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'wardrobe_item_mutate',
     title: 'Change a wardrobe item',
-    description: 'Patch item metadata or permanently delete an item and its cutout after approval.',
+    description: 'Edit labels or delete an item after approval.' + cleanupHint,
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['update', 'delete'] },
+        action: { type: 'string', enum: itemActions },
         itemId: { type: 'string' },
         fields: itemUpdateFields,
         confirm: { type: 'boolean', description: 'Required true for action "delete".' },
@@ -195,8 +211,12 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
     } as const,
     annotations: { consequentialHint: true, untrustedContentHint: true },
     handler: async (args) => {
-      const action = readAction(args, ['update', 'delete'] as const)
+      const action = readAction(args, itemActions)
       const itemId = requiredString(args.itemId, 'itemId')
+      if (options.cleanupItemId === itemId) {
+        throw new ToolCallError('Wait for the owner to apply or cancel cleanup.', 'invalid_state')
+      }
+      if (action === 'cleanup') return preview(itemId)
 
       if (action === 'delete') {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to permanently delete this item.', 'confirmation_required')
@@ -240,12 +260,13 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_drafts',
     title: 'Read import drafts',
-    description: 'List uploads in this tab, get draft details, or inspect a cutout or original image.',
+    description: 'Inspect drafts. Wait for ready. Use image with source to compare versions. Check cutoutRevision and available actions before editing.',
     inputSchema: {
       type: 'object',
       properties: {
         ...imageOptions,
         draftId: { type: 'string', description: 'Required for get and image.' },
+        source: { type: 'string', enum: draftSources, description: 'For image only. Defaults to the current version. Original may include people and surroundings.' },
         status: { type: 'string', enum: importDraftStatuses, description: 'Filter drafts by status.' },
       },
       required: ['action'],
@@ -256,19 +277,29 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
       const action = readAction(args, imageActions)
       if (action !== 'list') {
         const draftId = requiredString(args.draftId, 'draftId')
-        const draft = options.drafts.find((candidate) => candidate.id === draftId)
+        const draft = options.getDrafts().find((candidate) => candidate.id === draftId)
         if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
         if (action === 'image') {
-          const url = draftImageUrl(draft)
-          if (!url) throw new ToolCallError('This draft has no viewable image yet.', 'missing_media')
-          return cutoutImage(url, args, signal, { kind: 'imports.draft_image', draftId, source: draft.cutout ? 'cutout' : 'original' })
+          const source = args.source === undefined
+            ? (draft.cutout ? 'cutout' : 'original')
+            : readAction({ action: args.source }, draftSources)
+          const versions = {
+            original: draft.originalUrl,
+            cutout: draft.cutout?.url,
+            unrepaired: draft.repair?.applied ? draft.repair.alternate.url : draft.cutout?.url,
+            repaired: draft.repair?.applied ? draft.cutout?.url : draft.repair?.alternate.url,
+          }
+          const url = versions[source]
+          if (!url) throw new ToolCallError('That image version is unavailable.', 'missing_media')
+          return cutoutImage(url, args, signal, {
+            kind: 'imports.draft_image', draftId, source, cutoutRevision: draft.cutoutRevision ?? 0,
+          })
         }
         return { kind: 'imports.draft_detail', draft: serializeAgentImportDraft(draft) }
       }
 
       const status = optionalString(args.status)
-      const drafts = options
-        .drafts.filter((draft) => !status || draft.status === status)
+      const drafts = options.getDrafts().filter((draft) => !status || draft.status === status)
         .map(serializeAgentImportDraft)
       return { kind: 'imports.draft_list', count: drafts.length, drafts }
     },
@@ -277,24 +308,37 @@ export function useSardrobeWebMcpTools(options: UseSardrobeWebMcpToolsOptions) {
   useWebMcpTool({
     name: 'import_draft_mutate',
     title: 'Change an import draft',
-    description: 'Edit a draft in this tab. Saving to the wardrobe or discarding requires approval.',
+    description: 'Update details or undo_repair, redo_repair or flip a ready draft. These edits stay in this tab. Only submit and discard require approval.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['update', 'submit', 'discard'] },
+        action: { type: 'string', enum: draftActions },
         draftId: { type: 'string' },
         fields: itemUpdateFields,
+        expectedRevision: { type: 'integer', minimum: 0, description: 'Use the cutoutRevision you inspected to avoid overwriting a newer edit.' },
         confirm: { type: 'boolean', description: 'Required true for "submit" and "discard".' },
       },
       required: ['action', 'draftId'],
       additionalProperties: false,
     } as const,
     annotations: { consequentialHint: true, untrustedContentHint: true },
-    handler: async (args) => {
-      const action = readAction(args, ['update', 'submit', 'discard'] as const)
+    handler: async (args, { signal }) => {
+      const action = readAction(args, draftActions)
       const draftId = requiredString(args.draftId, 'draftId')
-      const draft = options.drafts.find((candidate) => candidate.id === draftId)
+      const draft = options.getDrafts().find(candidate => candidate.id === draftId)
       if (!draft) throw new ToolCallError('Import draft not found in this browser session.', 'not_found')
+      if (draft.editingCutout) throw new ToolCallError('Wait for the cutout edit to finish.', 'invalid_state')
+      const revision = draft.cutoutRevision ?? 0
+      if (args.expectedRevision !== undefined && args.expectedRevision !== revision) {
+        throw new ToolCallError('The cutout changed. Inspect it again.', 'invalid_state')
+      }
+      if (action === 'undo_repair' || action === 'redo_repair' || action === 'flip') {
+        if (args.fields !== undefined) throw new ToolCallError('Edit details separately.', 'invalid_input')
+        const edited = await options.editDraftCutout(draftId, action, signal, revision)
+        if (!edited) throw new ToolCallError('That edit is unavailable for this cutout.', 'invalid_state')
+        options.revealImportDraft(draftId)
+        return { kind: 'imports.cutout_updated', draftId, action, saved: false, draft: serializeAgentImportDraft(edited) }
+      }
 
       if (action === 'discard') {
         if (args.confirm !== true) throw new ToolCallError('Set confirm: true to discard this draft.', 'confirmation_required')
@@ -709,6 +753,7 @@ function serializeAgentWardrobeItem(item: WardrobeItem) {
 
 function serializeAgentImportDraft(draft: ImportDraft) {
   const imageUrl = draftImageUrl(draft)
+  const editable = draft.status === 'ready' && !!draft.cutout && !draft.outfitDetected && !draft.editingCutout
 
   return {
     id: draft.id,
@@ -716,10 +761,21 @@ function serializeAgentImportDraft(draft: ImportDraft) {
     fileName: draft.fileName,
     fileSize: draft.fileSize,
     status: draft.status,
+    cleanupApplied: Boolean(draft.repair?.applied),
+    cutoutRevision: draft.cutoutRevision ?? 0,
+    editingCutout: Boolean(draft.editingCutout),
+    repairApplied: Boolean(draft.repair?.applied),
+    flipped: Boolean(draft.cutout?.unflipped),
+    canUndoRepair: editable && Boolean(draft.repair?.applied),
+    canRedoRepair: editable && draft.repair?.applied === false,
+    canFlip: editable,
+    outfitDetected: Boolean(draft.outfitDetected),
+    sleeveRepaired: Boolean(draft.cutout?.sleeveRepaired),
+    shoulderRepaired: Boolean(draft.cutout?.shoulderRepaired),
     failureStage: draft.failureStage,
     message: draft.message,
     error: draft.error,
-    canSave: draft.status === 'ready' && Boolean(draft.cutout && draft.form.name.trim() && draft.form.category.trim()),
+    canSave: draft.status === 'ready' && !draft.editingCutout && Boolean(draft.cutout && draft.form.name.trim() && draft.form.category.trim()),
     metadata: {
       name: metadataField(draft.form.name),
       category: metadataField(draft.form.category),

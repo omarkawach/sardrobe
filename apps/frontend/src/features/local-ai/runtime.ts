@@ -22,6 +22,7 @@ import { matchReference } from './referenceMatch'
 import { photoDetails } from './photoDetails'
 import { detailPrompt, enrichLabel, useDetailView } from './itemDetails'
 import { itemLabelsFromText } from './parseLabels'
+import { reviewDraftCutout } from './draftReview'
 import { compareLooks, labelImage, type LabelTarget, type PlanningItem, type PlanningOutfit } from './planningTools'
 
 const MAX_IMAGE_BYTES = 192 * 1024
@@ -383,6 +384,13 @@ function inferChoicesFromPrompt(value: string, choices: readonly string[]) {
 }
 
 export async function suggestItemLabels(target: LabelTarget, signal: AbortSignal) {
+  if ('draftId' in target) {
+    // An unavailable comparison or a stale decision must not prevent labeling.
+    await reviewDraftCutout(target.draftId, signal, (prompt, candidates, image) =>
+      generate({ prompt, candidates, image, maxOutputTokens: 1 }, signal),
+    ).catch(() => null)
+    signal.throwIfAborted()
+  }
   const image = await labelImage(target, signal)
   signal.throwIfAborted()
   const prepared = await prepareImageForLocalAi(image)
@@ -410,6 +418,11 @@ export async function suggestItemLabels(target: LabelTarget, signal: AbortSignal
     if (revised) {
       labels = revised
       evidence = retry
+    } else if (!labels && details?.asymmetricTop && /\b(draped|folded|hanging|asymmetric(al)?)\b/i.test(retry)) {
+      // Two inconclusive captions: only use a broad category if both the
+      // neckline and the measured hem support the description of the drape.
+      const top = itemLabelsFromText('asymmetric top', details)
+      if (top) return { ...top, description: 'Wide neckline with a longer hem on one side.', season: '', occasion: '' }
     }
   }
   if (!labels) return null

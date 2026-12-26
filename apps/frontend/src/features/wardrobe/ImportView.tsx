@@ -1,6 +1,7 @@
 import { ItemLabels } from '../local-ai/ItemLabels'
 import type { LocalAiStatus } from '../local-ai/types'
 import { Button } from '@sardrobe/react-components'
+import { DraftCutout, ReviewImage, type DraftTools } from './DraftCutout'
 import type { RefObject } from 'react'
 import { EditableNameTitle } from '../../components/closet/EditableNameTitle'
 import { ClosetEmptyState, ClosetPanel } from '../../components/closet/ClosetPrimitives'
@@ -23,7 +24,8 @@ import {
 } from './domain'
 import { draftImageLabel, draftImageUrl, draftStatusLabel } from './import-processing'
 
-type ImportViewProps = {
+type ImportViewProps = DraftTools & {
+  showPhotoTip: boolean
   labelStatus?: LocalAiStatus
   atLimit: boolean
   limit: number
@@ -117,14 +119,16 @@ export function ImportView(props: ImportViewProps) {
         <div className="closet-imports__header">
           <div>
             <h1 id="import-title">Upload clothes</h1>
-            <p>Choose one photo or a batch, then review the cutouts before saving.</p>
+            <p id="photo-guide">{props.showPhotoTip
+              ? 'Lay one item flat on a plain, contrasting surface. Keep the whole garment in view and your hands and phone clear.'
+              : 'Use one item per photo. Choose a batch to review several cutouts at once.'}</p>
           </div>
           <div className="closet-imports__actions">
             <Button
               color="primary"
               type="button"
               disabled={atLimit}
-              aria-describedby={atLimit ? 'import-limit-note' : undefined}
+              aria-describedby={atLimit ? 'import-limit-note' : 'photo-guide'}
               onClick={() => fileInputRef.current?.click()}
             >
               Choose photos
@@ -252,7 +256,7 @@ export function ImportView(props: ImportViewProps) {
         className={`closet-panel closet-details closet-draft-editor ${!selectedDraft ? 'closet-details--disabled' : ''}`}
         onSubmit={(event) => {
           event.preventDefault()
-          if (selectedDraft) saveDraftById(selectedDraft.id)
+          if (selectedDraft && !selectedDraft.editingCutout) saveDraftById(selectedDraft.id)
         }}
       >
         {selectedDraft ? (
@@ -281,18 +285,26 @@ export function ImportView(props: ImportViewProps) {
             <div className="closet-preview-grid closet-preview-grid--compact">
               <figure className="closet-preview">
                 <figcaption>Original photo</figcaption>
-                {selectedDraft.originalUrl ? <img src={selectedDraft.originalUrl} alt="" /> : <span>{draftImageLabel(selectedDraft)}</span>}
+                {selectedDraft.originalUrl ? <ReviewImage key={selectedDraft.originalUrl} src={selectedDraft.originalUrl} original /> : <span>{draftImageLabel(selectedDraft)}</span>}
               </figure>
               <figure className="closet-preview closet-preview--cutout">
-                <figcaption>Final cutout</figcaption>
+                <figcaption>Cutout</figcaption>
                 {selectedDraft.cutout ? (
-                  <img src={selectedDraft.cutout.url} alt="" />
+                  <ReviewImage key={selectedDraft.cutout.url} src={selectedDraft.cutout.url} />
                 ) : (
                   <span>{selectedDraft.status === 'failed' ? 'Failed' : 'Waiting'}</span>
                 )}
               </figure>
             </div>
 
+            {!selectedDraft.outfitDetected && selectedDraft.status === 'ready' && selectedDraft.cutout && (
+              <DraftCutout
+                key={selectedDraft.id}
+                draft={selectedDraft}
+                cutout={selectedDraft.cutout}
+                editDraftCutout={props.editDraftCutout}
+              />
+            )}
             {selectedDraft.status === 'failed' ? (
               <div className="closet-draft-editor__result closet-draft-editor__result--error">
                 <strong>{selectedDraft.failureStage === 'saving' ? 'Save failed.' : 'Processing failed.'}</strong>
@@ -391,7 +403,7 @@ export function ImportView(props: ImportViewProps) {
                   </p>
                 ) : null}
                 <div className="closet-draft-editor__actions">
-                  <Button color="primary" type="submit" disabled={!selectedDraftCanSubmit || selectedDraft.status === 'saving' || atLimit} aria-describedby={limitNote || selectedDraftHint ? 'save-draft-hint' : undefined}>
+                  <Button color="primary" type="submit" disabled={selectedDraft.editingCutout || !selectedDraftCanSubmit || selectedDraft.status === 'saving' || atLimit} aria-describedby={limitNote || selectedDraftHint ? 'save-draft-hint' : undefined}>
                     {selectedDraftSubmitLabel}
                   </Button>
                   <Button variant="outline" color="destructive" type="button" onClick={() => removeDraft(selectedDraft.id)} disabled={selectedDraft.status === 'saving'}>

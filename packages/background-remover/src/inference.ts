@@ -12,9 +12,11 @@ export async function runInference(
 
   let outputs: ort.InferenceSession.OnnxValueMapType
   try {
-    outputs = await handle.session.run({ [inputName]: tensor })
+    outputs = await handle.session.run({ [inputName]: tensor }, [outputName])
   } catch (cause) {
     throw new BackgroundRemovalError(`Inference failed on ${handle.backend}`, cause)
+  } finally {
+    tensor.dispose()
   }
 
   const output = outputs[outputName]
@@ -25,21 +27,22 @@ export async function runInference(
     )
   }
 
-  const data = output.data
-  if (!(data instanceof Float32Array)) {
-    throw new BackgroundRemovalError(
-      `Model output "${outputName}" is ${output.type}, expected float32`,
-    )
+  try {
+    const data = output.data
+    if (!(data instanceof Float32Array)) {
+      throw new BackgroundRemovalError(
+        `Model output "${outputName}" is ${output.type}, expected float32`,
+      )
+    }
+    const expected = resolution * resolution
+    if (data.length < expected) {
+      throw new BackgroundRemovalError(
+        `Model output too small: expected at least ${expected} values, got ${data.length}`,
+      )
+    }
+    // Keep the mask independent of the session for a possible second pass.
+    return data.slice(0, expected)
+  } finally {
+    output.dispose()
   }
-
-  const expected = resolution * resolution
-  if (data.length < expected) {
-    throw new BackgroundRemovalError(
-      `Model output too small: expected at least ${expected} values, got ${data.length}`,
-    )
-  }
-
-  // Some exports emit a leading batch/channel dim; the mask is the first
-  // resolution*resolution block either way.
-  return data.subarray(0, expected) as Float32Array
 }

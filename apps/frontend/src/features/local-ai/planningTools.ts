@@ -19,6 +19,10 @@ export async function labelImage(target: LabelTarget, signal: AbortSignal, maxWi
   return toolImage('draftId' in target ? 'import_drafts' : 'wardrobe_items', { action: 'image', ...target, maxWidth, format: 'image/png' }, signal)
 }
 
+export function draftPhoto(draftId: string, source: 'original' | 'cutout' | 'unrepaired' | 'repaired', signal: AbortSignal) {
+  return toolImage('import_drafts', { action: 'image', draftId, source, maxWidth: 512, format: 'image/png' }, signal)
+}
+
 export function compareLooks(rows: string[][], signal: AbortSignal) {
   return toolImage('wardrobe_items', { action: 'compare', rows, maxWidth: 320, format: 'image/png' }, signal)
 }

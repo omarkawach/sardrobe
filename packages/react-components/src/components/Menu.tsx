@@ -61,8 +61,8 @@ export interface MenuSeparatorProps extends Omit<
     className?: string
 }
 
-export interface MenuRadioGroupProps extends Omit<
-  React.ComponentPropsWithoutRef<typeof BaseMenu.RadioGroup>,
+export interface MenuRadioGroupProps<Value = unknown> extends Omit<
+  React.ComponentPropsWithoutRef<typeof BaseMenu.RadioGroup<Value>>,
   'className'
 > {
     className?: string
@@ -151,7 +151,7 @@ function MenuSeparator({ className = '', ref, ...props }: MenuSeparatorProps & {
     return <BaseMenu.Separator ref={ref} className={classes} {...props} />
 }
 
-function MenuRadioGroup({ className = '', ref, ...props }: MenuRadioGroupProps & { ref?: React.Ref<HTMLDivElement> }) {
+function MenuRadioGroup<Value>({ className = '', ref, ...props }: MenuRadioGroupProps<Value> & { ref?: React.Ref<HTMLDivElement> }) {
     const classes = ['menu__radio-group', className].filter(Boolean).join(' ')
     return <BaseMenu.RadioGroup ref={ref} className={classes} {...props} />
 }

@@ -1,25 +1,24 @@
 @sardrobe/background-remover
 Copyright (c) 2026 Omar Kawach
 
-This package performs in-browser background removal for Sardrobe. It runs the
-DIS ISNet "general-use" model on ONNX Runtime Web (WebGPU, with a WASM
-fallback). It is distributed under the MIT License.
+This package performs in-browser background removal for Sardrobe. It runs
+U²-NetP on ONNX Runtime Web. It is distributed under the MIT License.
 
 ================================================================================
 Third-party acknowledgements
 ================================================================================
 
-DIS (Dichotomous Image Segmentation) — ISNet architecture and model
-  Copyright (c) Xuebin Qin and the DIS authors
-  Code license: Apache License 2.0
-  Source:  https://github.com/xuebinqin/DIS
-  The ISNet architecture is vendored under tooling/dis/isnet.py (unmodified).
-  The official isnet-general-use.pth weights are distributed by the DIS authors
-  from links in the official DIS README. That README expressly applies
-  Apache-2.0 to the project's code and evaluation metric, but does not state a
-  separate license for the externally hosted weight file. The ONNX model served
-  by Sardrobe is a converted form of those official weights; see tooling/README.md
-  for provenance and conversion details.
+U²-NetP (background removal)
+  Architecture: Xuebin Qin et al., https://github.com/xuebinqin/U-2-Net
+  Source repository license: Apache-2.0
+  ONNX export: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+  Preprocessing follows rembg (MIT, Copyright (c) 2020 Daniel Gatis).
+  Model weights are served separately from the application.
+
+MediaPipe Selfie Multiclass (optional on-device clothing segmentation)
+  Source: https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass
+  ONNX conversion: https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX
+  License: Apache License 2.0. Weights are served separately from R2.
 
 onnxruntime-web
   License: MIT

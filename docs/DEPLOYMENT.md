@@ -44,33 +44,18 @@ To enable [Better Auth Dashboard](https://better-auth.com/docs/infrastructure/pl
 
 Sardrobe exposes signed verification, configuration and aggregate statistics endpoints. Signup charts use the creation dates of existing accounts. This setup does not enable dashboard account management, individual event exports or a new database table. An unsigned request to `/api/auth/dash/validate` should return 401 when configured and 404 when disabled.
 
-## 3. Prepare the background-removal model
+## 3. Prepare the upload models
 
-The pretrained checkpoint and generated ONNX file are intentionally not committed. The upstream project does not state a separate license for its externally hosted checkpoint, so obtain it from the DIS authors and review the terms before redistributing it.
-
-Follow [`packages/background-remover/tooling/README.md`](../packages/background-remover/tooling/README.md) to export and validate the model. The production path expects:
-
-```text
-isnet-general-use-1024-webgpu-v2/
-  manifest.json
-  isnet-general-use-1024-webgpu-v2.onnx
-```
-
-Create the private model bucket from the repository root:
+Follow the [model setup instructions](../packages/background-remover/tooling/README.md) to download and verify U²-NetP for all devices and the optional MediaPipe clothing detector. Create the private model bucket if needed. Use the bucket name configured for your target environment.
 
 ```sh
 pnpm --filter @sardrobe/frontend exec wrangler r2 bucket create sardrobe-models
+for key in u2netp-320-v1/u2netp.onnx selfie-multiclass-256-v1/clothing.onnx; do
+  pnpm --filter @sardrobe/frontend exec wrangler r2 object put "sardrobe-models/$key" --remote --file "../../packages/background-remover/tooling/build/$key" --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
+done
 ```
 
-Upload the validated files:
-
-```sh
-pnpm --filter @sardrobe/frontend exec wrangler r2 object put "sardrobe-models/isnet-general-use-1024-webgpu-v2/isnet-general-use-1024-webgpu-v2.onnx" --file ../../packages/background-remover/tooling/build/isnet-general-use-1024-webgpu-v2.onnx --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
-
-pnpm --filter @sardrobe/frontend exec wrangler r2 object put "sardrobe-models/isnet-general-use-1024-webgpu-v2/manifest.json" --file ../../packages/background-remover/tooling/build/manifest.json --content-type application/json --cache-control "public, max-age=31536000, immutable"
-```
-
-The bucket stays private. The frontend Worker streams `/models/*` from its binding, so no public R2 domain or CORS policy is required. For another immutable release path, update `apps/frontend/.env.production` and the uploaded object keys together.
+Include the [NOTICE](../packages/background-remover/NOTICE) and upstream licenses with the objects. The frontend Worker serves `/models/*` from its binding. Keep the bucket private and use a new versioned path when changing a model. Update the filename, size and checksum together in the background-remover package.
 
 ## 4. First deployment
 
