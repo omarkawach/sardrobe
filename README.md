@@ -84,7 +84,9 @@ Sign in with Google and upload one photo or a batch. Sardrobe processes the phot
 
 ## AI
 
-In supported browsers, [on-device AI](#on-device-planning-ai) can suggest labels and plan outfits. A compatible agent can visit Sardrobe in a browser and call the [WebMCP](#webmcp) tools available on the page.
+Sardrobe’s [on-device AI](#on-device-planning-ai) can suggest labels and plan outfits in supported browsers.
+
+Open Sardrobe in [ChatGPT Desktop](https://help.openai.com/en/articles/20001423-using-site-tools-in-the-chatgpt-desktop-app)’s built-in browser and ChatGPT can call the page’s [WebMCP](#webmcp) tools. [Brave Leo](https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md#brave) can also call these tools in Brave builds with WebMCP enabled.
 
 ### On-device planning AI
 
@@ -108,7 +110,7 @@ The browser cache stores the model files. On-device planning AI is not available
 
 Sardrobe uses the imperative `document.modelContext` API from the [current WebMCP draft](https://webmachinelearning.github.io/webmcp/), typed with `webmcp-types` 0.2.1. The [W3C WebMCP polyfill](https://github.com/w3c-oss/webmcp-polyfill) 0.2.2 installs the API in secure contexts without native support and preserves existing native implementations. Registration uses abort signals for cleanup. Discovery returns `Tool` objects; pass those objects and object inputs to `executeTool()` and parse its JSON string result.
 
-Use ChatGPT's in-app browser or a current Chrome build with WebMCP enabled and a compatible agent. The browser must support agent tool calls even when the page uses the polyfill.
+You can also use a compatible agent in Chrome with WebMCP enabled. The browser must support agent tool calls even when the page uses the polyfill.
 
 The tools use the same session and server authorization as the user interface. Sardrobe does not require an MCP relay or a separate agent credential.
 
