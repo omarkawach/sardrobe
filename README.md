@@ -94,10 +94,6 @@ Call `sardrobe_overview` for guidance on the current page. In the signed-in app,
 
 The [Sardrobe skill](apps/frontend/src/skills/sardrobe/SKILL.md) documents the tools and workflows. Astro publishes it at `/.well-known/agent-skills/sardrobe/SKILL.md` and generates `/.well-known/agent-skills/index.json` with its metadata and SHA-256 digest. The original `/.well-known/sardrobe-agent-guide.md` URL serves the same file.
 
-## Theme
-
-When signed in, choose **System**, **Light** or **Dark** from the account menu. The signed-out homepage and shared galleries have a sun or moon button for switching between light and dark. System follows the device’s appearance and updates while the page is open. Explicit choices stay in this browser and sync across its Sardrobe tabs. Choosing System clears the override.
-
 ## My style
 
 Open **My style** in the wardrobe account menu to save an optional style description (up to 300 characters). The signed-in wardrobe list returns it once as `stylePreference` on the first page. Assistants can use it for outfits and packing. Shared galleries never include it. On-device planning lets you turn off **Use my style** for the current draft. To remove the default, choose **Clear** and then **Remove style**.
